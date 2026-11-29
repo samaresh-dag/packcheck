@@ -1,0 +1,90 @@
+# PackCheck — Indian Packaged Food Macro & Red-Flag Comparator
+
+Compares Indian packaged foods **only within the same category** (milk vs. milk, never milk vs. paneer). It ranks by protein and flags sugar, sodium, saturated fat, trans fat, palm oil, ultra-processing and additives. Data comes from Open Food Facts.
+
+**Full design (architecture, data rules, schema, DQ gates, decision log): [docs/DESIGN.md](docs/DESIGN.md).** Read it before changing the pipeline or the schema. After Milestone 1, `sql/schema.sql` is the schema source of truth.
+
+## Why this project exists (this shapes every tradeoff)
+1. **Primary:** a public portfolio piece for **Data Engineer roles at big tech**. Favour visible data-engineering rigour (correctness, idempotency, DQ gates, observability, tests, documented tradeoffs) over UI polish.
+2. **Secondary:** daily use for me and a few friends. It may go public later (v2), so keep the schema clean, but build **no auth or user accounts** in v1.
+
+## Non-negotiable product rules
+1. **Apples-to-apples:** leaderboards rank within one `category` only. `aisle` is for navigation only.
+2. **Unknown ≠ safe:** red flags are tri-state. A NULL input puts the flag in `unknown_flags[]`, never treats it as clean. Missing protein or kcal sets `is_incomplete = true`: the product stays searchable but is excluded from leaderboards and badged in the UI. Show missing values as "N/A", never 0.
+3. **Never publish a bad load:** use Write-Audit-Publish (staging → audit gates → one atomic publish). The last good data stays live when an audit fails.
+4. **Zero cost:** stay on free tiers (GitHub Actions, Supabase Free, Cloudflare Pages).
+
+## Stack (locked)
+| Layer | Choice |
+|---|---|
+| Source | Open Food Facts, India subset (Parquet export via DuckDB; JSONL stream as fallback, decided in Milestone 0) |
+| Extract / Load | Python 3.12 (`pipeline/`) |
+| Transform + DQ tests | dbt-duckdb (`transform/`), Bronze → Silver → Gold |
+| Bronze snapshots | Parquet as GitHub Release assets |
+| Serving DB | Supabase Postgres: FTS (`tsvector`) + `pg_trgm`, GIN indexes, RLS public read |
+| Orchestration | GitHub Actions: `etl.yml` (Mon + Thu cron + manual backfill), `ci.yml` (PRs) |
+| Frontend | Vite + vanilla JS (`web/`), camera barcode scanning, Cloudflare Pages |
+
+## Pipeline at a glance
+```text
+OFF export ─► Extract (India filter) ─► BRONZE parquet (dated, immutable)
+                                              │
+                         SILVER: types, units, dedupe ──► quarantine (reason)
+                                              │
+                         GOLD: taxonomy, metrics, red/unknown flags
+                                              │
+                         products_staging ─► AUDIT GATES ─fail─► abort, keep live data
+                                              │ pass
+                         PUBLISH (1 txn) ─► products ─► web
+                         every run ─► etl_runs + dq_results ─► Data Health page
+```
+
+## Repo layout
+```text
+PackCheck/
+├── .github/workflows/{etl.yml, ci.yml}
+├── pipeline/            # extract.py, load.py (WAP), run.py, requirements.txt
+├── transform/           # dbt project: models/{silver,gold}, seeds/category_map.csv, tests/
+├── tests/               # pytest; fixtures/sample_products.jsonl (~200 real rows)
+├── sql/schema.sql
+├── docs/DESIGN.md
+└── web/                 # index.html, src/, package.json
+```
+
+## Commands
+Fill these in as each milestone lands. Don't leave them stale.
+- Install: TBD
+- Run pipeline locally (fixture data): TBD
+- Test: TBD
+- Web dev server: TBD
+
+## Data gotchas (details in DESIGN.md §6)
+- OFF `sodium_100g` is in **grams**. Store `sodium_mg_100g` (× 1000, or `salt_100g × 400`).
+- kcal fallback chain: `energy-kcal_100g` → `energy-kj_100g / 4.184` → `energy_100g / 4.184`.
+- Liquid categories use the per-100 ml thresholds. OFF still names those fields `_100g`.
+- `protein_per_100kcal` is NULL when `kcal_100g < 10`.
+- Taxonomy matches use the seed's `priority` column (the most specific tag wins, e.g. Flavoured Milk beats Milk).
+- Hard-reject rules need an absolute tolerance so 0-kcal products with trace protein aren't dropped.
+
+## Milestones (do them in order; each ends with tests passing and Commands updated)
+- [ ] **M0 Spike:** confirm the source format and schema, India row count, null rates and runner runtime. Record the results in the DESIGN.md decision log.
+- [ ] **M1 Scaffold:** repo layout, `sql/schema.sql`, `category_map.csv` seed, fixture file, `ci.yml`.
+- [ ] **M2 Extract:** India filter → dated Bronze Parquet, memory-bounded.
+- [ ] **M3 Transform:** dbt Silver/Gold models, quarantine, flags, plus dbt tests and pytest unit tests (kJ salvage, sodium g→mg, liquid vs. solid thresholds, unknown flags, taxonomy priority, divide-by-zero guard).
+- [ ] **M4 Load:** WAP: staging → audit gates → atomic publish, soft deletes, `etl_runs` / `dq_results`. Idempotent re-runs.
+- [ ] **M5 Schedule:** `etl.yml` with secrets, cron, and a backfill input.
+- [ ] **M6 Web:** search/scan, leaderboard, comparator, **Data Health page**, OFF attribution plus disclaimer. Deploy to Cloudflare Pages.
+- [ ] **M7 Stretch:** SCD2 reformulation tracker → OFF delta incremental loads → publish the Gold dataset.
+
+## Working rules for Claude
+- **One module at a time.** For each module: check [docs/QUALITY_BAR.md](docs/QUALITY_BAR.md) → build → tests → **second-AI review** (reviewer subagent grades against QUALITY_BAR) → fix → walkthrough in the QUALITY_BAR §4 format → **stop and wait** for the user before starting the next module.
+- **Explain visually and by analogy:** diagrams and tables first, analogies over abstract prose. The user must be able to defend every line in an interview.
+- **Visual-first:** when proposing a plan, explaining data flow or walking through complex logic, lead with a diagram, then brief bullets tied to its steps.
+  - Terminal: ASCII flowcharts and compact Markdown tables.
+  - Docs / Markdown files: Mermaid (```` ```mermaid ````) so diagrams render in VS Code and GitHub.
+- **Pre-approved dependencies:** Python: `duckdb`, `dbt-duckdb`, `psycopg[binary]`, `pyarrow`, `pytest`, `ruff`. Web: `vite`, `@supabase/supabase-js`, one barcode-scanning library (check that it's still maintained before choosing). **Ask before adding anything else** or changing the schema.
+- **Secrets:** never commit `.env`, service-role keys or DB URLs. The service role is used only in GitHub Actions secrets. The frontend gets the anon key only.
+- **Data files:** never commit OFF dumps or snapshots. Only the small test fixture goes in git.
+- **Memory-bounded ETL:** never load the full OFF dump into memory. Use column projection (Parquet) or line-by-line streaming (JSONL).
+- **Tradeoffs:** when making a non-obvious choice, add a row to the DESIGN.md decision log (interviewers read it).
+- **Style:** Python with type hints, formatted and linted with `ruff`. SQL in lowercase snake_case. One dbt model per file.

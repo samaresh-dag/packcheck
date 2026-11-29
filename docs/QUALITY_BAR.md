@@ -1,0 +1,50 @@
+# PackCheck — Quality Bar
+
+The definition of "great" for every module. The reviewer AI grades each module against this file. A module is **done** only when every applicable box is ticked.
+
+## 1. Reference formats (what we match)
+
+| Area | Reference we copy | What we take from it |
+|---|---|---|
+| dbt project | **dbt Labs `jaffle-shop`** + dbt's "How we structure our dbt projects" guide | `sources.yml`; one `_<layer>__models.yml` per folder holding descriptions + tests; layer folders; `ref()`/`source()` only, no hard-coded table names; seeds for lookup data |
+| Python package | Standard `src`-less package + `pyproject.toml` + `uv.lock` | Pinned, reproducible installs; `uv run` for every command |
+| Module walkthrough | The format below (§4) | Same sections every time, so modules read consistently |
+| Design decisions | `docs/DESIGN.md` §14 decision log | One row per non-obvious choice: Chosen / Over / Why |
+
+## 2. Global criteria (every module)
+
+| # | Criterion | Measurable as |
+|---|---|---|
+| G1 | **Correct** | All tests pass. Every rule the module implements from DESIGN.md has ≥ 1 test, including the edge case named there. |
+| G2 | **Reproducible** | Runs from a fresh clone using only the commands in CLAUDE.md. Dependencies are pinned in `uv.lock` / `package-lock.json`. |
+| G3 | **Idempotent** | Running it twice on the same input gives the same output and causes no duplicate side effects. |
+| G4 | **Bounded** | Memory has an explicit cap (DuckDB `memory_limit` or streaming). Peak RSS is recorded for data modules. |
+| G5 | **Safe** | No secrets, dumps or snapshots in git. `.gitignore` covers them. The service-role key never reaches `web/`. |
+| G6 | **Honest data** | NULL is never coerced to 0 or "safe". Every rejected row has a reason. |
+| G7 | **Readable** | Type hints. Functions ≲ 40 lines. Comments explain *why*, not *what*. `ruff` is clean. |
+| G8 | **Documented** | CLAUDE.md Commands updated. A DESIGN.md decision-log row exists for each tradeoff. Milestone box ticked. |
+| G9 | **Reviewed** | A second AI reviewed it against this file. All "important" findings are fixed or explicitly justified. |
+| G10 | **Explained** | A walkthrough (§4) was delivered and the user understood the module before the next one started. |
+
+## 3. Per-module acceptance criteria
+
+| Module | Done when… |
+|---|---|
+| **M0 Spike** | The source format is decided with evidence: India row count, column null rates, top categories, extract runtime, peak memory and output size are written to `docs/spikes/m0-source-profile.md`. The decision log is updated. |
+| **M1 Scaffold** | `uv sync`, `uv run pytest`, `uv run dbt build` (fixture), `ruff` all pass on an empty skeleton. `sql/schema.sql` applies twice without error. `category_map.csv` seed covers every DESIGN §7 category. CI runs them on PR. |
+| **M2 Extract** | India-only, column-projected Bronze Parquet with a dated name. Peak memory ≤ 2 GB. Re-running the same date overwrites, never duplicates. Row count is logged. |
+| **M3 Transform** | Silver and Gold dbt models. Every DESIGN §6 rule is implemented and tested (dbt tests + unit tests). Reject reasons are enumerated. Tri-state flags are proven by tests with NULL inputs. |
+| **M4 Load** | WAP: a staging load, audit gates from DESIGN §9, publish in one transaction. A failing gate leaves `products` untouched (tested). A re-run of the same snapshot is a no-op. `etl_runs` / `dq_results` written. |
+| **M5 Schedule** | `etl.yml` runs green end-to-end on GitHub with secrets. The backfill input works. Failure produces a red run plus email. |
+| **M6 Web** | Search (text, barcode, camera), leaderboard, comparator, Data Health page work on mobile width. "N/A" for missing values. Attribution and disclaimer present. Only the anon key is used. Deployed URL works. |
+| **M7 Stretch** | Each stretch item is a separate module with its own criteria row added here first. |
+
+## 4. Walkthrough format (delivered after every module)
+
+1. **One-line analogy:** what this module is, in everyday terms.
+2. **Picture:** an ASCII flow of the data/code path, with file and function names on the boxes.
+3. **Code tour:** a table of `file:function` → what it does → analogy.
+4. **Tradeoffs:** a table of Chosen / Alternative / Why / Cost of the choice.
+5. **Proof:** commands run, plus key numbers or test results.
+6. **Reviewer verdict:** what the second AI flagged and what was changed.
+7. **Interview soundbite:** one sentence you could say about this module.
