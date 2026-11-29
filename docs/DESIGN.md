@@ -272,6 +272,7 @@ Audit checks run against `products_staging`. A single `fail` aborts the run befo
 - **Search / scan:** full-text plus trigram search. Manual barcode input accepts 8, 12 and 13 digits and tries both the 12- and 13-digit forms. Live camera scanning (needs HTTPS).
 - **Leaderboard:** pick aisle → category, choose a sort metric, see red / unknown / warning badges, and filter out red flags.
 - **Comparator:** 2–4 products, Per-100 g / Per-serving toggle, explicit "N/A" for missing values. Missing values are never shown as 0.
+- **"Help fill this in on Open Food Facts":** every incomplete product links to its OFF page (`https://in.openfoodfacts.org/product/<code>`). There anyone can add a nutrition photo or values, and the fix reaches PackCheck in the next daily run. M0: 15,140 of 26,471 India products lack protein or kcal.
 - **Data Health page:** last run status, rows published, reject reasons, incomplete % per category, and DQ check history. **This is the page to show interviewers.**
 - **Footer:** OFF attribution (ODbL) and "not medical advice".
 
@@ -290,6 +291,8 @@ Audit checks run against `products_staging`. A single `fail` aborts the run befo
    - **Eval first:** hide the category of already-categorised products, measure accuracy per category, then hand-check ~100 uncategorised products. The labelled set is better documented than the unlabelled one, so the eval alone overstates accuracy.
    - **Ongoing:** new uncategorised products wait in a queue on the Data Health page (searchable, not ranked) until the next labelling session.
    - **Needs approval at build time:** the `llm_category_labels` seed, plus `category_source` and override schema changes.
+5. **Read nutrition-label photos and contribute the values to OFF.** M0: 989 India products missing protein or kcal have an OFF nutrition-label photo (`image_nutrition_url`). Claude reads the table from the photo in a session. A human checks each value against the photo. The values are submitted **to OFF**, not stored in our DB, so they reach PackCheck through the normal daily CSV with no special provenance.
+   - **Before building:** check OFF's rules for automated or bulk edits.
 
 ## 13. Licensing
 
@@ -313,4 +316,5 @@ OFF data is **ODbL**: attribution is required, and a public derived database mus
 | Palm oil `en:may-contain-palm-oil` (M0) | Treat as **unknown** | Treat as flagged | It isn't a confirmed presence, and calling it clean would break the "unknown ≠ safe" rule |
 | Incremental loads | Full CSV snapshot each run + `row_hash` diff (upsert changed rows, soft-delete missing) | OFF daily delta JSON (CDC-style) | Deltas save only the download. The hash diff already avoids rewriting unchanged rows, and both exports are daily, so freshness is the same. Deltas carry no deletes, expire after 13 days and need their own JSON flattening because of the `nutriments` → `nutrition` migration. Deferred, with measurable revisit triggers (§12). |
 | Categorising uncategorised products (stretch) | LLM labels created in a Claude Code session, stored as a reviewed dbt seed in git | Runtime API call in the pipeline; letting the LLM create categories | The Claude API is billed separately from the Pro subscription, so a runtime call breaks the zero-cost rule. It would also make runs non-deterministic and add a dependency plus a secret. A seed keeps the ETL reproducible and puts every AI label through a git review. New categories need a human because duplicates and one-product categories would break apples-to-apples. Cost: new products wait for the next session. |
+| Missing protein / kcal (M0: 15,140 of 26,471 India products) | Leave as N/A. Link to OFF so people can fill it in, and contribute values read from OFF's own label photos (989) back to OFF. | LLM + web search filling in values in our DB | A guessed number ranks a product and looks as trustworthy as a real one, which breaks "unknown ≠ safe". Web values can come from the wrong variant (flavour, pack, older recipe) or confuse per-serving with per-100 g. Each value needs its source found to review it. 7,833 name+brand lookups is tens of thousands of web calls, which is not free. Copying retailer or brand data into a database we publish may break their terms. Fixing data upstream means one source of truth, and the fix arrives in our next run. |
 | Barcodes longer than 14 digits (M0: 60 rows) | Load with a `dq_warning` | Reject | They're findable by name. Rejecting would hide real products over a field we don't rank on. Length 12 (UPC-A) never occurs, because OFF stores it zero-padded to 13. |
