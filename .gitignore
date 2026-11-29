@@ -1,0 +1,32 @@
+# Data: never commit dumps or snapshots (only tests/fixtures/ is allowed)
+data/
+*.parquet
+*.jsonl.gz
+*.duckdb
+*.duckdb.wal
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# dbt
+transform/target/
+transform/dbt_packages/
+transform/logs/
+logs/
+
+# Web
+node_modules/
+web/dist/
+
+# OS / editor
+.DS_Store
+.idea/
