@@ -22,7 +22,7 @@ Compares Indian packaged foods **only within the same category** (milk vs. milk,
 | Transform + DQ tests | dbt-duckdb (`transform/`), Bronze → Silver → Gold |
 | Bronze snapshots | Parquet as GitHub Release assets |
 | Serving DB | Supabase Postgres: FTS (`tsvector`) + `pg_trgm`, GIN indexes, RLS public read |
-| Orchestration | GitHub Actions: `etl.yml` (Mon + Thu cron + manual backfill), `ci.yml` (PRs) |
+| Orchestration | GitHub Actions: `etl.yml` (daily cron ~12:00 UTC + manual backfill), `ci.yml` (PRs) |
 | Frontend | Vite + vanilla JS (`web/`), camera barcode scanning, Cloudflare Pages |
 
 ## Pipeline at a glance
@@ -75,7 +75,7 @@ Fill these in as each milestone lands. Don't leave them stale.
 - [ ] **M4 Load:** WAP: staging → audit gates → atomic publish, soft deletes, `etl_runs` / `dq_results`. Idempotent re-runs.
 - [ ] **M5 Schedule:** `etl.yml` with secrets, cron, and a backfill input.
 - [ ] **M6 Web:** search/scan, leaderboard, comparator, **Data Health page**, OFF attribution plus disclaimer. Deploy to Cloudflare Pages.
-- [ ] **M7 Stretch:** SCD2 reformulation tracker → OFF delta incremental loads → publish the Gold dataset.
+- [ ] **M7 Stretch:** SCD2 reformulation tracker → publish the Gold dataset → LLM category labels (reviewed seed, see DESIGN.md §12). OFF delta incremental loads are deferred (decision log).
 
 ## Working rules for Claude
 - **One module at a time.** For each module: check [docs/QUALITY_BAR.md](docs/QUALITY_BAR.md) → build → tests → **second-AI review** (reviewer subagent grades against QUALITY_BAR) → fix → walkthrough in the QUALITY_BAR §4 format → **stop and wait** for the user before starting the next module.

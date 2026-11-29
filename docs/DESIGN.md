@@ -51,7 +51,7 @@ flowchart TD
 | HF Parquet (`openfoodfacts/product-database`) | 7.7 GB | nested `nutriments` list | ❌ remote range scans hit **HTTP 429**. A full download is 5× the CSV. |
 | JSONL dump | 13.8 GB | nested | ❌ 9× the CSV for the same rows |
 | **CSV export** | **1.5 GB** | flat, one column per nutrient, has `image_url` | ✅ ~20–30 s extract (local, excl. download), < 600 MiB peak, India output 1.9 MB |
-| Daily delta JSON (`/data/delta/`) | small | nested | Reserved for M7 incremental loads |
+| Daily delta JSON (`/data/delta/`) | ~48 MB gz/day (9,074 changed products, 49 India, on 18–19 Nov 2026) | nested; only the last 13 days are kept | ⏸ Not used. The daily CSV snapshot diff already covers it (see §12 and the decision log). |
 
 - **Not in the CSV:** `ingredients_from_palm_oil_n`. Palm oil relies on `ingredients_analysis_tags` alone.
 - **Tags are comma-separated strings**, not arrays. Split them with `string_split(col, ',')`.
@@ -62,7 +62,7 @@ flowchart TD
 
 | Layer | Where | Format | Retention |
 |---|---|---|---|
-| Bronze | GitHub Release asset per run (free, no extra account) | Parquet (zstd) | Last 8 snapshots |
+| Bronze | GitHub Release asset per run (free, no extra account) | Parquet (zstd) | Every snapshot (~700 MB/year at daily runs; see decision log) |
 | Silver / Gold | DuckDB inside the Actions runner | DuckDB tables | Ephemeral, rebuilt each run |
 | Serving | Supabase Postgres | `products`, `etl_runs`, `dq_results`, `rejected_records` | Current state + run history |
 
@@ -260,7 +260,8 @@ Audit checks run against `products_staging`. A single `fail` aborts the run befo
 
 ## 10. Scheduling & ops
 
-- **GitHub Actions**, `etl.yml`, runs on cron **Mon + Thu**. Supabase free projects pause after ~7 days without activity, and a weekly cron sits right on that edge. A `workflow_dispatch` input takes a Bronze snapshot name for backfills.
+- **GitHub Actions**, `etl.yml`, runs on cron **daily at ~12:00 UTC**. OFF regenerates the CSV daily (`Last-Modified` was 10:18 UTC on 29 Nov 2026), so the run lands after the new export. A daily run also keeps Supabase well clear of its ~7-day inactivity pause. A `workflow_dispatch` input takes a Bronze snapshot name for backfills.
+- **Skip unchanged exports:** the run first sends an HTTP `HEAD` for the CSV. If `Last-Modified` / `ETag` matches the last published run's, it stops before the 1.5 GB download, which spares runner minutes and OFF's bandwidth. Recording the skip in `etl_runs` needs a new `status` value (e.g. `skipped_unchanged`). That is a schema change, to be decided in M4/M5. Until then the skip shows only in the Actions log.
 - **GitHub disables scheduled workflows** in repos with no commits for 60 days. Re-enable them manually or keep committing.
 - **`ci.yml`** runs on every PR: ruff, pytest, and `dbt build` against `tests/fixtures/sample_products.jsonl` (~200 real India rows). CI never touches the real dump.
 - **Secrets:** `SUPABASE_DB_URL` and `SUPABASE_SERVICE_ROLE_KEY` live only in GitHub Actions secrets. The frontend uses only the anon key.
@@ -277,8 +278,18 @@ Audit checks run against `products_staging`. A single `fail` aborts the run befo
 ## 12. Stretch (after v1 works)
 
 1. **Reformulation tracker (SCD Type 2):** a `product_history` table written only when `row_hash` changes. It answers questions like "Brand X cut sugar 18% in March".
-2. **Incremental loads** from OFF daily delta exports instead of a full rescan.
+2. **Incremental loads from OFF delta exports: deferred, not planned.** The publish step's `row_hash` diff already limits writes to changed rows and soft-deletes missing ones. Deltas would only shrink the download (1.5 GB → ~48 MB). They would not improve freshness, because both exports are daily. They would also lose deletes and leave gaps after 13 days.
+   - **Revisit if:** the download takes more than ~10 min of a run, the CSV grows past ~5 GB, OFF throttles or retires the full CSV, or the repo goes private and runs eat the Actions minutes.
+   - **Measuring it:** proposed `etl_runs.download_seconds` and `source_bytes` columns. This is a schema change, to be decided in M4/M5.
+   - **Notes for whoever revisits:** in delta and JSONL records `nutriments` is now `{}` (1 of 9,074 non-empty). Values moved to `nutrition.aggregated_set.nutrients.<name>.value`, which is already normalised (g, kcal; per 100 g or 100 ml). Raw label units (e.g. salt in mg) appear only in `input_sets`. Filter `aggregated_set.preparation = 'as_sold'` (189 of 7,360 were `prepared`). Add a dbt contract test on the units.
 3. **Publish the Gold dataset** as an open Parquet release (also meets ODbL share-alike).
+4. **LLM category labels for uncategorised products.** M0: 3,889 India products have protein and kcal but no OFF category (93% have a name, 22% have ingredients). Labelling them could raise rankable products from 7,442 to ~11,200.
+   - **How:** classify in a Claude Code session (covered by the Pro subscription), not through the API at runtime. The LLM picks from the closed `category_map.csv` list or answers "none fits" with a suggested name. Results go to `transform/seeds/llm_category_labels.csv` (`code`, `category`, `confidence`, `model`, `labelled_at`). They are reviewed as a git diff and committed.
+   - **Cascade:** OFF tags → `category_map.csv` → `llm_category_labels.csv` → uncategorised. A manual override always wins. Record `category_source` so the Data Health page can show how many products each source categorised. The UI badges LLM-labelled products as "AI-categorised".
+   - **New categories:** the LLM only proposes them. A human adds them to `category_map.csv`.
+   - **Eval first:** hide the category of already-categorised products, measure accuracy per category, then hand-check ~100 uncategorised products. The labelled set is better documented than the unlabelled one, so the eval alone overstates accuracy.
+   - **Ongoing:** new uncategorised products wait in a queue on the Data Health page (searchable, not ranked) until the next labelling session.
+   - **Needs approval at build time:** the `llm_category_labels` seed, plus `category_source` and override schema changes.
 
 ## 13. Licensing
 
@@ -295,8 +306,11 @@ OFF data is **ODbL**: attribution is required, and a public derived database mus
 | Deletes | Soft delete (`is_active`) | Hard delete | Keeps history and makes source churn visible |
 | Bronze storage | GitHub Release assets | S3 / GCS / R2 | Zero cost, no card, no new account |
 | Source format (M0) | OFF CSV export, downloaded then streamed locally | HF Parquet remote scan; JSONL dump | Measured: HF returned HTTP 429 on range scans. The CSV is 1/5 the Parquet's size and 1/9 the JSONL's. Extract takes ~20–30 s locally (excluding download) and peaks under 600 MiB. Runner timing comes in M5. |
-| Bronze size (M0) | Store every snapshot as a Release asset | Keep the last N only | The India Parquet is **1.9 MB**, so a year of twice-weekly snapshots is ~200 MB |
+| Bronze size (M0) | Store every snapshot as a Release asset | Keep the last N only | The India Parquet is **1.9 MB**, so a year of daily snapshots is ~700 MB. With "last N" at a daily cadence, N = 8 would leave only 8 days of backfill history. |
+| Schedule | Daily cron at ~12:00 UTC + `HEAD` check that skips unchanged exports | Mon + Thu | Data is at most ~1 day stale instead of up to 4 days. A failed run is recovered the next day. The `row_count_delta` gate compares one day of drift, so anomalies stand out and point to a single day. SCD2 change dates are accurate to ±1 day. The costs are free for a public repo (~150–300 Actions min/month, assuming 5–10 min/run; measure in M5), and the `HEAD` skip avoids re-downloading an export that hasn't changed. Cost: ~30 runs/month means more chances for flaky-failure emails. |
 | Fibre (M0) | Optional column + positive `good_flags` | Leave it out; make it a red-flag input | 54% of complete products have it (91% of cereals, 96% of protein bars). It rewards products rather than warning about them, so a missing value must not make a product "unverified". |
 | Unknown red-flag inputs (M0) | Show with a grey "unverified" badge plus a Strict toggle | Hide by default | Hiding by default would remove 71% of rankable products (7,442 → 2,165). Labelling keeps the "unknown ≠ safe" rule without emptying the leaderboards. |
 | Palm oil `en:may-contain-palm-oil` (M0) | Treat as **unknown** | Treat as flagged | It isn't a confirmed presence, and calling it clean would break the "unknown ≠ safe" rule |
+| Incremental loads | Full CSV snapshot each run + `row_hash` diff (upsert changed rows, soft-delete missing) | OFF daily delta JSON (CDC-style) | Deltas save only the download. The hash diff already avoids rewriting unchanged rows, and both exports are daily, so freshness is the same. Deltas carry no deletes, expire after 13 days and need their own JSON flattening because of the `nutriments` → `nutrition` migration. Deferred, with measurable revisit triggers (§12). |
+| Categorising uncategorised products (stretch) | LLM labels created in a Claude Code session, stored as a reviewed dbt seed in git | Runtime API call in the pipeline; letting the LLM create categories | The Claude API is billed separately from the Pro subscription, so a runtime call breaks the zero-cost rule. It would also make runs non-deterministic and add a dependency plus a secret. A seed keeps the ETL reproducible and puts every AI label through a git review. New categories need a human because duplicates and one-product categories would break apples-to-apples. Cost: new products wait for the next session. |
 | Barcodes longer than 14 digits (M0: 60 rows) | Load with a `dq_warning` | Reject | They're findable by name. Rejecting would hide real products over a field we don't rank on. Length 12 (UPC-A) never occurs, because OFF stores it zero-padded to 13. |
