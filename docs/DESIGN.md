@@ -82,9 +82,9 @@ Bronze snapshots make any run reproducible and make backfills possible: re-run S
 
 | Outcome | Rule | Effect |
 |---|---|---|
-| **Reject → quarantine** | any macro < 0 or > 100 g; `kcal_100g < 0` or `> 950`; `4 × protein > 1.15 × kcal + 10` | Not loaded. Logged in `rejected_records` with a reason. |
+| **Reject → quarantine** | any macro (incl. fibre) < 0 or > 100 g; `kcal_100g < 0` or `> 950`; `4 × protein > 1.15 × kcal + 10` | Not loaded. Logged in `rejected_records` with a reason. |
 | **Incomplete** | `protein_100g` or `kcal_100g` is NULL | Loaded and searchable, excluded from leaderboards, shown with a badge |
-| **Warning** | `sugars > carbs + 1`; `sat_fat > fat + 0.5`; bad check digit | Loaded. Added to `dq_warnings[]` and shown in the UI. |
+| **Warning** | `sugars > carbs + 1`; `sat_fat > fat + 0.5`; `fiber > carbs + 1`; bad check digit | Loaded. Added to `dq_warnings[]` and shown in the UI. |
 
 > The `+10` absolute tolerance is deliberate. Without it, a zero-kcal label with trace protein (black tea: 0.1 g protein, 0 kcal) would be rejected. The 950 kcal cap (not 900) leaves room for ghee and oils labelled at 900 after rounding.
 
@@ -106,6 +106,17 @@ The sugar, sodium and sat-fat thresholds are the UK FSA front-of-pack "high" thr
 
 **Unknowns are labelled, not hidden (decided after M0).** M0 showed that only 2,165 of 7,442 rankable products have all 7 inputs known; `nova_group` alone is missing for 70%. So by default, leaderboards show every rankable product, and any product with a non-empty `unknown_flags[]` gets a grey **"unverified"** badge. A **Strict** toggle hides them. "Exclude red flags" removes products with a matching `red_flags[]` entry and never treats an unknown as clean.
 
+### 6.4 Good flags (positive badges)
+
+| Flag | Rule | Source | Notes |
+|---|---|---|---|
+| `high_fibre` | `fiber_100g >= 6` | `fiber_100g` | Matches the EU "high fibre" claim threshold |
+| `source_of_fibre` | `3 <= fiber_100g < 6` | `fiber_100g` | Matches the EU "source of fibre" claim threshold |
+
+Good flags are **opt-in rewards, not safety checks**. A missing fibre value shows "N/A" and gets no badge. It is never added to `unknown_flags[]`, so it never makes a product "unverified".
+
+> `fiber > carbs + 1` is only a **warning**. Indian and EU labels list carbohydrates *excluding* fibre, so high-fibre products (psyllium, bran) can legitimately show fibre above carbs. M0 found 69 such rows.
+
 ## 7. Taxonomy (`transform/seeds/category_map.csv`)
 
 Columns: `off_tag, aisle, category, is_liquid, priority`. **When several tags match, the highest `priority` wins.** This keeps `en:flavoured-milks` out of `Milk`, and protein shakes out of `Flavoured Milk`. Unmatched products go to `Other / Other`.
@@ -119,7 +130,7 @@ Columns: `off_tag, aisle, category, is_liquid, priority`. **When several tags ma
 | Beverages | Juices & Drinks (T), Flavoured Milk (T) |
 | Condiments | Sauces & Ketchup (F) |
 
-Leaderboards rank within one `category` only. `aisle` is used for navigation only. Default sort is `protein_100g DESC`. Users can also sort by `protein_per_100kcal DESC` or `sugars_100g ASC`, which suits categories like Juices where protein means little.
+Leaderboards rank within one `category` only. `aisle` is used for navigation only. Default sort is `protein_100g DESC`. Users can also sort by `protein_per_100kcal DESC`, `fiber_100g DESC` (useful for Breakfast Cereals, Breads, Oats) or `sugars_100g ASC`, which suits categories like Juices where protein means little. A product with no fibre value goes to the bottom of a fibre sort; it isn't treated as 0.
 
 ## 8. Schema (`sql/schema.sql`)
 
@@ -140,6 +151,7 @@ create table if not exists public.products (
   protein_100g         numeric,
   carbs_100g           numeric,
   fat_100g             numeric,
+  fiber_100g           numeric,                   -- optional: NULL never makes a product 'unverified'
   protein_per_100kcal  numeric,                   -- NULL when kcal_100g < 10
 
   -- Red-flag inputs
@@ -150,6 +162,7 @@ create table if not exists public.products (
   additives_n          smallint,
   nova_group           smallint,
   red_flags            text[] not null default '{}',
+  good_flags           text[] not null default '{}',  -- positive badges, e.g. high_fibre
   unknown_flags        text[] not null default '{}',
   dq_warnings          text[] not null default '{}',
 
@@ -283,6 +296,7 @@ OFF data is **ODbL**: attribution is required, and a public derived database mus
 | Bronze storage | GitHub Release assets | S3 / GCS / R2 | Zero cost, no card, no new account |
 | Source format (M0) | OFF CSV export, downloaded then streamed locally | HF Parquet remote scan; JSONL dump | Measured: HF returned HTTP 429 on range scans. The CSV is 1/5 the Parquet's size and 1/9 the JSONL's. Extract takes ~20–30 s locally (excluding download) and peaks under 600 MiB. Runner timing comes in M5. |
 | Bronze size (M0) | Store every snapshot as a Release asset | Keep the last N only | The India Parquet is **1.9 MB**, so a year of twice-weekly snapshots is ~200 MB |
+| Fibre (M0) | Optional column + positive `good_flags` | Leave it out; make it a red-flag input | 54% of complete products have it (91% of cereals, 96% of protein bars). It rewards products rather than warning about them, so a missing value must not make a product "unverified". |
 | Unknown red-flag inputs (M0) | Show with a grey "unverified" badge plus a Strict toggle | Hide by default | Hiding by default would remove 71% of rankable products (7,442 → 2,165). Labelling keeps the "unknown ≠ safe" rule without emptying the leaderboards. |
 | Palm oil `en:may-contain-palm-oil` (M0) | Treat as **unknown** | Treat as flagged | It isn't a confirmed presence, and calling it clean would break the "unknown ≠ safe" rule |
 | Barcodes longer than 14 digits (M0: 60 rows) | Load with a `dq_warning` | Reject | They're findable by name. Rejecting would hide real products over a field we don't rank on. Length 12 (UPC-A) never occurs, because OFF stores it zero-padded to 13. |
