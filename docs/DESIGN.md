@@ -21,7 +21,7 @@ Indian packaged-food labels are noisy, inconsistent, and often hide poor nutriti
 
 ```mermaid
 flowchart TD
-  A["Open Food Facts export<br/>(Parquet on Hugging Face, or JSONL dump)"] -->|"DuckDB scan, column projection,<br/>filter countries_tags ∋ en:india"| B[("BRONZE<br/>india_raw_&lt;date&gt;.parquet")]
+  A["Open Food Facts CSV export<br/>(~1.5 GB gz, downloaded once per run)"] -->|"DuckDB stream, keep needed columns,<br/>filter countries_tags ∋ en:india"| B[("BRONZE<br/>india_raw_&lt;date&gt;.parquet")]
   B --> C["SILVER (dbt-duckdb)<br/>typed, units normalised, deduped"]
   C -->|"fails hard rules"| Q[("Quarantine<br/>code + reason")]
   C --> D["GOLD (dbt-duckdb)<br/>classify, score, red + unknown flags"]
@@ -44,9 +44,18 @@ flowchart TD
 
 ## 4. Data source
 
-- **Primary candidate:** the OFF Parquet export on Hugging Face (`openfoodfacts/product-database`), queried with DuckDB. Reading only the needed columns avoids downloading the full ~7 GB+ dump.
-- **Fallback:** the OFF JSONL dump (`openfoodfacts-products.jsonl.gz`), streamed line by line so memory stays bounded.
-- **Milestone 0 spike must confirm:** that the Parquet export exists and what its schema is (nutriments may be a nested list of structs), the India row count, null rates for key fields, and the runtime on a GitHub-hosted runner. Record the findings in §14.
+- **Decided in M0 (evidence: [spikes/m0-source-profile.md](spikes/m0-source-profile.md)):** the **OFF CSV export** (`en.openfoodfacts.org.products.csv.gz`, ~1.5 GB, tab-separated, no quoting). It is downloaded once per run with a single resumable GET, then streamed by DuckDB.
+
+| Candidate | Size | Shape | Outcome |
+|---|---|---|---|
+| HF Parquet (`openfoodfacts/product-database`) | 7.7 GB | nested `nutriments` list | ❌ remote range scans hit **HTTP 429**. A full download is 5× the CSV. |
+| JSONL dump | 13.8 GB | nested | ❌ 9× the CSV for the same rows |
+| **CSV export** | **1.5 GB** | flat, one column per nutrient, has `image_url` | ✅ ~20–30 s extract (local, excl. download), < 600 MiB peak, India output 1.9 MB |
+| Daily delta JSON (`/data/delta/`) | small | nested | Reserved for M7 incremental loads |
+
+- **Not in the CSV:** `ingredients_from_palm_oil_n`. Palm oil relies on `ingredients_analysis_tags` alone.
+- **Tags are comma-separated strings**, not arrays. Split them with `string_split(col, ',')`.
+- All columns are read as text and cast with `TRY_CAST`, so a bad cell becomes NULL instead of failing the run.
 - `data_source` column defaults to `'openfoodfacts'`. `code` stays the primary key, so later sources merge onto the same barcode, and `data_source` records where each row came from.
 
 ## 5. Layers
@@ -63,7 +72,7 @@ Bronze snapshots make any run reproducible and make backfills possible: re-run S
 
 ### 6.1 Normalisation
 - **Energy:** `energy-kcal_100g` → else `energy-kj_100g / 4.184` → else `energy_100g / 4.184` (OFF stores `energy_100g` in kJ).
-- **Sodium (mg):** `sodium_100g * 1000` → else `salt_100g * 400` (salt / 2.5 × 1000).
+- **Sodium (mg):** `sodium_100g * 1000` → else `salt_100g * 400` (salt / 2.5 × 1000). **Sodium wins when both are present.** M0 found 243 India rows where they disagree by more than 0.01 g; sodium is the label's direct value, and salt is often OFF's derived one.
 - **Liquids:** OFF stores `*_100g` even for liquids. For `is_liquid` categories, treat the values as per 100 ml (density ≈ 1).
 - **Barcode:** keep digits only. Valid lengths are 8, 12, 13 and 14. A bad check digit adds a `dq_warning`; it does not reject the row.
 - **Name:** `product_name_en` → `product_name` → `generic_name` → `'Unnamed product'`.
@@ -89,11 +98,13 @@ Each flag is evaluated to **true / false / unknown**. True flags go into `red_fl
 | `high_sodium` | > 600 mg | > 300 mg | `sodium_mg_100g` (derived) | NULL |
 | `high_sat_fat` | > 5.0 g | > 2.5 g | `saturated-fat_100g` | NULL |
 | `ultra_processed` | `nova_group = 4` | same | `nova_group` | NULL |
-| `contains_palm_oil` | `en:palm-oil` tag or `ingredients_from_palm_oil_n > 0` | same | `ingredients_analysis_tags` | `en:palm-oil-content-unknown` or no ingredients |
+| `contains_palm_oil` | `en:palm-oil` tag | same | `ingredients_analysis_tags` | `en:palm-oil-content-unknown`, `en:may-contain-palm-oil`, or no tag |
 | `contains_trans_fat` | > 0.2 g | > 0.2 g | `trans-fat_100g` | NULL |
 | `high_additives` | ≥ 5 | ≥ 5 | `additives_n` | NULL or no ingredients |
 
-The sugar, sodium and sat-fat thresholds are the UK FSA front-of-pack "high" thresholds. Trans fat and additives use thresholds defined by this project. **The leaderboard filter "exclude red flags" also hides `unknown_flags` by default.** The user can turn on "show unverified" to include them.
+The sugar, sodium and sat-fat thresholds are the UK FSA front-of-pack "high" thresholds. Trans fat and additives use thresholds defined by this project.
+
+**Unknowns are labelled, not hidden (decided after M0).** M0 showed that only 2,165 of 7,442 rankable products have all 7 inputs known; `nova_group` alone is missing for 70%. So by default, leaderboards show every rankable product, and any product with a non-empty `unknown_flags[]` gets a grey **"unverified"** badge. A **Strict** toggle hides them. "Exclude red flags" removes products with a matching `red_flags[]` entry and never treats an unknown as clean.
 
 ## 7. Taxonomy (`transform/seeds/category_map.csv`)
 
@@ -270,4 +281,8 @@ OFF data is **ODbL**: attribution is required, and a public derived database mus
 | Load pattern | Write-Audit-Publish | Direct upsert | A bad upstream dump can't corrupt live data |
 | Deletes | Soft delete (`is_active`) | Hard delete | Keeps history and makes source churn visible |
 | Bronze storage | GitHub Release assets | S3 / GCS / R2 | Zero cost, no card, no new account |
-| _Spike findings_ | _fill in after Milestone 0_ | | |
+| Source format (M0) | OFF CSV export, downloaded then streamed locally | HF Parquet remote scan; JSONL dump | Measured: HF returned HTTP 429 on range scans. The CSV is 1/5 the Parquet's size and 1/9 the JSONL's. Extract takes ~20–30 s locally (excluding download) and peaks under 600 MiB. Runner timing comes in M5. |
+| Bronze size (M0) | Store every snapshot as a Release asset | Keep the last N only | The India Parquet is **1.9 MB**, so a year of twice-weekly snapshots is ~200 MB |
+| Unknown red-flag inputs (M0) | Show with a grey "unverified" badge plus a Strict toggle | Hide by default | Hiding by default would remove 71% of rankable products (7,442 → 2,165). Labelling keeps the "unknown ≠ safe" rule without emptying the leaderboards. |
+| Palm oil `en:may-contain-palm-oil` (M0) | Treat as **unknown** | Treat as flagged | It isn't a confirmed presence, and calling it clean would break the "unknown ≠ safe" rule |
+| Barcodes longer than 14 digits (M0: 60 rows) | Load with a `dq_warning` | Reject | They're findable by name. Rejecting would hide real products over a field we don't rank on. Length 12 (UPC-A) never occurs, because OFF stores it zero-padded to 13. |

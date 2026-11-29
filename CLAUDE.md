@@ -17,7 +17,7 @@ Compares Indian packaged foods **only within the same category** (milk vs. milk,
 ## Stack (locked)
 | Layer | Choice |
 |---|---|
-| Source | Open Food Facts, India subset (Parquet export via DuckDB; JSONL stream as fallback, decided in Milestone 0) |
+| Source | Open Food Facts **CSV export** (~1.5 GB gz, decided in M0), streamed by DuckDB, filtered to India (~26.5k rows) |
 | Extract / Load | Python 3.12 (`pipeline/`) |
 | Transform + DQ tests | dbt-duckdb (`transform/`), Bronze → Silver → Gold |
 | Bronze snapshots | Parquet as GitHub Release assets |
@@ -53,6 +53,7 @@ PackCheck/
 
 ## Commands
 Fill these in as each milestone lands. Don't leave them stale.
+- M0 spike (profile source): `mkdir -p data/raw && curl -L --fail -C - -o data/raw/off_products.csv.gz https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz && uv run spike/profile_off.py`
 - Install: TBD
 - Run pipeline locally (fixture data): TBD
 - Test: TBD
@@ -67,7 +68,7 @@ Fill these in as each milestone lands. Don't leave them stale.
 - Hard-reject rules need an absolute tolerance so 0-kcal products with trace protein aren't dropped.
 
 ## Milestones (do them in order; each ends with tests passing and Commands updated)
-- [ ] **M0 Spike:** confirm the source format and schema, India row count, null rates and runner runtime. Record the results in the DESIGN.md decision log.
+- [x] **M0 Spike:** confirm the source format and schema, India row count, null rates and runner runtime. Record the results in the DESIGN.md decision log.
 - [ ] **M1 Scaffold:** repo layout, `sql/schema.sql`, `category_map.csv` seed, fixture file, `ci.yml`.
 - [ ] **M2 Extract:** India filter → dated Bronze Parquet, memory-bounded.
 - [ ] **M3 Transform:** dbt Silver/Gold models, quarantine, flags, plus dbt tests and pytest unit tests (kJ salvage, sodium g→mg, liquid vs. solid thresholds, unknown flags, taxonomy priority, divide-by-zero guard).
