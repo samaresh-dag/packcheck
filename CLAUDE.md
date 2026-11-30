@@ -42,22 +42,29 @@ OFF export ─► Extract (India filter) ─► BRONZE parquet (dated, immutable
 ## Repo layout
 ```text
 PackCheck/
-├── .github/workflows/{etl.yml, ci.yml}
-├── pipeline/            # extract.py, load.py (WAP), run.py, requirements.txt
-├── transform/           # dbt project: models/{silver,gold}, seeds/category_map.csv, tests/
-├── tests/               # pytest; fixtures/sample_products.jsonl (~200 real rows)
-├── sql/schema.sql
-├── docs/DESIGN.md
-└── web/                 # index.html, src/, package.json
+├── .github/workflows/ci.yml   # lint + pytest (with postgres:17) + dbt build on every PR/push
+├── pipeline/                  # Python package: config.py (country scope), later extract/load/run
+├── transform/                 # dbt project: seeds/ (taxonomy), tests/, models/{silver,gold} from M3
+├── tests/                     # pytest; fixtures/off_sample.tsv (200 real OFF rows), sql/ (role shim)
+├── scripts/                   # make_fixture.py, test_db.sh
+├── spike/                     # M0 profiling (kept as evidence)
+├── sql/schema.sql             # serving schema, source of truth
+├── docs/                      # DESIGN.md, QUALITY_BAR.md, spikes/
+├── pyproject.toml + uv.lock   # pinned Python deps (Python 3.12)
+└── web/                       # M6
 ```
 
 ## Commands
-Fill these in as each milestone lands. Don't leave them stale.
-- M0 spike (profile source): `mkdir -p data/raw && curl -L --fail -C - -o data/raw/off_products.csv.gz https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz && uv run spike/profile_off.py`
-- Install: TBD
-- Run pipeline locally (fixture data): TBD
-- Test: TBD
-- Web dev server: TBD
+Keep these current as modules land.
+- Install: `uv sync`
+- Download source (1.5 GB): `mkdir -p data/raw && curl -L --fail -C - -o data/raw/off_products.csv.gz https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz`
+- Lint: `uv run ruff check . && uv run ruff format --check .`
+- Local Postgres for schema tests: `eval "$(scripts/test_db.sh start)"` (stop: `scripts/test_db.sh stop`)
+- Test: `uv run pytest` (schema tests skip locally without `PACKCHECK_TEST_DB_URL`; they're mandatory in CI)
+- dbt: `scripts/dbt.sh build`
+- Rebuild fixture: `uv run python -m scripts.make_fixture`
+- M0 spike: `uv run spike/profile_off.py`
+- Web dev server: TBD (M6)
 
 ## Data gotchas (details in DESIGN.md §6)
 - OFF `sodium_100g` is in **grams**. Store `sodium_mg_100g` (× 1000, or `salt_100g × 400`).
@@ -69,7 +76,7 @@ Fill these in as each milestone lands. Don't leave them stale.
 
 ## Milestones (do them in order; each ends with tests passing and Commands updated)
 - [x] **M0 Spike:** confirm the source format and schema, India row count, null rates and runner runtime. Record the results in the DESIGN.md decision log.
-- [ ] **M1 Scaffold:** repo layout, `sql/schema.sql`, `category_map.csv` seed, fixture file, `ci.yml`.
+- [x] **M1 Scaffold:** repo layout, `sql/schema.sql`, `category_map.csv` seed, fixture file, `ci.yml`.
 - [ ] **M2 Extract:** India filter → dated Bronze Parquet, memory-bounded.
 - [ ] **M3 Transform:** dbt Silver/Gold models, quarantine, flags, plus dbt tests and pytest unit tests (kJ salvage, sodium g→mg, liquid vs. solid thresholds, unknown flags, taxonomy priority, divide-by-zero guard).
 - [ ] **M4 Load:** WAP: staging → audit gates → atomic publish, soft deletes, `etl_runs` / `dq_results`. Idempotent re-runs.

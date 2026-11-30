@@ -1,0 +1,121 @@
+version: 2
+
+seeds:
+  - name: categories
+    description: >
+      Category dimension (one row per category). The only place is_liquid is defined, so
+      a tag or name rule can never disagree with its category about solid vs. liquid.
+      DESIGN.md §7.
+    config:
+      column_types:
+        category: varchar
+        aisle: varchar
+        is_liquid: boolean
+        match_priority: integer
+        display_order: integer
+        max_kcal_100g: double
+    columns:
+      - name: category
+        description: Leaderboards rank only within one category (apples-to-apples).
+        data_tests: [unique, not_null]
+      - name: aisle
+        description: Navigation grouping only; never used for ranking.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Dairy, "Protein & Fitness", Snacks, "Breakfast & Staples", Beverages, Condiments, Other]
+      - name: is_liquid
+        description: true => per-100ml red-flag thresholds (DESIGN §6.3).
+        data_tests: [not_null]
+      - name: match_priority
+        description: >
+          When a product's OFF tags match several categories, the highest wins. Unique => no ties.
+          'Other' is highest on purpose: tags mapped to it (infant food, cream) veto ranking.
+        data_tests: [unique, not_null]
+      - name: display_order
+        data_tests: [unique, not_null]
+      - name: max_kcal_100g
+        description: >
+          Physical-plausibility cap for liquid categories (kcal per 100 ml). Above it, the
+          product is a powder/concentrate or a data error, so it can't rank as a liquid.
+          Must be set for every liquid category and only for liquids (tested).
+
+  - name: category_tag_map
+    description: >
+      Maps a real OFF categories_tags value to one category. Tags chosen from the M0 India
+      profile. 'en:Whey protein' and 'en:Masala noodles' are real but unnormalised OFF tags
+      (8 India rows each); they may disappear if OFF cleans them up, which is harmless.
+    config:
+      column_types:
+        off_tag: varchar
+        category: varchar
+    columns:
+      - name: off_tag
+        data_tests: [unique, not_null]
+      - name: category
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+
+  - name: category_form_redirects
+    description: >
+      "Form beats category": if a product's winning category is LIQUID but it carries one of
+      these powder/preparation tags, it is redirected (e.g. Glucon-D tagged energy-drinks +
+      dried-products-to-be-rehydrated -> Health Drink Mixes). Never applied to solid winners,
+      so instant noodles (also 'dried-products-to-be-rehydrated') are unaffected.
+    config:
+      column_types:
+        off_tag: varchar
+        redirect_category: varchar
+        reason: varchar
+    columns:
+      - name: off_tag
+        data_tests: [unique, not_null]
+      - name: redirect_category
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+      - name: reason
+        data_tests: [not_null]
+
+  - name: category_name_rules
+    description: >
+      Regex over lowercased product_name + generic_name; exclude_pattern vetoes a match;
+      highest rule_priority wins. applies_to='all' rules are brand/safety knowledge that
+      OVERRIDES OFF tags (infant food never ranked; Bournvita is a drink mix, not a milk);
+      applies_to='untagged' rules only classify products with no matching tag.
+    config:
+      column_types:
+        rule_id: varchar
+        category: varchar
+        applies_to: varchar
+        pattern: varchar
+        exclude_pattern: varchar
+        rule_priority: integer
+    columns:
+      - name: rule_id
+        data_tests: [unique, not_null]
+      - name: category
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+      - name: applies_to
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [all, untagged]
+      - name: pattern
+        data_tests: [not_null]
+      - name: rule_priority
+        data_tests: [unique, not_null]

@@ -1,0 +1,35 @@
+[project]
+name = "packcheck"
+version = "0.1.0"
+description = "Indian packaged-food macro & red-flag comparator: DuckDB + dbt medallion pipeline over Open Food Facts"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "duckdb==1.5.6",
+    "dbt-duckdb>=1.9,<2",
+    "psycopg[binary]>=3.2,<4",
+    "pyarrow>=18",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false  # an application, not a library: no build step needed
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["transform/target", "transform/dbt_packages"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+# The formatter owns line length; remaining long lines are SQL/markdown inside strings.
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"

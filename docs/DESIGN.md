@@ -75,7 +75,7 @@ Bronze snapshots make any run reproducible and make backfills possible: re-run S
 - **Sodium (mg):** `sodium_100g * 1000` → else `salt_100g * 400` (salt / 2.5 × 1000). **Sodium wins when both are present.** M0 found 243 India rows where they disagree by more than 0.01 g; sodium is the label's direct value, and salt is often OFF's derived one.
 - **Liquids:** OFF stores `*_100g` even for liquids. For `is_liquid` categories, treat the values as per 100 ml (density ≈ 1).
 - **Barcode:** keep digits only. Valid lengths are 8, 12, 13 and 14. A bad check digit adds a `dq_warning`; it does not reject the row.
-- **Name:** `product_name_en` → `product_name` → `generic_name` → `'Unnamed product'`.
+- **Name:** `product_name` → `generic_name` → `'Unnamed product'`. (The CSV export has no per-language name columns.)
 - **`protein_per_100kcal`** = `protein_100g / kcal_100g * 100`. It is **NULL when `kcal_100g < 10`**, which avoids divide-by-zero and huge ratios on near-zero-calorie items.
 
 ### 6.2 Three outcomes per row
@@ -117,131 +117,67 @@ Good flags are **opt-in rewards, not safety checks**. A missing fibre value show
 
 > `fiber > carbs + 1` is only a **warning**. Indian and EU labels list carbohydrates *excluding* fibre, so high-fibre products (psyllium, bran) can legitimately show fibre above carbs. M0 found 69 such rows.
 
-## 7. Taxonomy (`transform/seeds/category_map.csv`)
+## 7. Taxonomy (dbt seeds in `transform/seeds/`)
 
-Columns: `off_tag, aisle, category, is_liquid, priority`. **When several tags match, the highest `priority` wins.** This keeps `en:flavoured-milks` out of `Milk`, and protein shakes out of `Flavoured Milk`. Unmatched products go to `Other / Other`.
+Four normalised seeds, like a small star schema:
+
+| Seed | Grain | Columns |
+|---|---|---|
+| `categories.csv` | one row per category (dimension) | `category, aisle, is_liquid, match_priority, display_order, max_kcal_100g` |
+| `category_tag_map.csv` | one row per OFF tag | `off_tag, category` |
+| `category_name_rules.csv` | one row per regex rule | `rule_id, category, applies_to, pattern, exclude_pattern, rule_priority` |
+| `category_form_redirects.csv` | one row per powder/prep tag | `off_tag, redirect_category, reason` |
+
+`is_liquid` lives **only** on the category, so nothing can disagree with its category about solid vs. liquid.
+
+### Classification precedence
+
+```text
+1. Override name rules  (applies_to = all)     brand & safety knowledge beats OFF tags
+      infant food → Other (never ranked) · Bournvita/Horlicks/Glucon-D → Health Drink Mixes
+      "Dairy Milk" → Chocolates & Sweets · milk powder/whitener → Milk Powder & Whiteners
+2. OFF tag map          highest match_priority wins (unique ⇒ no ties)
+3. Fallback name rules  (applies_to = untagged) only if no tag matched
+4. Other                category_source = 'none' → searchable, never ranked
+        │
+        ▼  if the winner is a LIQUID category:
+   a. kcal_100g > max_kcal_100g (cap: 150 Milk, 200 others) → best SOLID name rule, else Other
+        (a liquid can't be 463 kcal/100 ml: it's a powder, a concentrate or a data error) + dq_warning
+   b. carries a form-redirect tag (en:dried-products-to-be-rehydrated, …) → redirect_category
+        ("form beats category"; never applied to solid winners, so noodles are unaffected)
+```
+
+`category_source` records how a product was classified: `off_tag | name_rule | none`. The UI marks `name_rule` as **"auto-classified"**.
+
+### Categories
 
 | Aisle | Categories (is_liquid) |
 |---|---|
-| Dairy | Milk (T), Curd & Yogurt (F), Paneer (F), Cheese (F), Butter & Ghee (F), Ice Cream & Frozen Desserts (F) |
+| Dairy | Milk (T), Milk Powder & Whiteners (F), Curd & Yogurt (F), Paneer (F), Cheese (F), Butter & Ghee (F), Ice Cream & Frozen Desserts (F) |
 | Protein & Fitness | Protein Bars (F), Protein Powders (F), Ready-to-Drink Shakes (T) |
 | Snacks | Biscuits & Cookies (F), Namkeen & Chips (F), Chocolates & Sweets (F) |
 | Breakfast & Staples | Breakfast Cereals (F), Oats & Muesli (F), Peanut Butter & Spreads (F), Breads (F), Noodles & Pasta (F), Ready-to-Eat & Instant Mixes (F) |
-| Beverages | Juices & Drinks (T), Flavoured Milk (T) |
+| Beverages | Juices & Drinks (T), Flavoured Milk (T), Health Drink Mixes (F) |
 | Condiments | Sauces & Ketchup (F) |
+| Other | Other (F): unmatched products, plus a veto target (infant food, cream) |
 
-Leaderboards rank within one `category` only. `aisle` is used for navigation only. Default sort is `protein_100g DESC`. Users can also sort by `protein_per_100kcal DESC`, `fiber_100g DESC` (useful for Breakfast Cereals, Breads, Oats) or `sugars_100g ASC`, which suits categories like Juices where protein means little. A product with no fibre value goes to the bottom of a fibre sort; it isn't treated as 0.
+**Coverage (M1 simulation on the full India subset, complete products only):** 3,883 by tag + 2,331 by name rule, giving **~6,170 rankable**. 5,117 have no match, mostly nuts, spices, oils, flours, dried fruit and sweeteners, which are outside this taxonomy (candidate expansion). Zero liquid-category products exceed their kcal cap.
 
-## 8. Schema (`sql/schema.sql`)
+Leaderboards rank within one `category` only; `aisle` is navigation only. Default sort is `protein_100g DESC`. Users can also sort by `protein_per_100kcal DESC`, `fiber_100g DESC` (useful for Breakfast Cereals, Breads, Oats) or `sugars_100g ASC`, which suits categories like Juices where protein means little. A product with no fibre value goes to the bottom of a fibre sort; it isn't treated as 0.
 
-```sql
-create extension if not exists pg_trgm;
+## 8. Schema ([`sql/schema.sql`](../sql/schema.sql), the source of truth)
 
-create table if not exists public.products (
-  code                 text primary key,          -- normalised barcode
-  name                 text not null,
-  brand                text,
-  aisle                text not null,
-  category             text not null,
-  is_liquid            boolean not null default false,
+The SQL file is the only copy, so this section can't drift from it. `tests/test_schema.py` proves it's idempotent (it applies twice) and locked down (`anon` access).
 
-  -- Core macros (per 100 g, or per 100 ml when is_liquid)
-  -- Plain numeric on purpose: a precision overflow on one bad row would fail the whole batch.
-  kcal_100g            numeric,
-  protein_100g         numeric,
-  carbs_100g           numeric,
-  fat_100g             numeric,
-  fiber_100g           numeric,                   -- optional: NULL never makes a product 'unverified'
-  protein_per_100kcal  numeric,                   -- NULL when kcal_100g < 10
+| Table | Grain | Read by web (`anon`)? | Purpose |
+|---|---|---|---|
+| `products` | one row per barcode | ✅ select only | Serving table: macros, flags, `category_source`, `countries[]`, FTS + trigram search |
+| `products_staging` | same as `products` | ❌ | Write-Audit-Publish landing zone (§9) |
+| `etl_runs` | one row per pipeline run | ✅ | Run status, row counts, source sha256, git sha |
+| `dq_results` | run × check | ✅ | Audit-gate outcomes for the Data Health page |
+| `rejected_records` | one row per rejected product per run | ❌ | Quarantine, with the reason and raw payload |
 
-  -- Red-flag inputs
-  sugars_100g          numeric,
-  sodium_mg_100g       numeric,
-  sat_fat_100g         numeric,
-  trans_fat_100g       numeric,
-  additives_n          smallint,
-  nova_group           smallint,
-  red_flags            text[] not null default '{}',
-  good_flags           text[] not null default '{}',  -- positive badges, e.g. high_fibre
-  unknown_flags        text[] not null default '{}',
-  dq_warnings          text[] not null default '{}',
-
-  -- Serving & metadata
-  serving_size         text,
-  serving_quantity_g   numeric,
-  image_url            text,
-  ingredients_text     text,
-  is_incomplete        boolean not null default false,
-  data_source          text not null default 'openfoodfacts',
-  source_modified_at   timestamptz,               -- OFF last_modified_t
-  row_hash             text not null,             -- hash of business columns; enables change detection / SCD2
-  first_seen_at        timestamptz not null default now(),
-  last_seen_at         timestamptz not null default now(),
-  is_active            boolean not null default true,  -- false = dropped from source (soft delete)
-  updated_at           timestamptz not null default now(),
-
-  search_vector tsvector generated always as (
-    to_tsvector('english', coalesce(name, '') || ' ' || coalesce(brand, ''))
-  ) stored
-);
-
-create index if not exists idx_products_leaderboard
-  on public.products (category, protein_100g desc)
-  where is_incomplete = false and is_active;
-create index if not exists idx_products_search    on public.products using gin (search_vector);
-create index if not exists idx_products_name_trgm on public.products using gin (name gin_trgm_ops); -- typo-tolerant ("amool")
-create index if not exists idx_products_red_flags on public.products using gin (red_flags);
-
--- Staging: same shape, loaded fully each run, audited, then published.
-create table if not exists public.products_staging (like public.products including defaults);
-
-create table if not exists public.etl_runs (
-  run_id            uuid primary key,
-  started_at        timestamptz not null,
-  finished_at       timestamptz,
-  status            text not null check (status in ('running','published','failed_audit','error')),
-  source_snapshot   text,          -- bronze snapshot name
-  git_sha           text,
-  rows_scanned      bigint,
-  rows_india        integer,
-  rows_rejected     integer,
-  rows_incomplete   integer,
-  rows_published    integer,
-  rows_deactivated  integer,
-  duration_s        integer
-);
-
-create table if not exists public.dq_results (
-  run_id     uuid references public.etl_runs(run_id) on delete cascade,
-  check_name text not null,
-  status     text not null check (status in ('pass','warn','fail')),
-  observed   numeric,
-  threshold  numeric,
-  detail     text,
-  primary key (run_id, check_name)
-);
-
-create table if not exists public.rejected_records (
-  run_id  uuid references public.etl_runs(run_id) on delete cascade,
-  code    text,
-  reason  text not null,
-  payload jsonb
-);
-
--- RLS: public read on serving tables only. Staging and rejects stay private.
-alter table public.products          enable row level security;
-alter table public.products_staging  enable row level security;
-alter table public.etl_runs          enable row level security;
-alter table public.dq_results        enable row level security;
-alter table public.rejected_records  enable row level security;
-
-drop policy if exists "public read" on public.products;
-create policy "public read" on public.products   for select to anon, authenticated using (true);
-drop policy if exists "public read" on public.etl_runs;
-create policy "public read" on public.etl_runs   for select to anon, authenticated using (true);
-drop policy if exists "public read" on public.dq_results;
-create policy "public read" on public.dq_results for select to anon, authenticated using (true);
-```
+Notable choices: macros use plain `numeric` (one overflow can't fail a batch); `row_hash` enables change detection / SCD2; `is_active` is a soft delete; `nova_group` has a check constraint for 1–4; RLS policies are dropped and recreated so re-runs never fail.
 
 ## 9. Write-Audit-Publish & DQ gates
 
@@ -254,7 +190,10 @@ Audit checks run against `products_staging`. A single `fail` aborts the run befo
 | `pk_unique_not_null` | duplicate or NULL `code` |
 | `taxonomy_coverage` | any row missing `aisle` or `category` |
 | `incomplete_rate_shift` | % incomplete in any category rises by more than 15 points vs. the last run (warn) |
-| `source_freshness` | snapshot older than 8 days (warn) |
+| `source_freshness` | snapshot older than 2 days (warn). Daily runs, so this tolerates one missed or skipped day (e.g. OFF didn't refresh) and flags a stuck pipeline on day 3. |
+| `numeric_cast_failures` | any non-empty numeric source cell fails `TRY_CAST` to a number (warn); more than 1% of a column's non-empty cells fail (fail) |
+
+`TRY_CAST` turns unparseable text (e.g. `"12g"`) into NULL instead of crashing the run. Without this check that would be silent: products would quietly drop to "N/A". M0 found **0** failures across all 15 numeric columns (~150k filled cells), because OFF computes the `_100g` fields itself. So a non-zero count means OFF changed its export format. To count failures, **Bronze keeps numeric columns as raw text**, and Silver does the `TRY_CAST` (the M0 spike cast during extract). Each run, the per-column counts go to `dq_results`, so the Data Health page shows them. Unparseable values stay NULL. They are not "repaired" by guessing (no LLM), only by a deterministic SQL fix if a clear pattern shows up (e.g. a comma decimal `"7,2"`).
 
 **Publish** runs as one transaction: upsert staging → `products`, update `last_seen_at`, and set `is_active = false` on rows missing from this snapshot. `updated_at` changes only when `row_hash` changes. Re-running the same snapshot is a no-op, so runs are idempotent.
 
@@ -263,7 +202,7 @@ Audit checks run against `products_staging`. A single `fail` aborts the run befo
 - **GitHub Actions**, `etl.yml`, runs on cron **daily at ~12:00 UTC**. OFF regenerates the CSV daily (`Last-Modified` was 10:18 UTC on 29 Nov 2026), so the run lands after the new export. A daily run also keeps Supabase well clear of its ~7-day inactivity pause. A `workflow_dispatch` input takes a Bronze snapshot name for backfills.
 - **Skip unchanged exports:** the run first sends an HTTP `HEAD` for the CSV. If `Last-Modified` / `ETag` matches the last published run's, it stops before the 1.5 GB download, which spares runner minutes and OFF's bandwidth. Recording the skip in `etl_runs` needs a new `status` value (e.g. `skipped_unchanged`). That is a schema change, to be decided in M4/M5. Until then the skip shows only in the Actions log.
 - **GitHub disables scheduled workflows** in repos with no commits for 60 days. Re-enable them manually or keep committing.
-- **`ci.yml`** runs on every PR: ruff, pytest, and `dbt build` against `tests/fixtures/sample_products.jsonl` (~200 real India rows). CI never touches the real dump.
+- **`ci.yml`** runs on every PR: ruff, pytest, and `dbt build` against `tests/fixtures/off_sample.tsv` (~210 real OFF rows, byte-copied). CI never touches the real dump.
 - **Secrets:** `SUPABASE_DB_URL` and `SUPABASE_SERVICE_ROLE_KEY` live only in GitHub Actions secrets. The frontend uses only the anon key.
 - **Alerting:** GitHub's built-in failure email for v1. `etl_runs.status` holds the history.
 
@@ -312,9 +251,18 @@ OFF data is **ODbL**: attribution is required, and a public derived database mus
 | Bronze size (M0) | Store every snapshot as a Release asset | Keep the last N only | The India Parquet is **1.9 MB**, so a year of daily snapshots is ~700 MB. With "last N" at a daily cadence, N = 8 would leave only 8 days of backfill history. |
 | Schedule | Daily cron at ~12:00 UTC + `HEAD` check that skips unchanged exports | Mon + Thu | Data is at most ~1 day stale instead of up to 4 days. A failed run is recovered the next day. The `row_count_delta` gate compares one day of drift, so anomalies stand out and point to a single day. SCD2 change dates are accurate to ±1 day. The costs are free for a public repo (~150–300 Actions min/month, assuming 5–10 min/run; measure in M5), and the `HEAD` skip avoids re-downloading an export that hasn't changed. Cost: ~30 runs/month means more chances for flaky-failure emails. |
 | Fibre (M0) | Optional column + positive `good_flags` | Leave it out; make it a red-flag input | 54% of complete products have it (91% of cereals, 96% of protein bars). It rewards products rather than warning about them, so a missing value must not make a product "unverified". |
+| Uncategorised products (M0) | A name-rule fallback classifier + `category_source` | Ranking only OFF-tagged products; an ML classifier | Recovers ~1,550 products with rules that can be explained and tested. An ML model is overkill for v1 and harder to defend. |
+| Country scope (M0) | India only, with a `countries[]` column and a config-driven filter | US + EU now | The US alone is 1M+ rows (~38× India) and won't fit the Supabase free tier. The taxonomy and label norms are country-specific. Expanding later is a config change plus a serving upgrade. |
+| Taxonomy seeds (M1) | 4 normalised seeds; `is_liquid` only on the category | One wide `category_map.csv` | A tag can't disagree with its category about solid vs. liquid. Unique priorities make ties impossible, and dbt tests enforce it. |
+| Brand/safety override rules (M1) | Name rules with `applies_to = all` beat OFF tags | Trusting OFF tags | M1 simulation: Bournvita was tagged Flavoured Milk, infant formula Milk, and Glucon-D an energy drink. Ranking infant food is a safety issue. |
+| Liquid plausibility cap (M1) | `max_kcal_100g` per liquid category → re-route | Trusting kcal | Red Bull at 463 kcal/100 ml and Protinex powder in "Ready-to-Drink Shakes" would have topped leaderboards. Physical plausibility is a data-quality rule. |
+| Test fixture (M1) | 212 real rows byte-copied, selected per edge case, checked in | Hand-written rows; a random sample | Real format quirks with guaranteed edge-case coverage (tests assert each case is present). Deterministic via `hash(code)`. |
+| Staging table (M1) | Same columns, **no** PK/NOT NULL/indexes | `LIKE … INCLUDING ALL` | Bad rows must land so audits can report them (`failed_audit`), not crash the load (`error`). No GIN rebuild cost on each reload. |
+| Grants (M1) | `REVOKE ALL`, then `GRANT SELECT` on serving tables | Relying on RLS | Supabase grants ALL to `anon` by default, and TRUNCATE bypasses RLS. Tests reproduce Supabase defaults and assert the exact privilege set. |
 | Unknown red-flag inputs (M0) | Show with a grey "unverified" badge plus a Strict toggle | Hide by default | Hiding by default would remove 71% of rankable products (7,442 → 2,165). Labelling keeps the "unknown ≠ safe" rule without emptying the leaderboards. |
 | Palm oil `en:may-contain-palm-oil` (M0) | Treat as **unknown** | Treat as flagged | It isn't a confirmed presence, and calling it clean would break the "unknown ≠ safe" rule |
 | Incremental loads | Full CSV snapshot each run + `row_hash` diff (upsert changed rows, soft-delete missing) | OFF daily delta JSON (CDC-style) | Deltas save only the download. The hash diff already avoids rewriting unchanged rows, and both exports are daily, so freshness is the same. Deltas carry no deletes, expire after 13 days and need their own JSON flattening because of the `nutriments` → `nutrition` migration. Deferred, with measurable revisit triggers (§12). |
 | Categorising uncategorised products (stretch) | LLM labels created in a Claude Code session, stored as a reviewed dbt seed in git | Runtime API call in the pipeline; letting the LLM create categories | The Claude API is billed separately from the Pro subscription, so a runtime call breaks the zero-cost rule. It would also make runs non-deterministic and add a dependency plus a secret. A seed keeps the ETL reproducible and puts every AI label through a git review. New categories need a human because duplicates and one-product categories would break apples-to-apples. Cost: new products wait for the next session. |
+| Numeric parsing | Bronze stores raw text; Silver uses `TRY_CAST` and counts failures (`numeric_cast_failures` gate) | Typed CSV read; casting during extract | A typed read crashes the whole run on one bad cell. Casting during extract throws away the evidence, so failures can't be counted later. Raw-text Bronze is also the medallion convention (Bronze = as received) and costs almost nothing at 1.9 MB. M0: 0 cast failures today, so the gate is a tripwire for future format changes. |
 | Missing protein / kcal (M0: 15,140 of 26,471 India products) | Leave as N/A. Link to OFF so people can fill it in, and contribute values read from OFF's own label photos (989) back to OFF. | LLM + web search filling in values in our DB | A guessed number ranks a product and looks as trustworthy as a real one, which breaks "unknown ≠ safe". Web values can come from the wrong variant (flavour, pack, older recipe) or confuse per-serving with per-100 g. Each value needs its source found to review it. 7,833 name+brand lookups is tens of thousands of web calls, which is not free. Copying retailer or brand data into a database we publish may break their terms. Fixing data upstream means one source of truth, and the fix arrives in our next run. |
 | Barcodes longer than 14 digits (M0: 60 rows) | Load with a `dq_warning` | Reject | They're findable by name. Rejecting would hide real products over a field we don't rank on. Length 12 (UPC-A) never occurs, because OFF stores it zero-padded to 13. |

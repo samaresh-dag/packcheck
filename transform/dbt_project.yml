@@ -1,0 +1,18 @@
+name: packcheck
+version: "0.1.0"
+config-version: 2
+profile: packcheck
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+seeds:
+  packcheck:
+    +schema: ref   # lookup data lives in its own schema, apart from silver/gold
+
+# models: silver/gold schema config is added in M3 together with the first models
+# (dbt warns about config paths that match no resources).

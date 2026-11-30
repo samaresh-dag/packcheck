@@ -117,9 +117,7 @@ def source_fingerprint() -> tuple[str, str]:
     with SOURCE.open("rb") as fh:
         for chunk in iter(lambda: fh.read(8 << 20), b""):
             digest.update(chunk)
-    mtime = datetime.fromtimestamp(SOURCE.stat().st_mtime, UTC).strftime(
-        "%Y-%m-%d %H:%M UTC"
-    )
+    mtime = datetime.fromtimestamp(SOURCE.stat().st_mtime, UTC).strftime("%Y-%m-%d %H:%M UTC")
     return digest.hexdigest(), mtime
 
 
@@ -150,9 +148,7 @@ def extract_india(con: duckdb.DuckDBPyConnection) -> float:
     cell crashing a 5M-row run. Returns seconds.
     """
     cols = ",\n        ".join(
-        f'TRY_CAST("{src}" AS DOUBLE) AS {dst}'
-        if dst in NUMERIC
-        else f'"{src}" AS {dst}'
+        f'TRY_CAST("{src}" AS DOUBLE) AS {dst}' if dst in NUMERIC else f'"{src}" AS {dst}'
         for src, dst in KEEP.items()
     )
     start = time.perf_counter()
@@ -169,9 +165,7 @@ def extract_india(con: duckdb.DuckDBPyConnection) -> float:
 
 def peak_rss_mib() -> float:
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    return (
-        rss / 2**20 if sys.platform == "darwin" else rss / 2**10
-    )  # bytes on macOS, KiB on Linux
+    return rss / 2**20 if sys.platform == "darwin" else rss / 2**10  # bytes on macOS, KiB on Linux
 
 
 def null_rates(con: duckdb.DuckDBPyConnection) -> list[tuple[str, int, float]]:
@@ -187,13 +181,8 @@ def null_rates(con: duckdb.DuckDBPyConnection) -> list[tuple[str, int, float]]:
                 "image_url",
             )
         },
-        **{
-            c: f"{c} IS NULL" for c in ("nova_group", "additives_n", "serving_quantity")
-        },
-        **{
-            c: f"{c} IS NULL"
-            for c in sorted(v for v in KEEP.values() if v.endswith("_100g"))
-        },
+        **{c: f"{c} IS NULL" for c in ("nova_group", "additives_n", "serving_quantity")},
+        **{c: f"{c} IS NULL" for c in sorted(v for v in KEEP.values() if v.endswith("_100g"))},
         "kcal after kJ salvage": f"{KCAL} IS NULL",
         "sodium after salt fallback": "coalesce(sodium_g_100g, salt_100g / 2.5) IS NULL",
         "INCOMPLETE (protein or kcal missing)": f"protein_100g IS NULL OR {KCAL} IS NULL",
@@ -225,19 +214,14 @@ def rule_impact(con: duckdb.DuckDBPyConnection) -> list[tuple[str, int]]:
             "abs(salt_100g / 2.5 - sodium_g_100g) > 0.01"
         ),
     }
-    return [
-        (k, scalar(con, f"SELECT count(*) FROM india WHERE {v}"))
-        for k, v in rules.items()
-    ]
+    return [(k, scalar(con, f"SELECT count(*) FROM india WHERE {v}")) for k, v in rules.items()]
 
 
 def coverage_funnel(con: duckdb.DuckDBPyConnection) -> list[tuple[str, int]]:
     """Each stage is a strict subset of the one above (monotonic funnel)."""
     complete = f"protein_100g IS NOT NULL AND {KCAL} IS NOT NULL"
     categorised = "nullif(trim(categories_tags), '') IS NOT NULL"
-    palm_known = (
-        "regexp_matches(ingredients_analysis_tags, 'en:palm-oil(,|$)|en:palm-oil-free')"
-    )
+    palm_known = "regexp_matches(ingredients_analysis_tags, 'en:palm-oil(,|$)|en:palm-oil-free')"
     # additives_n: DESIGN §6.3 also says "unknown when no ingredients"; today 0 rows have
     # additives_n without ingredients, so IS NOT NULL is equivalent. M3 implements both.
     all_known = (
@@ -251,10 +235,7 @@ def coverage_funnel(con: duckdb.DuckDBPyConnection) -> list[tuple[str, int]]:
         "3. …and has OFF categories (rankable today)": f"{complete} AND {categorised}",
         "4. …and all 7 red-flag inputs known": f"{complete} AND {categorised} AND {all_known}",
     }
-    return [
-        (k, scalar(con, f"SELECT count(*) FROM india WHERE {v}"))
-        for k, v in stages.items()
-    ]
+    return [(k, scalar(con, f"SELECT count(*) FROM india WHERE {v}")) for k, v in stages.items()]
 
 
 def gather(con: duckdb.DuckDBPyConnection) -> dict:
@@ -266,9 +247,7 @@ def gather(con: duckdb.DuckDBPyConnection) -> dict:
     m["peak_mib"] = peak_rss_mib()
     con.sql(f"CREATE VIEW india AS SELECT * FROM '{OUT_PARQUET}'")
     m["india"] = scalar(con, "SELECT count(*) FROM india")
-    m["india_only"] = scalar(
-        con, "SELECT count(*) FROM india WHERE countries_tags = 'en:india'"
-    )
+    m["india_only"] = scalar(con, "SELECT count(*) FROM india WHERE countries_tags = 'en:india'")
     m["prefix_890"] = scalar(con, "SELECT count(*) FROM india WHERE code LIKE '890%'")
     m["dup_codes"] = scalar(con, "SELECT count(*) - count(DISTINCT code) FROM india")
     m["code_lengths"] = q(

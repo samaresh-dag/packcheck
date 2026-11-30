@@ -1,0 +1,25 @@
+category,aisle,is_liquid,match_priority,display_order,max_kcal_100g
+Milk,Dairy,true,70,10,150
+Milk Powder & Whiteners,Dairy,false,97,15,
+Curd & Yogurt,Dairy,false,72,20,
+Paneer,Dairy,false,78,30,
+Cheese,Dairy,false,76,40,
+Butter & Ghee,Dairy,false,74,50,
+Ice Cream & Frozen Desserts,Dairy,false,80,60,
+Protein Bars,Protein & Fitness,false,94,70,
+Protein Powders,Protein & Fitness,false,93,80,
+Ready-to-Drink Shakes,Protein & Fitness,true,95,90,200
+Biscuits & Cookies,Snacks,false,55,100,
+Namkeen & Chips,Snacks,false,50,110,
+Chocolates & Sweets,Snacks,false,45,120,
+Breakfast Cereals,Breakfast & Staples,false,60,130,
+Oats & Muesli,Breakfast & Staples,false,62,140,
+Peanut Butter & Spreads,Breakfast & Staples,false,90,150,
+Breads,Breakfast & Staples,false,38,160,
+Noodles & Pasta,Breakfast & Staples,false,40,170,
+Ready-to-Eat & Instant Mixes,Breakfast & Staples,false,30,180,
+Juices & Drinks,Beverages,true,20,190,200
+Flavoured Milk,Beverages,true,85,200,200
+Health Drink Mixes,Beverages,false,96,205,
+Sauces & Ketchup,Condiments,false,28,210,
+Other,Other,false,100,999,

@@ -1,0 +1,134 @@
+"""sql/schema.sql: idempotent, complete, and locked down (QUALITY_BAR M1)."""
+
+from __future__ import annotations
+
+import psycopg
+import pytest
+
+from tests.conftest import ROOT
+
+SCHEMA = (ROOT / "sql" / "schema.sql").read_text()
+ROLES_SHIM = (ROOT / "tests" / "sql" / "supabase_roles.sql").read_text()
+
+MIN_PRODUCT = """
+  insert into public.products (code, name, aisle, category, row_hash)
+  values ('8901234567890', 'Amul Taaza Toned Milk', 'Dairy', 'Milk', 'h1')
+"""
+
+
+def apply(url: str, times: int = 1) -> None:
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute(ROLES_SHIM)
+        for _ in range(times):
+            conn.execute(SCHEMA)
+
+
+def test_schema_applies_twice_without_error(fresh_db: str) -> None:
+    apply(fresh_db, times=2)
+
+
+def test_expected_tables_exist(fresh_db: str) -> None:
+    apply(fresh_db)
+    with psycopg.connect(fresh_db) as conn:
+        tables = {
+            r[0]
+            for r in conn.execute(
+                "select tablename from pg_tables where schemaname = 'public'"
+            ).fetchall()
+        }
+    assert {"products", "products_staging", "etl_runs", "dq_results", "rejected_records"} <= tables
+
+
+def test_staging_has_same_columns_as_products(fresh_db: str) -> None:
+    apply(fresh_db)
+    q = """select column_name, data_type from information_schema.columns
+           where table_schema = 'public' and table_name = %s order by ordinal_position"""
+    with psycopg.connect(fresh_db) as conn:
+        assert (
+            conn.execute(q, ("products",)).fetchall()
+            == conn.execute(q, ("products_staging",)).fetchall()
+        )
+
+
+def test_category_source_rejects_unknown_value(fresh_db: str) -> None:
+    apply(fresh_db)
+    with psycopg.connect(fresh_db) as conn, pytest.raises(psycopg.errors.CheckViolation):
+        conn.execute(
+            "insert into public.products (code, name, aisle, category, row_hash, category_source)"
+            " values ('1', 'x', 'Dairy', 'Milk', 'h', 'guess')"
+        )
+
+
+def test_full_text_and_typo_tolerant_search(fresh_db: str) -> None:
+    apply(fresh_db)
+    with psycopg.connect(fresh_db) as conn:
+        conn.execute(MIN_PRODUCT)
+        fts = conn.execute(
+            "select count(*) from public.products where search_vector @@ plainto_tsquery('english', 'toned milks')"
+        ).fetchone()[0]
+        trgm = conn.execute(
+            "select count(*) from public.products where name % 'Amool Taza Toned Milk'"
+        ).fetchone()[0]
+    assert fts == 1, "stemming should match 'milks' to 'milk'"
+    assert trgm == 1, "pg_trgm should tolerate typos like 'Amool'"
+
+
+@pytest.mark.parametrize(
+    ("table", "anon_can_read"),
+    [
+        ("products", True),
+        ("etl_runs", True),
+        ("dq_results", True),
+        ("products_staging", False),
+        ("rejected_records", False),
+    ],
+)
+def test_anon_role_access(fresh_db: str, table: str, anon_can_read: bool) -> None:
+    """The web app's anon key may read serving tables only; staging/rejects stay private."""
+    apply(fresh_db)
+    with psycopg.connect(fresh_db, autocommit=True) as conn:
+        conn.execute(MIN_PRODUCT)
+        conn.execute("set role anon")
+        if anon_can_read:
+            conn.execute(f"select * from public.{table}").fetchall()
+        else:
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute(f"select * from public.{table}").fetchall()
+
+
+def test_anon_cannot_write_products(fresh_db: str) -> None:
+    apply(fresh_db)
+    with psycopg.connect(fresh_db, autocommit=True) as conn:
+        conn.execute("set role anon")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute(MIN_PRODUCT)
+
+
+@pytest.mark.parametrize("role", ["anon", "authenticated"])
+def test_web_roles_have_exactly_select_on_serving_tables(fresh_db: str, role: str) -> None:
+    """Supabase grants ALL by default (shim reproduces it). We must end with SELECT only:
+    TRUNCATE in particular bypasses RLS, so a leftover grant would let anon wipe products."""
+    apply(fresh_db)
+    q = """select table_name, privilege_type from information_schema.role_table_grants
+           where grantee = %s and table_schema = 'public' order by 1, 2"""
+    with psycopg.connect(fresh_db) as conn:
+        grants = conn.execute(q, (role,)).fetchall()
+    assert grants == [("dq_results", "SELECT"), ("etl_runs", "SELECT"), ("products", "SELECT")]
+
+
+def test_staging_accepts_bad_rows_so_audits_can_catch_them(fresh_db: str) -> None:
+    """NULL keys and duplicate codes must land in staging (audit gates report them)."""
+    apply(fresh_db)
+    with psycopg.connect(fresh_db) as conn:
+        conn.execute("insert into public.products_staging (code, name) values (null, null)")
+        conn.execute("insert into public.products_staging (code) values ('1'), ('1')")
+        assert conn.execute("select count(*) from public.products_staging").fetchone()[0] == 3
+
+
+def test_staging_has_no_indexes(fresh_db: str) -> None:
+    apply(fresh_db)
+    with psycopg.connect(fresh_db) as conn:
+        n = conn.execute(
+            "select count(*) from pg_indexes where tablename = 'products_staging'"
+        ).fetchone()[0]
+    assert n == 0

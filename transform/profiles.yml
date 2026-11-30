@@ -1,0 +1,12 @@
+# Checked in on purpose: no secrets here, only a local DuckDB file path.
+# Run dbt via scripts/dbt.sh, which sets an absolute PACKCHECK_DUCKDB_PATH (relative paths
+# would resolve against whatever directory you happen to be in).
+packcheck:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('PACKCHECK_DUCKDB_PATH') }}"
+      threads: 4
+      settings:
+        memory_limit: "2GB"
