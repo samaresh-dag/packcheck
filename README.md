@@ -2,7 +2,7 @@
 
 **Compare Indian packaged foods apples-to-apples (milk vs. milk, never milk vs. paneer), with honest red flags.**
 
-PackCheck is a data-engineering portfolio project. A twice-weekly pipeline streams the full Open Food Facts export (~4.9M products), keeps the Indian subset (~26.5k), cleans it, classifies it and scores it. A loaded dataset is published only if it passes automated data-quality gates.
+PackCheck is a data-engineering portfolio project. A daily pipeline streams the full Open Food Facts export (~4.9M products), keeps the Indian subset (~26.5k), cleans it, classifies it and scores it. A loaded dataset is published only if it passes automated data-quality gates.
 
 ```mermaid
 flowchart LR

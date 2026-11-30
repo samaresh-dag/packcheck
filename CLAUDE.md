@@ -76,7 +76,7 @@ Keep these current as modules land.
 
 ## Milestones (do them in order; each ends with tests passing and Commands updated)
 - [x] **M0 Spike:** confirm the source format and schema, India row count, null rates and runner runtime. Record the results in the DESIGN.md decision log.
-- [x] **M1 Scaffold:** repo layout, `sql/schema.sql`, `category_map.csv` seed, fixture file, `ci.yml`.
+- [x] **M1 Scaffold:** repo layout, `sql/schema.sql`, taxonomy seeds, fixture file, `ci.yml`.
 - [ ] **M2 Extract:** India filter → dated Bronze Parquet, memory-bounded.
 - [ ] **M3 Transform:** dbt Silver/Gold models, quarantine, flags, plus dbt tests and pytest unit tests (kJ salvage, sodium g→mg, liquid vs. solid thresholds, unknown flags, taxonomy priority, divide-by-zero guard).
 - [ ] **M4 Load:** WAP: staging → audit gates → atomic publish, soft deletes, `etl_runs` / `dq_results`. Idempotent re-runs.

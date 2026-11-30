@@ -31,7 +31,7 @@ The definition of "great" for every module. The reviewer AI grades each module a
 | Module | Done when… |
 |---|---|
 | **M0 Spike** | The source format is decided with evidence: India row count, column null rates, top categories, extract runtime, peak memory and output size are written to `docs/spikes/m0-source-profile.md`. The decision log is updated. |
-| **M1 Scaffold** | `uv sync`, `uv run pytest`, `uv run dbt build` (fixture), `ruff` all pass on an empty skeleton. `sql/schema.sql` applies twice without error. `category_map.csv` seed covers every DESIGN §7 category. CI runs them on PR. |
+| **M1 Scaffold** | `uv sync`, `uv run pytest`, `uv run dbt build` (fixture), `ruff` all pass on an empty skeleton. `sql/schema.sql` applies twice without error. Taxonomy seeds cover every DESIGN §7 category. CI runs them on PR. |
 | **M2 Extract** | India-only, column-projected Bronze Parquet with a dated name. Peak memory ≤ 2 GB. Re-running the same date overwrites, never duplicates. Row count is logged. |
 | **M3 Transform** | Silver and Gold dbt models. Every DESIGN §6 rule is implemented and tested (dbt tests + unit tests). Reject reasons are enumerated. Tri-state flags are proven by tests with NULL inputs. **Classification precision ≥ 90%** on a hand-labelled golden set of ≥ 100 products (checked in), and 0 liquid-category products above their kcal cap. |
 | **M4 Load** | WAP: a staging load, audit gates from DESIGN §9, publish in one transaction. A failing gate leaves `products` untouched (tested). A re-run of the same snapshot is a no-op. `etl_runs` / `dq_results` written. |
