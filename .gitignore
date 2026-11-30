@@ -30,3 +30,6 @@ web/dist/
 # OS / editor
 .DS_Store
 .idea/
+
+# dbt anonymous-usage id (per machine)
+transform/.user.yml
