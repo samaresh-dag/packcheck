@@ -71,7 +71,7 @@ GROUPS: list[tuple[str, str, int]] = [
     ("reject: kcal > 950", f"{KCAL} > 950", 3),
     ("reject: protein vs kcal", f"4 * protein > 1.15 * {KCAL} + 10", 4),
     ("edge: trace protein, ~0 kcal", f"protein BETWEEN 0.01 AND 2 AND {KCAL} < 3", 3),
-    ("edge: kcal < 10 (ratio guard)", f"{COMPLETE} AND {KCAL} > 0 AND {KCAL} < 10", 3),
+    ("edge: kcal < 10 (near-zero energy)", f"{COMPLETE} AND {KCAL} > 0 AND {KCAL} < 10", 3),
     ("warn: sugars > carbs", "sugars > carbs + 1", 3),
     ("warn: sat_fat > fat", "sat_fat > fat + 0.5", 3),
     ("warn: fibre > carbs", "fiber > carbs + 1", 3),

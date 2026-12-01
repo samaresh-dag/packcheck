@@ -76,7 +76,7 @@ Bronze snapshots make any run reproducible and make backfills possible: re-run S
 - **Liquids:** OFF stores `*_100g` even for liquids. For `is_liquid` categories, treat the values as per 100 ml (density ≈ 1).
 - **Barcode:** keep digits only. Valid lengths are 8, 12, 13 and 14. A bad check digit adds a `dq_warning`; it does not reject the row.
 - **Name:** `product_name` → `generic_name` → `'Unnamed product'`. (The CSV export has no per-language name columns.)
-- **`protein_per_100kcal`** = `protein_100g / kcal_100g * 100`. It is **NULL when `kcal_100g < 10`**, which avoids divide-by-zero and huge ratios on near-zero-calorie items.
+- **Ranking metrics are per 100 g only** (per 100 ml for drinks): `protein_100g` and `fiber_100g`. Gold has no per-kcal ratio (decided after M1, see decision log).
 
 ### 6.2 Three outcomes per row
 
@@ -163,7 +163,7 @@ Four normalised seeds, like a small star schema:
 
 **Coverage (M1 simulation on the full India subset, complete products only):** 3,883 by tag + 2,331 by name rule, giving **~6,170 rankable**. 5,117 have no match, mostly nuts, spices, oils, flours, dried fruit and sweeteners, which are outside this taxonomy (candidate expansion). Zero liquid-category products exceed their kcal cap.
 
-Leaderboards rank within one `category` only; `aisle` is navigation only. Default sort is `protein_100g DESC`. Users can also sort by `protein_per_100kcal DESC`, `fiber_100g DESC` (useful for Breakfast Cereals, Breads, Oats) or `sugars_100g ASC`, which suits categories like Juices where protein means little. A product with no fibre value goes to the bottom of a fibre sort; it isn't treated as 0.
+Leaderboards rank within one `category` only; `aisle` is navigation only. Default sort is `protein_100g DESC`. Users can also sort by `fiber_100g DESC` (useful for Breakfast Cereals, Breads, Oats) or `sugars_100g ASC`, which suits categories like Juices where protein means little. A product with no fibre value goes to the bottom of a fibre sort; it isn't treated as 0.
 
 ## 8. Schema ([`sql/schema.sql`](../sql/schema.sql), the source of truth)
 
@@ -259,6 +259,7 @@ OFF data is **ODbL**: attribution is required, and a public derived database mus
 | Test fixture (M1) | 212 real rows byte-copied, selected per edge case, checked in | Hand-written rows; a random sample | Real format quirks with guaranteed edge-case coverage (tests assert each case is present). Deterministic via `hash(code)`. |
 | Staging table (M1) | Same columns, **no** PK/NOT NULL/indexes | `LIKE … INCLUDING ALL` | Bad rows must land so audits can report them (`failed_audit`), not crash the load (`error`). No GIN rebuild cost on each reload. |
 | Grants (M1) | `REVOKE ALL`, then `GRANT SELECT` on serving tables | Relying on RLS | Supabase grants ALL to `anon` by default, and TRUNCATE bypasses RLS. Tests reproduce Supabase defaults and assert the exact privilege set. |
+| Ranking metric (after M1) | Per 100 g only: `protein_100g`, `fiber_100g` | Also `protein_per_100kcal` (protein density) | It's simpler to explain, and it matches the numbers printed on the pack. It also removes a derived column and its divide-by-zero guard. Cost: "protein per calorie" comparisons (e.g. paneer vs. whey) aren't available. They can be computed in the app later without a schema change. |
 | Unknown red-flag inputs (M0) | Show with a grey "unverified" badge plus a Strict toggle | Hide by default | Hiding by default would remove 71% of rankable products (7,442 → 2,165). Labelling keeps the "unknown ≠ safe" rule without emptying the leaderboards. |
 | Palm oil `en:may-contain-palm-oil` (M0) | Treat as **unknown** | Treat as flagged | It isn't a confirmed presence, and calling it clean would break the "unknown ≠ safe" rule |
 | Incremental loads | Full CSV snapshot each run + `row_hash` diff (upsert changed rows, soft-delete missing) | OFF daily delta JSON (CDC-style) | Deltas save only the download. The hash diff already avoids rewriting unchanged rows, and both exports are daily, so freshness is the same. Deltas carry no deletes, expire after 13 days and need their own JSON flattening because of the `nutriments` → `nutrition` migration. Deferred, with measurable revisit triggers (§12). |

@@ -88,7 +88,7 @@ EDGE_CASES = {
     "palm oil: unknown": lambda r: "en:palm-oil-content-unknown" in r["ingredients_analysis_tags"],
     "barcode > 14 digits": lambda r: len("".join(ch for ch in r["code"] if ch.isdigit())) > 14,
     "8-digit barcode": lambda r: len(r["code"]) == 8,
-    "kcal < 10 (ratio guard)": lambda r: 0 < (_num(r, "energy-kcal_100g") or 99) < 10,
+    "kcal < 10 (near-zero energy)": lambda r: 0 < (_num(r, "energy-kcal_100g") or 99) < 10,
 }
 
 

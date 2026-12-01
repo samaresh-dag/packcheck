@@ -26,7 +26,6 @@ create table if not exists public.products (
   carbs_100g           numeric,
   fat_100g             numeric,
   fiber_100g           numeric,                       -- optional: NULL never makes a row 'unverified'
-  protein_per_100kcal  numeric,                       -- NULL when kcal_100g < 10
 
   -- Red-flag inputs
   sugars_100g          numeric,

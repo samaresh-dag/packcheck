@@ -70,7 +70,7 @@ Keep these current as modules land.
 - OFF `sodium_100g` is in **grams**. Store `sodium_mg_100g` (× 1000, or `salt_100g × 400`).
 - kcal fallback chain: `energy-kcal_100g` → `energy-kj_100g / 4.184` → `energy_100g / 4.184`.
 - Liquid categories use the per-100 ml thresholds. OFF still names those fields `_100g`.
-- `protein_per_100kcal` is NULL when `kcal_100g < 10`.
+- Gold ranks on plain per-100 g values (`protein_100g`, `fiber_100g`; per 100 ml for drinks). There is no per-kcal ratio column.
 - Taxonomy matches use the seed's `priority` column (the most specific tag wins, e.g. Flavoured Milk beats Milk).
 - Hard-reject rules need an absolute tolerance so 0-kcal products with trace protein aren't dropped.
 
@@ -78,7 +78,7 @@ Keep these current as modules land.
 - [x] **M0 Spike:** confirm the source format and schema, India row count, null rates and runner runtime. Record the results in the DESIGN.md decision log.
 - [x] **M1 Scaffold:** repo layout, `sql/schema.sql`, taxonomy seeds, fixture file, `ci.yml`.
 - [ ] **M2 Extract:** India filter → dated Bronze Parquet, memory-bounded.
-- [ ] **M3 Transform:** dbt Silver/Gold models, quarantine, flags, plus dbt tests and pytest unit tests (kJ salvage, sodium g→mg, liquid vs. solid thresholds, unknown flags, taxonomy priority, divide-by-zero guard).
+- [ ] **M3 Transform:** dbt Silver/Gold models, quarantine, flags, plus dbt tests and pytest unit tests (kJ salvage, sodium g→mg, liquid vs. solid thresholds, unknown flags, taxonomy priority).
 - [ ] **M4 Load:** WAP: staging → audit gates → atomic publish, soft deletes, `etl_runs` / `dq_results`. Idempotent re-runs.
 - [ ] **M5 Schedule:** `etl.yml` with secrets, cron, and a backfill input.
 - [ ] **M6 Web:** search/scan, leaderboard, comparator, **Data Health page**, "help fill this in on OFF" link on incomplete products, OFF attribution plus disclaimer. Deploy to Cloudflare Pages.
