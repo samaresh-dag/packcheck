@@ -14,6 +14,11 @@ seeds:
         match_priority: integer
         display_order: integer
         max_kcal_100g: double
+        default_sort: varchar
+        min_sugars_100g: double
+        max_fat_100g: double
+        fat_cap_category: varchar
+        sugar_floor_exempt_pattern: varchar
     columns:
       - name: category
         description: Leaderboards rank only within one category (apples-to-apples).
@@ -24,7 +29,7 @@ seeds:
           - not_null
           - accepted_values:
               arguments:
-                values: [Dairy, "Protein & Fitness", Snacks, "Breakfast & Staples", Beverages, Condiments, Other]
+                values: [Dairy, "Protein & Fitness", Snacks, "Breakfast & Staples", "Spreads & Sweeteners", "Nuts, Seeds & Dry Fruits", "Pulses & Flours", Beverages, Condiments, Other]
       - name: is_liquid
         description: true => per-100ml red-flag thresholds (DESIGN §6.3).
         data_tests: [not_null]
@@ -40,12 +45,46 @@ seeds:
           Physical-plausibility cap for liquid categories (kcal per 100 ml). Above it, the
           product is a powder/concentrate or a data error, so it can't rank as a liquid.
           Must be set for every liquid category and only for liquids (tested).
+      - name: default_sort
+        description: >
+          The leaderboard's first sort: the nutrient that best separates healthier from less
+          healthy products on THIS shelf (sugar for honey, sodium for namkeen, fibre for oats,
+          protein for paneer). Users can switch to any sort. NULL only where no nutrient
+          separates the products (Ghee) or nothing is ranked (Other) - tested.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [protein_desc, fibre_desc, sugar_asc, sodium_asc]
+      - name: min_sugars_100g
+        description: >
+          Sanity floor for sugar on shelves where a near-zero value is physically implausible
+          (Honey 60 g: Codex honey standard, fructose + glucose >= 60 g/100 g; Jams 40; Dry
+          Fruits 20). Below it - unless the name claims sugar-free / no added sugar - Gold
+          treats sugar as UNKNOWN for the red flag and adds dq_warning implausible_low_sugar,
+          so a data-entry error can't top a lowest-sugar leaderboard. Only on sugar_asc
+          shelves (tested).
+      - name: sugar_floor_exempt_pattern
+        description: >
+          Regex over the product name that explains a below-floor sugar value ON THIS SHELF
+          (Jams: sugar-free claims; Dry Fruits: nuts / trail mix / panchmeva). Per shelf on
+          purpose: "sugar free" can't explain a 0 g honey. Only where a floor is set (tested).
+      - name: max_fat_100g
+        description: >
+          Solid-form cap ("form beats category"): Dal & Pulses above 10 g fat is fried dal
+          namkeen (~30 g) carrying the same OFF tags as raw dal (~1 g), so it moves to
+          fat_cap_category. Set together with fat_cap_category (tested).
+      - name: fat_cap_category
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
 
   - name: category_tag_map
     description: >
-      Maps a real OFF categories_tags value to one category. Tags chosen from the M0 India
-      profile. 'en:Whey protein' and 'en:Masala noodles' are real but unnormalised OFF tags
-      (8 India rows each); they may disappear if OFF cleans them up, which is harmless.
+      Maps an OFF categories_tags value to one category. Tags chosen from the M0 India
+      profile, stored normalised (lowercase, spaces -> hyphens; tested) because Silver
+      normalises OFF's tags the same way: 'en:Whey protein' in the data matches 'en:whey-protein'.
     config:
       column_types:
         off_tag: varchar
@@ -119,3 +158,35 @@ seeds:
         data_tests: [not_null]
       - name: rule_priority
         data_tests: [unique, not_null]
+
+  - name: golden_categories
+    description: >
+      Evaluation set, not reference data: real products with a category labelled BLIND
+      (from name, brand and OFF tags, without seeing the classifier's answer). The test
+      assert_golden_set_precision fails the build below 85% precision on the HOLDOUT labels
+      (QUALITY_BAR M3).
+      Labels were drafted by Claude and are open to review; 'ambiguous:' notes mark the
+      judgement calls. The products are included in tests/fixtures/off_sample.tsv, so CI
+      measures precision on every PR.
+    config:
+      column_types:
+        code: varchar
+        expected_category: varchar
+        label_set: varchar
+        note: varchar
+    columns:
+      - name: code
+        data_tests: [unique, not_null]
+      - name: expected_category
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+      - name: label_set
+        description: "dev = used to tune rules (v1-v3); holdout = never used while tuning (v4: ~5 per shelf after the 42-shelf taxonomy). Only holdout counts."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [dev, holdout]

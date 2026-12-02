@@ -1,0 +1,591 @@
+"""M3 Silver/Gold rules, one hand-built Bronze row per scenario.
+
+The rows below go through the REAL dbt project (scripts/dbt.sh build, data tests included)
+on a throwaway DuckDB file, then each test reads one product back. Every DESIGN §6/§7 rule
+has a row whose expected outcome is written here by hand, not computed by the SQL under test.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import duckdb
+import pytest
+
+from pipeline.extract import BRONZE_COLUMNS
+
+ROOT = Path(__file__).resolve().parent.parent
+FRESH = "1700000000"  # 2023-11-14
+
+
+def gtin(body: str) -> str:
+    """Append a valid GS1 check digit, so check-digit warnings only appear where intended."""
+    total = sum(int(d) * (3 if i % 2 == 0 else 1) for i, d in enumerate(reversed(body)))
+    return body + str((10 - total % 10) % 10)
+
+
+def code(n: int) -> str:
+    return gtin(f"890000000{n:03d}")
+
+
+# (scenario id, bronze fields). Unset columns are NULL, like an empty OFF cell.
+COMPLETE = {"energy-kcal_100g": "100", "proteins_100g": "5"}
+SCENARIOS: dict[str, dict[str, str]] = {
+    # --- DESIGN §6.1 normalisation
+    "kj_only": {"energy-kj_100g": "418.4", "proteins_100g": "5"},
+    "energy_generic_only": {"energy_100g": "836.8", "proteins_100g": "5"},
+    "label_kcal_wins": {"energy-kcal_100g": "50", "energy-kj_100g": "999", "proteins_100g": "5"},
+    "sodium_grams": {**COMPLETE, "sodium_100g": "0.5"},
+    "salt_only": {**COMPLETE, "salt_100g": "1"},
+    "sodium_beats_salt": {**COMPLETE, "sodium_100g": "0.2", "salt_100g": "1"},
+    "name_fallback": {**COMPLETE, "product_name": "", "generic_name": "Plain dahi"},
+    "no_name": {**COMPLETE, "product_name": ""},
+    # --- §6.2 hard rules
+    "kcal_too_high": {"energy-kcal_100g": "1000", "proteins_100g": "5"},
+    "macro_too_high": {"energy-kcal_100g": "400", "proteins_100g": "150"},
+    "macro_negative": {**COMPLETE, "fat_100g": "-1"},
+    "protein_vs_energy": {"energy-kcal_100g": "10", "proteins_100g": "50"},
+    "trace_protein_zero_kcal": {"energy-kcal_100g": "0", "proteins_100g": "0.1"},
+    "protein_cast_failure": {"energy-kcal_100g": "100", "proteins_100g": "12g"},
+    # --- §6.3 tri-state flags; liquid vs solid thresholds (12 g sugar, 350 mg sodium, 3 g sat fat)
+    "liquid_milk_over": {
+        **COMPLETE,
+        "categories_tags": "en:milks",
+        "sugars_100g": "12",
+        "carbohydrates_100g": "12",
+        "sodium_100g": "0.35",
+        "saturated-fat_100g": "3",
+        "fat_100g": "3.5",
+    },
+    "solid_biscuit_under": {
+        **COMPLETE,
+        "categories_tags": "en:biscuits",
+        "sugars_100g": "12",
+        "carbohydrates_100g": "60",
+        "sodium_100g": "0.35",
+        "saturated-fat_100g": "3",
+        "fat_100g": "10",
+    },
+    "nothing_known": {"product_name": "Mystery item"},
+    "palm_oil": {**COMPLETE, "ingredients_analysis_tags": "en:palm-oil,en:vegan"},
+    "palm_free": {**COMPLETE, "ingredients_analysis_tags": "en:palm-oil-free"},
+    "palm_maybe": {**COMPLETE, "ingredients_analysis_tags": "en:may-contain-palm-oil"},
+    "palm_content_unknown": {
+        **COMPLETE,
+        "ingredients_analysis_tags": "en:palm-oil-content-unknown",
+    },
+    "additives_many": {**COMPLETE, "additives_n": "6", "ingredients_text": "x, y, z"},
+    "additives_no_ingredients": {**COMPLETE, "additives_n": "6"},
+    "additives_none": {**COMPLETE, "additives_n": "0", "ingredients_text": "milk"},
+    "trans_fat": {**COMPLETE, "trans-fat_100g": "0.3"},
+    "nova_4": {**COMPLETE, "nova_group": "4"},
+    "nova_invalid": {**COMPLETE, "nova_group": "7"},
+    # --- review findings (M3): impossible sodium, non-finite numbers, exact boundaries
+    "sodium_impossible": {**COMPLETE, "sodium_100g": "146.4"},  # mg typed as g (real case)
+    "nan_sugar": {**COMPLETE, "sugars_100g": "nan"},
+    "sugar_at_solid_threshold": {**COMPLETE, "sugars_100g": "22.5", "carbohydrates_100g": "60"},
+    "sugar_at_liquid_threshold": {
+        **COMPLETE,
+        "categories_tags": "en:milks",
+        "sugars_100g": "11.25",
+        "carbohydrates_100g": "12",
+    },
+    "kcal_at_cap": {"energy-kcal_100g": "950", "proteins_100g": "5"},
+    "protein_at_boundary": {"energy-kcal_100g": "100", "proteins_100g": "31.25"},  # 4p = 1.15k + 10
+    "fibre_at_6": {**COMPLETE, "fiber_100g": "6", "carbohydrates_100g": "60"},
+    "fibre_at_3": {**COMPLETE, "fiber_100g": "3", "carbohydrates_100g": "60"},
+    "sat_fat_over_fat": {**COMPLETE, "saturated-fat_100g": "6", "fat_100g": "5"},
+    "fibre_over_carbs": {**COMPLETE, "fiber_100g": "15", "carbohydrates_100g": "10"},
+    # --- §6.4 good flags and warnings
+    "fibre_high": {**COMPLETE, "fiber_100g": "7", "carbohydrates_100g": "60"},
+    "fibre_source": {**COMPLETE, "fiber_100g": "4", "carbohydrates_100g": "60"},
+    "sugars_over_carbs": {**COMPLETE, "sugars_100g": "20", "carbohydrates_100g": "10"},
+    # --- §7 taxonomy precedence
+    "tag_priority": {**COMPLETE, "categories_tags": "en:milks,en:flavoured-milks"},
+    "override_bournvita": {**COMPLETE, "product_name": "Bournvita", "categories_tags": "en:milks"},
+    "override_infant": {
+        **COMPLETE,
+        "product_name": "Lactogen infant formula",
+        "categories_tags": "en:milks",
+    },
+    "fallback_name_rule": {**COMPLETE, "product_name": "Haldiram Bhujia"},
+    "tagged_beats_fallback": {
+        **COMPLETE,
+        "product_name": "Masala potato chips",
+        "categories_tags": "en:biscuits",
+    },
+    "unmatched": {**COMPLETE, "product_name": "Cold pressed mustard oil"},
+    "unnormalised_tag": {
+        **COMPLETE,
+        "product_name": "Muscle fuel",
+        "categories_tags": "en:Whey protein",
+    },
+    "liquid_cap_to_other": {
+        "energy-kcal_100g": "463",
+        "proteins_100g": "0",
+        "product_name": "Red Bull Energy Drink",
+        "categories_tags": "en:energy-drinks",
+    },
+    "liquid_cap_to_solid_rule": {
+        "energy-kcal_100g": "400",
+        "proteins_100g": "6",
+        "product_name": "Choco crunch biscuit",
+        "categories_tags": "en:milkshakes",
+    },
+    "form_redirect": {
+        "energy-kcal_100g": "380",
+        "proteins_100g": "0",
+        "product_name": "Orange energy powder",
+        "categories_tags": "en:energy-drinks,en:dried-products-to-be-rehydrated",
+    },
+    # --- M3 taxonomy expansion: name overrides beat misleading OFF tags
+    "dahi_tagged_yogurt": {
+        **COMPLETE,
+        "product_name": "Plain Dahi",
+        "categories_tags": "en:yogurts",
+    },
+    "ghee_tagged_butter": {**COMPLETE, "product_name": "Cow Ghee", "categories_tags": "en:butters"},
+    "chikki_tagged_peanuts": {
+        **COMPLETE,
+        "product_name": "Peanut Chikki",
+        "categories_tags": "en:peanuts",
+    },
+    "chaas_masala_spice": {**COMPLETE, "product_name": "Chaas Masala 50g"},
+    "chaas_drink": {**COMPLETE, "energy-kcal_100g": "25", "product_name": "Masala Chaas"},
+    # --- §6.2 shelf sanity floor (Honey 60 g, Jams 40 g)
+    "honey_implausible": {
+        "energy-kcal_100g": "319",
+        "proteins_100g": "0.3",
+        "carbohydrates_100g": "79",
+        "sugars_100g": "0.9",
+        "product_name": "Forest Honey",
+        "categories_tags": "en:honeys",
+    },
+    "honey_plausible": {
+        "energy-kcal_100g": "320",
+        "proteins_100g": "0.3",
+        "carbohydrates_100g": "80",
+        "sugars_100g": "78",
+        "product_name": "Wild Honey",
+        "categories_tags": "en:honeys",
+    },
+    "jam_sugar_free_claim": {
+        "energy-kcal_100g": "60",
+        "proteins_100g": "0.5",
+        "carbohydrates_100g": "15",
+        "sugars_100g": "2",
+        "product_name": "Sugar Free Mixed Fruit Jam",
+        "categories_tags": "en:jams",
+    },
+    # --- M3 review: regressions and per-shelf floor exemptions
+    "classic_dahi": {**COMPLETE, "product_name": "Classic Dahi", "categories_tags": "en:yogurts"},
+    "fried_moong_dal": {
+        "energy-kcal_100g": "550",
+        "proteins_100g": "22",
+        "fat_100g": "35",
+        "product_name": "Moong Dal",
+        "categories_tags": "en:pulses",
+    },
+    "raw_moong_dal": {
+        "energy-kcal_100g": "350",
+        "proteins_100g": "24",
+        "fat_100g": "1.2",
+        "product_name": "Moong Dal",
+        "categories_tags": "en:pulses",
+    },
+    "honey_sugar_free_claim": {
+        "energy-kcal_100g": "319",
+        "proteins_100g": "0.3",
+        "sugars_100g": "0.9",
+        "product_name": "Sugar Free Honey",
+        "categories_tags": "en:honeys",
+    },
+    "honey_at_floor": {
+        "energy-kcal_100g": "300",
+        "proteins_100g": "0.3",
+        "sugars_100g": "60",
+        "carbohydrates_100g": "75",
+        "product_name": "Honey",
+        "categories_tags": "en:honeys",
+    },
+    "nut_fruit_mix": {
+        "energy-kcal_100g": "550",
+        "proteins_100g": "15",
+        "sugars_100g": "6",
+        "carbohydrates_100g": "20",
+        "product_name": "Dry Fruit & Nut Mix",
+        "categories_tags": "en:dates",
+    },
+    "berry_mix_low_sugar": {
+        "energy-kcal_100g": "320",
+        "proteins_100g": "2",
+        "sugars_100g": "8",
+        "carbohydrates_100g": "75",
+        "product_name": "Berry Mix",
+        "categories_tags": "en:raisins",
+    },
+}
+IDS = {name: code(i) for i, name in enumerate(SCENARIOS)}
+# Barcode edge cases, keyed by the raw code they need.
+BARCODE_ROWS = {
+    "bad_check_digit": ("8900000009990", COMPLETE),
+    "long_barcode": ("8900000000000123", COMPLETE),
+    "missing_barcode": ("n/a", COMPLETE),
+    "dup_old": (
+        "8900000009983",
+        {**COMPLETE, "product_name": "Older", "last_modified_t": "1600000000"},
+    ),
+    "dup_new": (
+        "8900000009983",
+        {**COMPLETE, "product_name": "Newer", "last_modified_t": "1700000001"},
+    ),
+    # a NEWER duplicate that breaks a hard rule must not knock out the older valid row
+    "dup_clean_old": (
+        "8900000009978",
+        {**COMPLETE, "product_name": "CleanOld", "last_modified_t": "1600000000"},
+    ),
+    "dup_broken_new": (
+        "8900000009978",
+        {
+            "energy-kcal_100g": "1000",
+            "proteins_100g": "5",
+            "product_name": "BrokenNew",
+            "last_modified_t": "1800000000",
+        },
+    ),
+}
+
+
+def bronze_rows() -> list[dict[str, Any]]:
+    base = {c: None for c in BRONZE_COLUMNS}
+    rows = []
+    for name, fields in SCENARIOS.items():
+        defaults = {
+            "code": IDS[name],
+            "product_name": name,
+            "countries_tags": "en:india",
+            "last_modified_t": FRESH,
+        }
+        rows.append({**base, **defaults, **fields})
+    for name, (raw, fields) in BARCODE_ROWS.items():
+        defaults = {
+            "code": raw,
+            "product_name": name,
+            "countries_tags": "en:india",
+            "last_modified_t": FRESH,
+        }
+        rows.append({**base, **defaults, **fields})
+    return rows
+
+
+@pytest.fixture(scope="module")
+def warehouse(tmp_path_factory: pytest.TempPathFactory) -> duckdb.DuckDBPyConnection:
+    tmp = tmp_path_factory.mktemp("transform")
+    bronze = tmp / "bronze.parquet"
+    con = duckdb.connect()
+    cols = ", ".join(f'"{c}" VARCHAR' for c in BRONZE_COLUMNS)
+    con.execute(f"CREATE TABLE b ({cols})")
+    placeholders = ", ".join("?" for _ in BRONZE_COLUMNS)
+    con.executemany(
+        f"INSERT INTO b VALUES ({placeholders})", [list(r.values()) for r in bronze_rows()]
+    )
+    con.execute(f"COPY b TO '{bronze}' (FORMAT parquet)")
+    env = {
+        **os.environ,
+        "PACKCHECK_DUCKDB_PATH": str(tmp / "wh.duckdb"),
+        "PACKCHECK_BRONZE_PATH": str(bronze),
+    }
+    run = subprocess.run(
+        [str(ROOT / "scripts" / "dbt.sh"), "build"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert run.returncode == 0, run.stdout[-4000:]  # dbt data tests must pass on these rows too
+    return duckdb.connect(str(tmp / "wh.duckdb"), read_only=True)
+
+
+def gold(wh: duckdb.DuckDBPyConnection, scenario: str) -> dict[str, Any]:
+    rel = wh.sql("SELECT * FROM gold.gold_products WHERE code = ?", params=[IDS[scenario]])
+    rows = rel.fetchall()
+    assert len(rows) == 1, f"{scenario} not in gold"
+    return dict(zip(rel.columns, rows[0], strict=True))
+
+
+def rejected(wh: duckdb.DuckDBPyConnection) -> dict[str, str]:
+    """{product_name: reason} from the quarantine, read back out of the raw payload."""
+    q = "SELECT json_extract_string(payload, '$.product_name'), reason FROM silver.silver_rejects"
+    return dict(wh.sql(q).fetchall())
+
+
+# ----- DESIGN §6.1 normalisation
+
+
+@pytest.mark.parametrize(
+    ("scenario", "kcal"),
+    [("kj_only", 100.0), ("energy_generic_only", 200.0), ("label_kcal_wins", 50.0)],
+)
+def test_kcal_fallback_chain(warehouse, scenario: str, kcal: float) -> None:
+    assert gold(warehouse, scenario)["kcal_100g"] == kcal
+
+
+@pytest.mark.parametrize(
+    ("scenario", "mg"),
+    [("sodium_grams", 500.0), ("salt_only", 400.0), ("sodium_beats_salt", 200.0)],
+)
+def test_sodium_is_stored_in_mg_and_sodium_beats_salt(warehouse, scenario: str, mg: float) -> None:
+    assert gold(warehouse, scenario)["sodium_mg_100g"] == pytest.approx(mg)
+
+
+def test_name_fallback(warehouse) -> None:
+    assert gold(warehouse, "name_fallback")["name"] == "Plain dahi"
+    assert gold(warehouse, "no_name")["name"] == "Unnamed product"
+
+
+# ----- §6.2 hard rules: quarantined with an enumerated reason, never silently dropped
+
+
+def test_hard_rules_quarantine_with_reason(warehouse) -> None:
+    reasons = rejected(warehouse)
+    assert reasons["kcal_too_high"] == "kcal_out_of_range"
+    assert reasons["macro_too_high"] == "macro_out_of_range"
+    assert reasons["macro_negative"] == "macro_out_of_range"
+    assert reasons["protein_vs_energy"] == "protein_exceeds_energy"
+    assert reasons["missing_barcode"] == "missing_barcode"
+    assert reasons["Older"] == "duplicate_code"
+
+
+def test_absolute_tolerance_keeps_zero_kcal_trace_protein(warehouse) -> None:
+    assert gold(warehouse, "trace_protein_zero_kcal")["is_incomplete"] is False
+
+
+def test_duplicate_barcode_keeps_the_newest_edit(warehouse) -> None:
+    rows = warehouse.sql(
+        "SELECT name FROM gold.gold_products WHERE code = '8900000009983'"
+    ).fetchall()
+    assert rows == [("Newer",)]
+
+
+def test_unparseable_number_is_na_not_zero_and_counted(warehouse) -> None:
+    row = gold(warehouse, "protein_cast_failure")
+    assert row["protein_100g"] is None and row["is_incomplete"] is True
+    q = "SELECT failed_casts, example FROM silver.silver_cast_failures WHERE source_column = 'proteins_100g'"
+    assert warehouse.sql(q).fetchall() == [(1, "12g")]
+
+
+def test_missing_core_macros_stay_null_and_incomplete(warehouse) -> None:
+    row = gold(warehouse, "nothing_known")
+    assert row["kcal_100g"] is None and row["protein_100g"] is None  # N/A, never 0
+    assert row["is_incomplete"] is True
+
+
+# ----- §6.3 tri-state red flags
+
+
+ALL_FLAGS = [
+    "high_sugar", "high_sodium", "high_sat_fat", "ultra_processed",
+    "contains_palm_oil", "contains_trans_fat", "high_additives",
+]  # fmt: skip
+
+
+def test_every_flag_is_unknown_when_its_input_is_missing(warehouse) -> None:
+    row = gold(warehouse, "nothing_known")
+    assert row["red_flags"] == [] and row["unknown_flags"] == ALL_FLAGS
+
+
+def test_liquid_thresholds_are_per_100ml(warehouse) -> None:
+    liquid, solid = gold(warehouse, "liquid_milk_over"), gold(warehouse, "solid_biscuit_under")
+    assert liquid["is_liquid"] and not solid["is_liquid"]
+    for flag in ("high_sugar", "high_sodium", "high_sat_fat"):  # same values, different verdicts
+        assert flag in liquid["red_flags"] and flag not in liquid["unknown_flags"]
+        assert flag not in solid["red_flags"] and flag not in solid["unknown_flags"]
+
+
+@pytest.mark.parametrize(
+    ("scenario", "state"),
+    [("palm_oil", "red"), ("palm_free", "clean"), ("palm_maybe", "unknown"),
+     ("palm_content_unknown", "unknown"), ("sodium_grams", "unknown")],  # last: no palm tag at all
+)  # fmt: skip
+def test_palm_oil_is_tri_state(warehouse, scenario: str, state: str) -> None:
+    row = gold(warehouse, scenario)
+    red, unknown = (
+        "contains_palm_oil" in row["red_flags"],
+        "contains_palm_oil" in row["unknown_flags"],
+    )
+    assert (red, unknown) == {
+        "red": (True, False),
+        "clean": (False, False),
+        "unknown": (False, True),
+    }[state]
+
+
+@pytest.mark.parametrize(
+    ("scenario", "state"),
+    [
+        ("additives_many", "red"),
+        ("additives_no_ingredients", "unknown"),
+        ("additives_none", "clean"),
+    ],
+)
+def test_additives_need_an_ingredient_list(warehouse, scenario: str, state: str) -> None:
+    row = gold(warehouse, scenario)
+    red, unknown = "high_additives" in row["red_flags"], "high_additives" in row["unknown_flags"]
+    assert (red, unknown) == {
+        "red": (True, False),
+        "clean": (False, False),
+        "unknown": (False, True),
+    }[state]
+
+
+def test_trans_fat_and_nova(warehouse) -> None:
+    assert "contains_trans_fat" in gold(warehouse, "trans_fat")["red_flags"]
+    assert "ultra_processed" in gold(warehouse, "nova_4")["red_flags"]
+    invalid = gold(warehouse, "nova_invalid")
+    assert invalid["nova_group"] is None  # would violate the Postgres CHECK (1-4)
+    assert (
+        "ultra_processed" in invalid["unknown_flags"]
+        and "invalid_nova_group" in invalid["dq_warnings"]
+    )
+
+
+# ----- §6.4 good flags and warnings
+
+
+def test_fibre_badges_and_missing_fibre_is_not_unknown(warehouse) -> None:
+    assert gold(warehouse, "fibre_high")["good_flags"] == ["high_fibre"]
+    assert gold(warehouse, "fibre_source")["good_flags"] == ["source_of_fibre"]
+    no_fibre = gold(warehouse, "sodium_grams")
+    assert no_fibre["good_flags"] == [] and no_fibre["fiber_100g"] is None
+
+
+def test_warnings_keep_the_row(warehouse) -> None:
+    assert "sugars_exceed_carbs" in gold(warehouse, "sugars_over_carbs")["dq_warnings"]
+    by_name = dict(warehouse.sql("SELECT name, dq_warnings FROM gold.gold_products").fetchall())
+    assert "bad_check_digit" in by_name["bad_check_digit"]
+    assert "nonstandard_barcode_length" in by_name["long_barcode"]
+    assert gold(warehouse, "kj_only")["dq_warnings"] == []  # valid GTIN: no false warning
+
+
+# ----- §7 taxonomy precedence
+
+
+@pytest.mark.parametrize(
+    ("scenario", "category", "source"),
+    [
+        ("tag_priority", "Flavoured Milk", "off_tag"),  # flavoured-milks (85) beats milks (70)
+        ("override_bournvita", "Health Drink Mixes", "name_rule"),  # brand override beats en:milks
+        ("override_infant", "Other", "name_rule"),  # infant food is never ranked
+        ("fallback_name_rule", "Namkeen & Chips", "name_rule"),  # no tag -> name rule
+        ("tagged_beats_fallback", "Biscuits & Cookies", "off_tag"),  # a tag beats a fallback rule
+        ("unmatched", "Other", "none"),
+        ("unnormalised_tag", "Protein Powders", "off_tag"),  # 'en:Whey protein' -> en:whey-protein
+        ("liquid_cap_to_other", "Other", "none"),  # 463 kcal "drink", no solid rule
+        ("liquid_cap_to_solid_rule", "Biscuits & Cookies", "name_rule"),  # 400 kcal "milkshake"
+        ("form_redirect", "Health Drink Mixes", "off_tag"),  # powder tag beats the drink tag
+        ("dahi_tagged_yogurt", "Curd", "name_rule"),  # OFF tags most dahi en:yogurts
+        ("ghee_tagged_butter", "Ghee", "name_rule"),  # OFF tags ghee en:butters
+        ("chikki_tagged_peanuts", "Sweets", "name_rule"),  # chikki is a sweet, not nuts
+        ("chaas_masala_spice", "Other", "none"),  # a spice blend, not the drink
+        ("chaas_drink", "Buttermilk", "name_rule"),
+        ("classic_dahi", "Curd", "name_rule"),  # 'lassi' must not match inside 'classic'
+        ("fried_moong_dal", "Namkeen & Chips", "name_rule"),  # fat cap: fried, not raw dal
+        ("raw_moong_dal", "Dal & Pulses", "off_tag"),
+    ],
+)
+def test_classification_precedence(warehouse, scenario: str, category: str, source: str) -> None:
+    row = gold(warehouse, scenario)
+    assert (row["category"], row["category_source"]) == (category, source)
+
+
+def test_sugar_floor_makes_implausible_sugar_unknown(warehouse) -> None:
+    """Honey at 0.9 g sugar / 319 kcal is a data error: unknown, never 'low sugar' (DESIGN §6.2)."""
+    bad = gold(warehouse, "honey_implausible")
+    assert bad["category"] == "Honey"
+    assert "implausible_low_sugar" in bad["dq_warnings"]
+    assert "high_sugar" in bad["unknown_flags"] and "high_sugar" not in bad["red_flags"]
+    ok = gold(warehouse, "honey_plausible")
+    assert "implausible_low_sugar" not in ok["dq_warnings"] and "high_sugar" in ok["red_flags"]
+    claim = gold(warehouse, "jam_sugar_free_claim")  # a sugar-free claim is exempt
+    assert claim["category"] == "Jams"
+    assert "implausible_low_sugar" not in claim["dq_warnings"]
+    assert "high_sugar" not in claim["unknown_flags"] + claim["red_flags"]
+
+
+@pytest.mark.parametrize(
+    ("scenario", "implausible"),
+    [
+        ("honey_sugar_free_claim", True),  # a claim can't explain 0.9 g sugar in HONEY
+        ("honey_at_floor", False),  # exactly at the floor is plausible (strict <)
+        ("nut_fruit_mix", False),  # nuts legitimately pull a dry-fruit mix below the floor
+        ("berry_mix_low_sugar", True),  # 'mix' alone is not an excuse: berries are sugar
+    ],
+)
+def test_sugar_floor_exemptions_are_per_shelf(warehouse, scenario: str, implausible: bool) -> None:
+    row = gold(warehouse, scenario)
+    assert ("implausible_low_sugar" in row["dq_warnings"]) is implausible
+    assert ("high_sugar" in row["unknown_flags"]) is implausible
+
+
+def test_fat_cap_reroute_is_recorded(warehouse) -> None:
+    rows = dict(
+        warehouse.sql(
+            "SELECT code, rerouted_above_fat_cap FROM gold.gold_product_categories"
+            " WHERE code IN (?, ?)",
+            params=[IDS["fried_moong_dal"], IDS["raw_moong_dal"]],
+        ).fetchall()
+    )
+    assert rows == {IDS["fried_moong_dal"]: True, IDS["raw_moong_dal"]: False}
+
+
+def test_liquid_cap_reroute_is_flagged(warehouse) -> None:
+    assert "liquid_kcal_above_cap" in gold(warehouse, "liquid_cap_to_other")["dq_warnings"]
+    assert "liquid_kcal_above_cap" not in gold(warehouse, "form_redirect")["dq_warnings"]
+
+
+def test_row_hash_changes_only_with_content(warehouse) -> None:
+    a, b = gold(warehouse, "palm_free"), gold(warehouse, "palm_maybe")
+    assert a["row_hash"] != b["row_hash"] and len(a["row_hash"]) == 32
+
+
+# ----- M3 review findings
+
+
+def test_impossible_sodium_is_quarantined(warehouse) -> None:
+    assert rejected(warehouse)["sodium_impossible"] == "macro_out_of_range"
+
+
+def test_non_finite_number_is_unknown_not_a_crash(warehouse) -> None:
+    row = gold(warehouse, "nan_sugar")
+    assert row["sugars_100g"] is None and "high_sugar" in row["unknown_flags"]
+
+
+def test_valid_duplicate_beats_a_newer_broken_one(warehouse) -> None:
+    rows = warehouse.sql(
+        "SELECT name FROM gold.gold_products WHERE code = '8900000009978'"
+    ).fetchall()
+    assert rows == [("CleanOld",)]
+    assert rejected(warehouse)["BrokenNew"] == "duplicate_code"
+
+
+@pytest.mark.parametrize("scenario", ["sugar_at_solid_threshold", "sugar_at_liquid_threshold"])
+def test_thresholds_are_strictly_greater_than(warehouse, scenario: str) -> None:
+    assert "high_sugar" not in gold(warehouse, scenario)["red_flags"]
+
+
+@pytest.mark.parametrize("scenario", ["kcal_at_cap", "protein_at_boundary"])
+def test_hard_rule_boundaries_are_kept(warehouse, scenario: str) -> None:
+    assert gold(warehouse, scenario)["is_incomplete"] is False
+
+
+def test_fibre_badge_boundaries(warehouse) -> None:
+    assert gold(warehouse, "fibre_at_6")["good_flags"] == ["high_fibre"]
+    assert gold(warehouse, "fibre_at_3")["good_flags"] == ["source_of_fibre"]
+
+
+def test_fat_and_fibre_warnings(warehouse) -> None:
+    assert "sat_fat_exceeds_fat" in gold(warehouse, "sat_fat_over_fat")["dq_warnings"]
+    assert "fiber_exceeds_carbs" in gold(warehouse, "fibre_over_carbs")["dq_warnings"]

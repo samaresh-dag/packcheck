@@ -1,6 +1,6 @@
-# PackCheck — Indian Packaged Food Macro & Red-Flag Comparator
+# PackCheck — Indian Packaged Food Health Comparator
 
-Compares Indian packaged foods **only within the same category** (milk vs. milk, never milk vs. paneer). It ranks by protein and flags sugar, sodium, saturated fat, trans fat, palm oil, ultra-processing and additives. Data comes from Open Food Facts.
+Compares Indian packaged foods **only within the same category** (milk vs. milk, never milk vs. paneer). It's about **overall health, not only protein**: each shelf leads with its most health-relevant sort (protein ↓, fibre ↓, sugar ↑ or sodium ↑; `categories.default_sort`), and every product gets tri-state red flags for sugar, sodium, saturated fat, trans fat, palm oil, ultra-processing and additives. Data comes from Open Food Facts.
 
 **Full design (architecture, data rules, schema, DQ gates, decision log): [docs/DESIGN.md](docs/DESIGN.md).** Read it before changing the pipeline or the schema. After Milestone 1, `sql/schema.sql` is the schema source of truth.
 
@@ -44,8 +44,8 @@ OFF export ─► Extract (India filter) ─► BRONZE parquet (dated, immutable
 PackCheck/
 ├── .github/workflows/ci.yml   # lint + pytest (with postgres:17) + dbt build on every PR/push
 ├── pipeline/                  # Python package: config.py (country scope), extract.py (Bronze); later load/run
-├── transform/                 # dbt project: seeds/ (taxonomy), tests/, models/{silver,gold} from M3
-├── tests/                     # pytest; fixtures/off_sample.tsv (212 real OFF rows), sql/ (role shim)
+├── transform/                 # dbt project: seeds/ (taxonomy + golden labels), models/{silver,gold}, macros/, tests/
+├── tests/                     # pytest; fixtures/off_sample.tsv (763 real OFF rows: edge cases + golden set), sql/ (role shim)
 ├── scripts/                   # make_fixture.py, test_db.sh
 ├── spike/                     # M0 profiling (kept as evidence)
 ├── sql/schema.sql             # serving schema, source of truth
@@ -61,7 +61,7 @@ Keep these current as modules land.
 - Lint: `uv run ruff check . && uv run ruff format --check .`
 - Local Postgres for schema tests: `eval "$(scripts/test_db.sh start)"` (stop: `scripts/test_db.sh stop`)
 - Test: `uv run pytest` (schema tests skip locally without `PACKCHECK_TEST_DB_URL`; they're mandatory in CI)
-- dbt: `scripts/dbt.sh build`
+- dbt: `scripts/dbt.sh build` (Silver/Gold read the newest `data/bronze/*.parquet`, so run the extract first; backfill: `PACKCHECK_BRONZE_PATH=data/bronze/<file> scripts/dbt.sh build`). After adding a column to a seed CSV: `scripts/dbt.sh seed --full-refresh --select <seed>` (dbt otherwise reloads into the old table shape)
 - Extract Bronze (M2): `uv run python -m pipeline.extract` → `data/bronze/india_raw_<date>.parquet` (~45 s, < 1 GB RAM; `--force` replaces a same-date snapshot from a different dump)
 - Rebuild fixture: `uv run python -m scripts.make_fixture`
 - M0 spike: `uv run spike/profile_off.py`
@@ -72,14 +72,15 @@ Keep these current as modules land.
 - kcal fallback chain: `energy-kcal_100g` → `energy-kj_100g / 4.184` → `energy_100g / 4.184`.
 - Liquid categories use the per-100 ml thresholds. OFF still names those fields `_100g`.
 - Gold ranks on plain per-100 g values (`protein_100g`, `fiber_100g`; per 100 ml for drinks). There is no per-kcal ratio column.
-- Taxonomy matches use the seed's `priority` column (the most specific tag wins, e.g. Flavoured Milk beats Milk).
+- Taxonomy matches use `categories.match_priority` for tags and `category_name_rules.rule_priority` for name rules (the most specific tag wins, e.g. Flavoured Milk beats Milk). OFF tags are normalised first (lowercase, spaces → hyphens), and seed tags must be stored that way (tested).
+- Golden set: `transform/seeds/golden_categories.csv`. Label **blind** (no prediction visible). Once a label set has been used to tune rules it's `dev`, and only `holdout` counts toward the precision gate.
 - Hard-reject rules need an absolute tolerance so 0-kcal products with trace protein aren't dropped.
 
 ## Milestones (do them in order; each ends with tests passing and Commands updated)
 - [x] **M0 Spike:** confirm the source format and schema, India row count, null rates and runner runtime. Record the results in the DESIGN.md decision log.
 - [x] **M1 Scaffold:** repo layout, `sql/schema.sql`, taxonomy seeds, fixture file, `ci.yml`.
 - [x] **M2 Extract:** India filter → dated Bronze Parquet, memory-bounded.
-- [ ] **M3 Transform:** dbt Silver/Gold models, quarantine, flags, plus dbt tests and pytest unit tests (kJ salvage, sodium g→mg, liquid vs. solid thresholds, unknown flags, taxonomy priority).
+- [x] **M3 Transform:** dbt Silver/Gold models, quarantine, flags, plus dbt tests and pytest unit tests (kJ salvage, sodium g→mg, liquid vs. solid thresholds, unknown flags, taxonomy priority).
 - [ ] **M4 Load:** WAP: staging → audit gates → atomic publish, soft deletes, `etl_runs` / `dq_results`. Idempotent re-runs.
 - [ ] **M5 Schedule:** `etl.yml` with secrets, cron, and a backfill input.
 - [ ] **M6 Web:** search/scan, leaderboard, comparator, **Data Health page**, "help fill this in on OFF" link on incomplete products, OFF attribution plus disclaimer. Deploy to Cloudflare Pages.

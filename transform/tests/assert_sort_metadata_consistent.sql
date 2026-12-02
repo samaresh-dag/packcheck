@@ -1,0 +1,19 @@
+-- Shelf sort metadata (DESIGN §7):
+--   * every ranked shelf has a default sort, except Ghee (no nutrient separates its products)
+--   * a sugar sanity floor only makes sense on a shelf sorted by lowest sugar first
+--   * an exemption needs a floor; a fat cap needs its target shelf (and vice versa)
+select category, 'missing default_sort' as problem
+from {{ ref('categories') }}
+where default_sort is null and category not in ('Ghee', 'Other')
+union all
+select category, 'min_sugars_100g on a shelf not sorted by sugar'
+from {{ ref('categories') }}
+where min_sugars_100g is not null and default_sort is distinct from 'sugar_asc'
+union all
+select category, 'sugar_floor_exempt_pattern without a floor'
+from {{ ref('categories') }}
+where sugar_floor_exempt_pattern is not null and min_sugars_100g is null
+union all
+select category, 'max_fat_100g and fat_cap_category must be set together'
+from {{ ref('categories') }}
+where (max_fat_100g is null) <> (fat_cap_category is null)

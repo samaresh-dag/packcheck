@@ -7,19 +7,19 @@ en:pasteurised-milks,Milk
 en:skimmed-milks,Milk
 en:uht-milks,Milk
 en:whole-milks,Milk
-en:yogurts,Curd & Yogurt
-en:curd,Curd & Yogurt
-en:greek-style-yogurts,Curd & Yogurt
-en:fruit-yogurts,Curd & Yogurt
+en:yogurts,Yogurt
+en:curd,Curd
+en:greek-style-yogurts,Yogurt
+en:fruit-yogurts,Yogurt
 en:paneer,Paneer
 en:cheeses,Cheese
 en:cheese-spreads,Cheese
 en:cheddar-cheese,Cheese
 en:cow-cheeses,Cheese
 en:cheese-preparations,Cheese
-en:butters,Butter & Ghee
-en:ghee,Butter & Ghee
-en:clarified-butter,Butter & Ghee
+en:butters,Butter
+en:ghee,Ghee
+en:clarified-butter,Ghee
 en:ice-creams,Ice Cream & Frozen Desserts
 en:ice-creams-and-sorbets,Ice Cream & Frozen Desserts
 en:frozen-desserts,Ice Cream & Frozen Desserts
@@ -30,7 +30,7 @@ en:protein-bars,Protein Bars
 en:protein-energy-bars,Protein Bars
 en:protein-powders,Protein Powders
 en:whey-powder,Protein Powders
-en:Whey protein,Protein Powders
+en:whey-protein,Protein Powders
 en:protein-shakes,Ready-to-Drink Shakes
 en:biscuits,Biscuits & Cookies
 en:biscuits-and-crackers,Biscuits & Cookies
@@ -49,30 +49,31 @@ en:corn-chips,Namkeen & Chips
 en:flavoured-potato-crisps,Namkeen & Chips
 en:salty-snacks-made-from-potato,Namkeen & Chips
 en:puffed-salty-snacks,Namkeen & Chips
-en:chocolates,Chocolates & Sweets
-en:milk-chocolates,Chocolates & Sweets
-en:dark-chocolates,Chocolates & Sweets
-en:chocolate-candies,Chocolates & Sweets
-en:candies,Chocolates & Sweets
-en:candy-chocolate-bars,Chocolates & Sweets
-en:chocolate-bars,Chocolates & Sweets
-en:dark-chocolate-bars,Chocolates & Sweets
-en:milk-chocolate-bar,Chocolates & Sweets
+en:chocolates,Chocolates
+en:milk-chocolates,Chocolates
+en:dark-chocolates,Chocolates
+en:chocolate-candies,Chocolates
+en:candies,Sweets
+en:candy-chocolate-bars,Chocolates
+en:chocolate-bars,Chocolates
+en:dark-chocolate-bars,Chocolates
+en:milk-chocolate-bar,Chocolates
 en:breakfast-cereals,Breakfast Cereals
 en:corn-flakes,Breakfast Cereals
 en:chocolate-cereals,Breakfast Cereals
 en:extruded-cereals,Breakfast Cereals
 en:puffed-cereals,Breakfast Cereals
 en:filled-cereals,Breakfast Cereals
-en:mueslis,Oats & Muesli
-en:mueslis-with-fruits,Oats & Muesli
-en:rolled-oats,Oats & Muesli
-en:oat,Oats & Muesli
-en:peanut-butters,Peanut Butter & Spreads
-en:crunchy-peanut-butters,Peanut Butter & Spreads
-en:nut-butters,Peanut Butter & Spreads
-en:legume-butters,Peanut Butter & Spreads
-en:chocolate-spreads,Peanut Butter & Spreads
+en:mueslis,Muesli
+en:mueslis-with-fruits,Muesli
+en:rolled-oats,Oats
+en:oat,Oats
+en:peanut-butters,Peanut & Nut Butters
+en:crunchy-peanut-butters,Peanut & Nut Butters
+en:nut-butters,Peanut & Nut Butters
+en:legume-butters,Peanut & Nut Butters
+en:chocolate-spreads,Spreads
+en:hazelnut-spreads,Spreads
 en:breads,Breads
 en:sliced-breads,Breads
 en:white-breads,Breads
@@ -80,11 +81,11 @@ en:wholemeal-breads,Breads
 en:bread-rolls,Breads
 en:special-breads,Breads
 en:flatbreads,Breads
-en:noodles,Noodles & Pasta
-en:instant-noodles,Noodles & Pasta
-en:Masala noodles,Noodles & Pasta
-en:pastas,Noodles & Pasta
-en:instant-pasta,Noodles & Pasta
+en:noodles,Noodles
+en:instant-noodles,Noodles
+en:masala-noodles,Noodles
+en:pastas,Pasta
+en:instant-pasta,Pasta
 en:meals,Ready-to-Eat & Instant Mixes
 en:microwave-meals,Ready-to-Eat & Instant Mixes
 en:dried-meals,Ready-to-Eat & Instant Mixes
@@ -114,10 +115,64 @@ en:pasta-sauces,Sauces & Ketchup
 en:milk-powders,Milk Powder & Whiteners
 en:skimmed-milk-powder,Milk Powder & Whiteners
 en:dehydrated-beverages,Health Drink Mixes
-en:Nutritional-shake-mix,Health Drink Mixes
+en:nutritional-shake-mix,Health Drink Mixes
 en:instant-chocolate-powders,Health Drink Mixes
 en:cocoa-and-chocolate-powders,Health Drink Mixes
 en:baby-milks,Other
 en:baby-foods,Other
 en:whole-condensed-milk-with-sugar,Other
 en:creams,Other
+en:poha,Other
+en:rice-flakes,Other
+en:yogurt-drinks,Other
+en:buttermilks,Buttermilk
+en:flavoured-buttermilks,Buttermilk
+en:spiced-buttermilk,Buttermilk
+en:almonds,Nuts
+en:cashew-nuts,Nuts
+en:pistachios,Nuts
+en:walnuts,Nuts
+en:macadamia-nuts,Nuts
+en:peanuts,Nuts
+en:roasted-peanuts,Nuts
+en:salted-nuts,Nuts
+en:roasted-nuts,Nuts
+en:shelled-nuts,Nuts
+en:mixed-nuts,Nuts
+en:chia,Seeds
+en:pumpkin-seeds,Seeds
+en:sunflower-seeds,Seeds
+en:flax-seeds,Seeds
+en:dates,Dry Fruits
+en:raisins,Dry Fruits
+en:dried-figs,Dry Fruits
+en:figs,Dry Fruits
+en:dried-cranberries,Dry Fruits
+en:dried-apricots,Dry Fruits
+en:fox-nuts,Makhana
+en:lotus-seeds,Makhana
+en:lassi,Lassi
+en:roasted-bengal-gram,Roasted Chana
+en:salty-roasted-chickpeas,Roasted Chana
+en:roasted-chana-dal,Roasted Chana
+en:cakes,Cakes & Bakery
+en:chocolate-cakes,Cakes & Bakery
+en:brownies,Cakes & Bakery
+en:muffins,Cakes & Bakery
+en:honeys,Honey
+en:jams,Jams
+en:fruit-jams,Jams
+en:pulses,Dal & Pulses
+en:lentils,Dal & Pulses
+en:mung-beans,Dal & Pulses
+en:black-grams,Dal & Pulses
+en:chickpeas,Dal & Pulses
+en:textured-soy-protein,Soya Chunks
+en:textured-vegetable-protein,Soya Chunks
+en:soya-chunks,Soya Chunks
+en:flours,Flours & Atta
+en:cereal-flours,Flours & Atta
+en:wheat-flours,Flours & Atta
+en:whole-wheat-flours,Flours & Atta
+en:vegetable-oils,Other
+en:mustard-oils,Other

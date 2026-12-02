@@ -1,0 +1,53 @@
+version: 2
+
+models:
+  - name: gold_product_categories
+    description: >
+      Exactly one category per product, with how it was decided (DESIGN §7 precedence,
+      then the liquid form-redirect and kcal-cap checks).
+    columns:
+      - name: code
+        data_tests: [unique, not_null]
+      - name: category
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+      - name: category_source
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [off_tag, name_rule, none]
+
+  - name: gold_products
+    description: >
+      The publishable table: Silver products + category + tri-state flags + row_hash. Same
+      columns as Supabase public.products minus the database-managed ones. M4 loads it.
+    columns:
+      - name: code
+        data_tests: [unique, not_null]
+      - name: category
+        description: Leaderboards rank only within one category.
+        data_tests: [not_null]
+      - name: aisle
+        data_tests: [not_null]
+      - name: category_source
+        description: off_tag | name_rule | none. The UI marks name_rule "auto-classified".
+      - name: red_flags
+        description: Flags whose input is known and over the threshold.
+        data_tests: [not_null]
+      - name: unknown_flags
+        description: Flags whose input is missing. Never treated as clean (unknown != safe).
+        data_tests: [not_null]
+      - name: good_flags
+        description: Positive badges (fibre). A missing value earns nothing and is not "unknown".
+        data_tests: [not_null]
+      - name: is_incomplete
+        description: protein or kcal missing -> searchable, never ranked, shown as N/A.
+        data_tests: [not_null]
+      - name: row_hash
+        description: md5 of every published column; change detection (M4) and SCD2 (M7).
+        data_tests: [unique, not_null]

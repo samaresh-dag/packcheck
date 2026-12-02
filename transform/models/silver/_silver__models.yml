@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: silver_off_products
+    description: >
+      One row per Bronze row: OFF names -> ours, raw text -> numbers (TRY_CAST), kJ -> kcal,
+      sodium g -> mg, tags normalised, barcode digits only, deduplicated by barcode. Decides
+      reject_reason; silver_products and silver_rejects are its two halves.
+    columns:
+      - name: reject_reason
+        description: NULL = keep. Otherwise the first hard rule that failed (DESIGN §6.2).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [missing_barcode, duplicate_code, kcal_out_of_range, macro_out_of_range, protein_exceeds_energy]
+
+  - name: silver_products
+    description: Clean, deduplicated products that passed every hard rule. One row per barcode.
+    columns:
+      - name: code
+        description: Barcode, digits only.
+        data_tests: [unique, not_null]
+      - name: name
+        description: product_name -> generic_name -> 'Unnamed product'.
+        data_tests: [not_null]
+      - name: kcal_100g
+        description: energy-kcal_100g, else energy-kj_100g / 4.184, else energy_100g / 4.184.
+      - name: sodium_mg_100g
+        description: sodium_100g x 1000 (OFF stores grams), else salt_100g x 400. Sodium wins.
+      - name: nova_group
+        description: 1-4, else NULL (+ invalid_nova_group warning). Matches the Postgres CHECK.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+                quote: false
+
+  - name: silver_rejects
+    description: >
+      Quarantine. Every Bronze row that is not published, with one enumerated reason and the
+      raw row as JSON. Loaded into rejected_records in M4.
+    columns:
+      - name: reason
+        data_tests: [not_null]
+      - name: payload
+        data_tests: [not_null]
+
+  - name: silver_cast_failures
+    description: >
+      Per numeric source column: non-empty cells, and how many TRY_CAST could not read as a
+      number (with one example). Feeds the numeric_cast_failures gate in M4 (DESIGN §9).
+    columns:
+      - name: source_column
+        data_tests: [unique, not_null]

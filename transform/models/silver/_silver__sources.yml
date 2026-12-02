@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: >
+      One Bronze snapshot written by pipeline/extract.py (M2): in-scope OFF rows, 26 columns,
+      original OFF names, every value raw text. scripts/dbt.sh points PACKCHECK_BRONZE_PATH
+      at the newest snapshot, or at a named one for a backfill.
+    tables:
+      - name: off_products
+        meta:
+          external_location: "read_parquet('{{ env_var('PACKCHECK_BRONZE_PATH') }}')"
+        columns:
+          - name: code
+            description: Raw barcode text as OFF ships it.
+            data_tests: [not_null]

@@ -1,26 +1,48 @@
 rule_id,category,applies_to,pattern,exclude_pattern,rule_priority
 infant_food,Other,all,\b(infant|baby food|lactogen|nan pro|cerelac|dexolac|amulspray infant|follow.?up formula)\b,,99
-milk_powder,Milk Powder & Whiteners,all,\b(milk powder|dairy whitener|whitener|spray dried)\b,infant,98
-health_drink,Health Drink Mixes,all,\b(bournvita|horlicks|complan|boost|protinex|glucon\W*d|glucose\W*d|enerzal|ensure|pediasure|malt(ed)? drink|health drink)\b,ready to drink|\brtd\b|\bbar\b|biscuit|foodles|noodles|milkshake|burfi,97
-dairy_milk_brand,Chocolates & Sweets,all,\b(cadbury )?dairy milk\b,whitener|biscuit|cookie|\bpowder\b|toned|\blitre\b|\b\d+\s*ml\b,96
-protein_shake,Ready-to-Drink Shakes,untagged,\bprotein\s+(shake|drink)\b,powder|\bmix\b|whey|isolate|\bbar\b,95
-protein_bar,Protein Bars,untagged,\bprotein\s+(bar|bat)\b,,94
-protein_powder,Protein Powders,untagged,\b(whey|isolate|mass gainer|protein powder|plant protein|casein)\b,\bbar\b|ready to drink|\brtd\b|biscuit|cookie,93
-peanut_butter,Peanut Butter & Spreads,untagged,\b(peanut butter|almond butter|nut butter|hazelnut spread|cocoa spread)\b,cookie|biscuit|\bbar\b,90
+milk_powder,Milk Powder & Whiteners,all,\b(milk powder|dairy whitener|whitener|spray dried)\b,infant|coconut,98
+health_drink,Health Drink Mixes,all,\b(bournvita|horlicks|complan|boost|protinex|glucon\W*d|glucose\W*d|enerzal|ensure|pedia\s*sure|malt(ed)? drink|health drink)\b,ready to drink|\brtd\b|\bbar\b|biscuit|foodles|noodles|milkshake|burfi,97
+dairy_milk_brand,Chocolates,all,\b(cadbury )?dairy milk\b,whitener|biscuit|cookie|\bpowder\b|toned|\blitre\b|\b\d+\s*ml\b,96
+protein_shake,Ready-to-Drink Shakes,untagged,\bprotein\s+(milk\s*)?(shake|drink)\b,powder|\bmix\b|whey|isolate|\bbar\b,95
+protein_bar,Protein Bars,untagged,\bprotein\b.*\bba(r|rs|t)\b,,94
+protein_powder,Protein Powders,untagged,\b(whey|isolate|iso|mass gainer|protein powder|plant protein|casein)\b,\bbar\b|ready to drink|\brtd\b|biscuit|cookie,93
+namkeen_strong,Namkeen & Chips,all,\b(namkeen|bhujia|mixture|chivda|chiwda|sev|murmura|chakli|khakhra)\b,chocolate,92
+nut_butter,Peanut & Nut Butters,untagged,\b(peanut butter|almond butter|cashew butter|pecan butter|nut butter|seed butter)\b,cookie|biscuit|\bbar\b,90
+spreads,Spreads,untagged,\b(hazelnut|cocoa|chocolate|choco)\b.*\bspreads?\b|\bspreads?\b.*\b(hazelnut|cocoa|chocolate|choco)\b|\bnutella\b,peanut|almond butter|cheese|biscuit|cookie,89
 flavoured_milk,Flavoured Milk,untagged,\b(milk\s*shake|milkshake|flavou?red milk|badam milk|kesar milk|chocolate milk|cold coffee)\b,powder|\bmix\b|whey,85
 ice_cream,Ice Cream & Frozen Desserts,untagged,\b(ice cream|kulfi|frozen dessert|sundae|cone)\b,,80
-paneer,Paneer,untagged,\bpaneer\b,masala|tikka|butter paneer|curry|ready|gravy|frozen meal,78
-cheese,Cheese,untagged,\bcheese\b,biscuit|cracker|ball|puff|chips|sauce|dip|pizza|popcorn|cake,76
-butter_ghee,Butter & Ghee,untagged,\b(ghee|table butter|salted butter|white butter|unsalted butter)\b,peanut|cookie|biscuit|chicken|naan,74
-curd,Curd & Yogurt,untagged,\b(curd|dahi|yog(h)?urt)\b,drink|lassi|chaas|raita mix|coated|\bbar\b,72
-milk_plain,Milk,untagged,\b(toned|double toned|full cream|full fat|whole|skimmed|skim|standardi[sz]ed|cow|buffalo|a2|pasteuri[sz]ed|homogeni[sz]ed|uht)\b.*\bmilk\b,chocolate|choco|shake|flavou?r|bread|biscuit|powder|whitener|condensed|badam|kesar|lassi|infant|dairy milk,70
-oats_muesli,Oats & Muesli,untagged,\b(oats|muesli|granola)\b,biscuit|cookie|\bbar\b,62
-cereal,Breakfast Cereals,untagged,\b(cornflakes|corn flakes|chocos|cereal|flakes)\b,oats|muesli,60
-biscuit,Biscuits & Cookies,untagged,\b(biscuits?|cookies?|crackers?|rusk|digestive)\b,cheese cracker|cake,55
-namkeen,Namkeen & Chips,untagged,\b(namkeen|bhujia|chips|crisps|mixture|chakli|sev|chivda|khakhra|nachos)\b,chocolate chips,50
-chocolate,Chocolates & Sweets,untagged,\b(chocolate|choco|candy|toffee|lollipop|truffle)\b,biscuit|cookie|milk\s*shake|chocolate milk$|spread|cereal|protein,45
-noodles_pasta,Noodles & Pasta,untagged,\b(noodles?|pasta|maggi|macaroni|spaghetti|penne|vermicelli|hakka|foodles)\b,sauce|soup,40
+lassi,Lassi,all,\blassis?\b,powder|premix|\bmix\b|candy|toffee|ice cream|kulfi,79
+paneer,Paneer,untagged,\bpaneer\b,masala|tikka|butter paneer|curry|ready|gravy|frozen meal|soy|tofu|\bmix\b|momo,78
+buttermilk,Buttermilk,all,\b(butter\s*milk|chaa?s|chaa?ch|chhaa?ch|chhas|mattha|majjiga|neer\s*mor)\b,toffee|candy|biscuit|cookie|bread|pancake|powder|premix|\bmix\b|(chaa?s|chaa?ch|chhaa?ch|chhas|butter\s*milk)\s+masala\s*($|\d|powder),77
+cheese,Cheese,untagged,\bcheese\b,biscuit|cracker|ball|puff|chips|sauce|dip|pizza|popcorn|cake|oats|cashew|macaroni|pasta|noodle|nacho|bread|sourdough|bun|pav|nugget,76
+ghee,Ghee,all,\bghee\b,peanut|cookie|biscuit|chicken|naan|mysore pak|lad+o+|lad+u+|barfi|burfi|halwa|peda|\brice\b|roast|dosa|cake|sweets?|mithai|biryani|khichdi|upma|paratha|roti|soan papdi|chikki|gajak|\bpak\b,75
+butter,Butter,untagged,\b(table butter|salted butter|white butter|unsalted butter|cooking butter|pasteuri[sz]ed butter|butter school pack)\b|^butter$,peanut|almond|cashew|cocoa|nut butter|cookie|biscuit|chicken|naan|paneer|garlic|bread|popcorn|cake|scotch,74
+curd_dahi,Curd,all,\b(curd|dahi|doi)\b,yog(h)?urt|greek|drink|\blassi|chaa?s|raita|\brice\b|vada|bhalla|\bpuri\b|chaat|lemon|bean curd|tofu|soya|coated|\bbar\b|masala|\bmix\b|chutney|sandwich|shrikhand|chill(i|y|ies),73
+yogurt,Yogurt,untagged,\b(yog(h)?urts?|skyr|shrikhand)\b,drink|\blassi|chaa?s|raita mix|coated|\bbar\b|smoothie|shake|frozen|\bdip\b|dressing|powder|bites|melts|cereal|muesli|granola|oats,72
+milk_plain,Milk,untagged,\b(toned|double toned|full cream|full fat|whole|skimmed|skim|standardi[sz]ed|cow|buffalo|a2|pasteuri[sz]ed|homogeni[sz]ed|uht)\b.*\bmilk\b,chocolate|choco|shake|flavou?r|bread|biscuit|powder|whitener|condensed|badam|kesar|\blassi|infant|dairy milk|butter\s*milk|chaa?s|chaa?ch|chhaa?ch|curd|dahi,70
+muesli,Muesli,all,\b(muesli|musli|museli|granola)\b,biscuit|cookie|\bbar\b|\bbars\b,63
+oats,Oats,all,\boats\b,muesli|musli|museli|granola|biscuit|cookie|digestive|\bbar\b|\bbars\b|noodles?|idli|dosa|upma|nutrichoice,62
+cereal,Breakfast Cereals,untagged,\b(cornflakes|corn flakes|chocos|cereal|flakes)\b,oats|muesli|chilli|chili|pepper|oregano|coconut,60
+cakes,Cakes & Bakery,untagged,\b(cakes?|muffins?|brownies?|cupcakes?|swiss roll|plum cake|pastr(y|ies)|croissants?|doughnuts?|donuts?)\b,rusk|biscuit|cookie|ice cream|\bmix\b|premix|rice cakes?|corn cakes?|fish|potato|protein,57
+biscuit,Biscuits & Cookies,untagged,\b(biscuits?|cookies?|crackers?|rusk|digestive|oreo)\b,cheese cracker|cake,55
+roasted_chana,Roasted Chana,all,\b(roasted|bhuna|bhuna hua)\s+(chana|channa|gram|bengal gram|chickpeas?)\b|\bchana\s+jor\b|\bphutana\b|\bfutana\b,cracker|biscuit|flour|besan,53
+soya_chunks,Soya Chunks,untagged,\b(soya?|soy)\s*(chunks?|granules?|badi|bari|nuggets?|mini chunks)\b|\bnutrela\b|\bmeal maker\b,curry|gravy|ready|biryani|pulao|pulav|manchurian|cooked|\bmix\b|masala|protein powder|isolate|chips|crisps,52
+makhana,Makhana,untagged,\b(makhanas?|makhane|fox\s*nuts?|lotus\s*seeds?)\b,kheer|payasam|\bmix\b,51
+namkeen,Namkeen & Chips,untagged,\b(namkeen|bhujia|chips|crisps|mixture|chakli|sev|chivda|khakhra|nachos|kurkure)\b,chocolate chips,50
+chikki,Sweets,all,\b(chikki|gajak|gazak|rewa?ri|revdi|brittle)\b,,48
+indian_sweets,Sweets,all,\b(mysore pak|lad+o+s?|lad+u+s?|barfi|burfi|halwa|peda|soan papdi|gulab jamun|rasgulla|kaju katli|rasmalai|mithai)\b,mix|premix,46
+chocolate,Chocolates,untagged,\b(chocolates?|choco|truffles?)\b,biscuit|cookie|milk\s*shake|chocolate milk$|spread|cereal|protein|brownie|cake|muffin,45
+candy,Sweets,untagged,\b(cand(y|ies)|toffees?|lollipops?|eclairs?|gumm(y|ies))\b,vitamin|hair|biotin|supplement|collagen|melatonin|protein|multivitamin|apple cider|ashwagandha,44
+dry_fruits,Dry Fruits,untagged,\b(raisins?|kishmish|kismis|munakka|dates?|khajoor|khajur|figs?|anjeer|anjir|apricots?|prunes?|dry\s*fruits?|dryfruits?|dried\s+(cranberr\w*|blueberr\w*|mango|fruits?|kiwi|pineapple|strawberr\w*)|cranberr\w*|blueberr\w*|panchmeva|fruits?\s*(and|&)\s*nuts?|trail mix|berry mix)\b,cake|biscuit|cookie|kombucha|juice|drink|\bbar\b|\bbars\b|chocolate|choco|lad+o+|lad+u+|halwa|barfi|burfi|bread|muffin|frozen|syrup|\bjam\b|sauce|chutney|kheer|pickle|candy|\btea\b|ice cream|yog(h)?urt|milk|shake|cereal|muesli|granola|oats|water|sparkling|carbonated|soda|prebiotic|kachori|kachauri|gujia|fudge|refresher,43
+nuts,Nuts,untagged,\b(almonds?|badam|cashews?|kaju|pistachios?|pista|walnuts?|akhrot|peanuts?|groundnuts?|moongphali|hazelnuts?|macadamias?|pecans?|brazil nuts?|pine nuts?|mixed nuts|nuts)\b,chikki|brittle|butter|cake|biscuit|cookie|chocolate|choco|\bbar\b|\bbars\b|\boil\b|milk|drink|lad+o+|lad+u+|halwa|barfi|burfi|katli|bread|muffin|spread|ice cream|kulfi|namkeen|mixture|bhujia|candy|powder|flour|\batta\b|sauce|chutney|cereal|muesli|granola|oats|shake|kheer|\b\d+\s*ml\b|good day|biscuits?|coffee|premix,42
+noodles,Noodles,untagged,\b(noodles?|maggi|hakka|foodles|ramen|ramyun|chow\s*mein|yippee|thukpa|udon|soba)\b,sauce|soup|pasta|pazzta|macaroni,41
+pasta,Pasta,untagged,\b(pasta|pazzta|macaroni|spaghetti|penne|fusilli|farfalle|lasagn\w*|vermicelli|seviyan|semiya|sevai)\b,sauce|soup|kheer|payasam,40
 bread,Breads,untagged,\b(bread|pav|bun|paratha|roti|kulcha|naan)\b,crumb|toast biscuit|pudding,38
-ready_meal,Ready-to-Eat & Instant Mixes,untagged,\b(ready to eat|instant mix|dal makhani|rajma|biryani|poha|upma|khichdi|sambar|ready meal)\b,masala powder|spice,30
+seeds,Seeds,untagged,\b(chia|flax\s*seeds?|flaxseeds?|alsi|pumpkin\s*seeds?|sunflower\s*seeds?|melon\s*seeds?|watermelon\s*seeds?|basil\s*seeds?|sabja|sesame\s*seeds?|hemp\s*seeds?|seeds?\s*(super\s*)?mix|mixed\s*seeds)\b,\boil\b|bread|cracker|biscuit|cookie|\bbar\b|\bbars\b|chikki|lad+o+|lad+u+|butter|candy|gajak|rewari|revdi|cake|drink|pudding|muesli|granola|cereal|oats,37
+jams,Jams,untagged,\b(jams?|fruit preserves?|preserves?|marmalades?)\b,jim\s*-?jam|biscuit|cookie|tart|roll|sandwich|filled|ketchup|cake,35
+honey,Honey,untagged,\bhoney\b,chilli|chili|sauce|mustard|oats|cereal|muesli|granola|biscuit|cookie|\bbar\b|\bbars\b|almond|nuts?\b|lemon|ginger|\btea\b|drink|pickle|beef|chicken|glaze|roasted|cake|bread|loops|flakes|bbq|cough|syrup,34
+flours,Flours & Atta,untagged,\b(atta|flours?|besan|maida|sooji|suji|rava)\b,idli|dosa|upma|halwa|lad+o+|lad+u+|kesari|\bmix\b|premix|noodles|pasta|vermicelli|biscuit|cookie|bread|cake|chips|namkeen|papad|cracker|rusk,33
+dal,Dal & Pulses,untagged,\b(dal|daal|dhal|lentils?|rajma|moong|masoor|toor|tuvar|arhar|urad|kabuli chana|chickpeas?|chole|lobia|kulith|horse gram|matki|green gram|black gram|bengal gram|split peas?)\b,makhani|tadka|fry|ready|instant|curry|masala|namkeen|chips|crisps|puffs|soup|khichdi|chawal|rice|roasted|halwa|ladoo|laddu|papad|vada|\bmix\b|noodles|pasta|flour|besan|atta|snack|bhujia|biscuit|cookie|\bbar\b|pickle|cutlet|chutney|sev,31
+ready_meal,Ready-to-Eat & Instant Mixes,untagged,\b(ready to eat|instant mix|dal makhani|rajma|biryani|poha|upma|khichdi|sambar|ready meal|momos?)\b,masala powder|spice|\bmasala\b|biryani mix,30
 sauce,Sauces & Ketchup,untagged,\b(ketchup|sauce|chutney|mayonnaise|mayo|dip)\b,pasta|noodles,28
 juice_drink,Juices & Drinks,untagged,\b(juice|soft drink|soda|cola|energy drink|nimbu pani|sharbat)\b,powder|concentrate mix|glucon,20

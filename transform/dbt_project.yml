@@ -14,5 +14,11 @@ seeds:
   packcheck:
     +schema: ref   # lookup data lives in its own schema, apart from silver/gold
 
-# models: silver/gold schema config is added in M3 together with the first models
-# (dbt warns about config paths that match no resources).
+models:
+  packcheck:
+    silver:
+      +schema: silver
+      +materialized: table
+    gold:
+      +schema: gold
+      +materialized: table

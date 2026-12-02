@@ -67,6 +67,23 @@ create index if not exists idx_products_search    on public.products using gin (
 create index if not exists idx_products_name_trgm on public.products using gin (name gin_trgm_ops);
 create index if not exists idx_products_red_flags on public.products using gin (red_flags);
 
+-- ---------------------------------------------------------------------------
+-- categories: shelf metadata the web app needs for navigation and leaderboards.
+-- Published from the dbt seed transform/seeds/categories.csv in the same publish
+-- transaction as products (M4: replace all rows), so a shelf and its products never
+-- disagree and a retired shelf disappears. No FK from products.category: soft-deleted
+-- products may still name a retired shelf; the audit gate `category_known` checks staging.
+-- ---------------------------------------------------------------------------
+create table if not exists public.categories (
+  category       text primary key,
+  aisle          text not null,                    -- navigation only, never ranks anything
+  is_liquid      boolean not null,                 -- true => values are per 100 ml
+  -- deferred: swapping two shelves' order inside one publish must not trip the check mid-way
+  display_order  integer not null unique deferrable initially deferred,
+  default_sort   text                              -- first leaderboard sort; NULL = no nutrient
+                 check (default_sort in ('protein_desc', 'fibre_desc', 'sugar_asc', 'sodium_asc'))
+);
+
 -- Staging: same columns, deliberately NO constraints, indexes or generated expression.
 -- Bad rows must LAND here so the audit gates can count and report them (status
 -- 'failed_audit'); a PK/NOT NULL here would crash the load instead ('error'), and the
@@ -129,6 +146,7 @@ create index if not exists idx_rejected_run on public.rejected_records (run_id);
 -- products_staging and rejected_records have RLS on and NO policy => invisible to the web app.
 -- ---------------------------------------------------------------------------
 alter table public.products          enable row level security;
+alter table public.categories        enable row level security;
 alter table public.products_staging  enable row level security;
 alter table public.etl_runs          enable row level security;
 alter table public.dq_results        enable row level security;
@@ -136,6 +154,8 @@ alter table public.rejected_records  enable row level security;
 
 drop policy if exists "public read" on public.products;
 create policy "public read" on public.products   for select to anon, authenticated using (true);
+drop policy if exists "public read" on public.categories;
+create policy "public read" on public.categories for select to anon, authenticated using (true);
 drop policy if exists "public read" on public.etl_runs;
 create policy "public read" on public.etl_runs   for select to anon, authenticated using (true);
 drop policy if exists "public read" on public.dq_results;
@@ -144,7 +164,8 @@ create policy "public read" on public.dq_results for select to anon, authenticat
 -- RLS filters rows; GRANTs decide whether a role may touch the table at all.
 -- Supabase's default privileges GRANT ALL on new tables to anon/authenticated, including
 -- TRUNCATE (which bypasses RLS). Start from zero, then grant read on serving tables only.
-revoke all on public.products, public.products_staging, public.etl_runs,
+revoke all on public.products, public.categories, public.products_staging, public.etl_runs,
               public.dq_results, public.rejected_records
   from anon, authenticated;
-grant select on public.products, public.etl_runs, public.dq_results to anon, authenticated;
+grant select on public.products, public.categories, public.etl_runs, public.dq_results
+  to anon, authenticated;

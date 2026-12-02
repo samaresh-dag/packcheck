@@ -46,7 +46,8 @@ def test_every_row_has_header_field_count(lines: list[bytes]) -> None:
 def test_codes_unique_and_size_reasonable(rows: list[dict[str, str]]) -> None:
     codes = [r["code"] for r in rows]
     assert len(codes) == len(set(codes))
-    assert 150 <= len(rows) <= 300
+    # ~210 edge-case rows + the ~560 golden-set products (M3); a cap keeps the repo small
+    assert 150 <= len(rows) <= 900
 
 
 def test_contains_in_scope_and_out_of_scope_rows(rows: list[dict[str, str]]) -> None:
@@ -95,3 +96,14 @@ EDGE_CASES = {
 @pytest.mark.parametrize("name", list(EDGE_CASES))
 def test_edge_case_present(rows: list[dict[str, str]], name: str) -> None:
     assert any(EDGE_CASES[name](r) for r in rows), f"fixture lost edge case: {name}"
+
+
+def test_fixture_contains_every_golden_product() -> None:
+    """CI measures classification precision on the fixture, so every labelled product must be in it."""
+    golden = {
+        r["code"]
+        for r in csv.DictReader((ROOT / "transform" / "seeds" / "golden_categories.csv").open())
+    }
+    lines = FIXTURE_TSV.read_text("utf-8").split("\n")[1:]
+    codes = {ln.split("\t", 1)[0] for ln in lines if ln}
+    assert len(golden) >= 100 and golden <= codes

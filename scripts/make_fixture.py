@@ -10,6 +10,7 @@ Run: uv run python -m scripts.make_fixture   (needs data/raw/off_products.csv.gz
 
 from __future__ import annotations
 
+import csv
 import gzip
 import sys
 
@@ -18,6 +19,7 @@ import duckdb
 from pipeline.config import ROOT, load_settings
 
 OUT = ROOT / "tests" / "fixtures" / "off_sample.tsv"
+GOLDEN = ROOT / "transform" / "seeds" / "golden_categories.csv"
 SETTINGS = load_settings()
 
 KCAL = "coalesce(kcal, kj / 4.184, energy / 4.184)"
@@ -132,6 +134,19 @@ def pick_codes(con: duckdb.DuckDBPyConnection) -> dict[str, str]:
             AND NOT list_contains(countries, 'en:india')
           ORDER BY hash(code) LIMIT {n}""").fetchall()
         chosen.update({c: group for (c,) in rows})
+    # Last, so the edge-case groups above pick exactly what they picked before: every
+    # golden-set product, so CI measures classification precision on each PR (QUALITY_BAR M3).
+    golden = [r["code"] for r in csv.DictReader(GOLDEN.open())]
+    found = {
+        c
+        for (c,) in con.sql(
+            "SELECT code FROM india WHERE list_contains(?, code)", params=[golden]
+        ).fetchall()
+    }
+    if missing := sorted(set(golden) - found):
+        sys.exit(f"Golden products missing from the dump: {missing[:5]}... Relabel or drop them.")
+    for c in golden:
+        chosen.setdefault(c, "golden set")
     return chosen
 
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+
 import psycopg
 import pytest
 
@@ -36,7 +38,14 @@ def test_expected_tables_exist(fresh_db: str) -> None:
                 "select tablename from pg_tables where schemaname = 'public'"
             ).fetchall()
         }
-    assert {"products", "products_staging", "etl_runs", "dq_results", "rejected_records"} <= tables
+    assert {
+        "products",
+        "categories",
+        "products_staging",
+        "etl_runs",
+        "dq_results",
+        "rejected_records",
+    } <= tables
 
 
 def test_staging_has_same_columns_as_products(fresh_db: str) -> None:
@@ -77,6 +86,7 @@ def test_full_text_and_typo_tolerant_search(fresh_db: str) -> None:
     ("table", "anon_can_read"),
     [
         ("products", True),
+        ("categories", True),
         ("etl_runs", True),
         ("dq_results", True),
         ("products_staging", False),
@@ -113,7 +123,12 @@ def test_web_roles_have_exactly_select_on_serving_tables(fresh_db: str, role: st
            where grantee = %s and table_schema = 'public' order by 1, 2"""
     with psycopg.connect(fresh_db) as conn:
         grants = conn.execute(q, (role,)).fetchall()
-    assert grants == [("dq_results", "SELECT"), ("etl_runs", "SELECT"), ("products", "SELECT")]
+    assert grants == [
+        ("categories", "SELECT"),
+        ("dq_results", "SELECT"),
+        ("etl_runs", "SELECT"),
+        ("products", "SELECT"),
+    ]
 
 
 def test_staging_accepts_bad_rows_so_audits_can_catch_them(fresh_db: str) -> None:
@@ -132,3 +147,53 @@ def test_staging_has_no_indexes(fresh_db: str) -> None:
             "select count(*) from pg_indexes where tablename = 'products_staging'"
         ).fetchone()[0]
     assert n == 0
+
+
+def test_categories_default_sort_rejects_unknown_value(fresh_db: str) -> None:
+    """The web app switches on default_sort, so an unexpected value must never be stored."""
+    apply(fresh_db)
+    with psycopg.connect(fresh_db) as conn, pytest.raises(psycopg.errors.CheckViolation):
+        conn.execute(
+            "insert into public.categories (category, aisle, is_liquid, display_order, default_sort)"
+            " values ('Milk', 'Dairy', true, 10, 'tastiest_first')"
+        )
+
+
+def test_categories_matches_the_seed(fresh_db: str) -> None:
+    """Every row of the dbt seed loads into the serving table as-is (M4 publishes it)."""
+    apply(fresh_db)
+    with (ROOT / "transform/seeds/categories.csv").open() as fh:
+        rows = [
+            (
+                r["category"],
+                r["aisle"],
+                r["is_liquid"] == "true",
+                int(r["display_order"]),
+                r["default_sort"] or None,
+            )
+            for r in csv.DictReader(fh)
+        ]
+    with psycopg.connect(fresh_db) as conn:
+        conn.cursor().executemany(
+            "insert into public.categories (category, aisle, is_liquid, display_order, default_sort)"
+            " values (%s, %s, %s, %s, %s)",
+            rows,
+        )
+        assert conn.execute("select count(*) from public.categories").fetchone()[0] == len(rows)
+
+
+def test_categories_display_order_swap_in_one_transaction(fresh_db: str) -> None:
+    """M4 re-publishes shelves; swapping two display orders must not fail mid-transaction."""
+    apply(fresh_db)
+    with psycopg.connect(fresh_db) as conn:
+        conn.execute(
+            "insert into public.categories (category, aisle, is_liquid, display_order)"
+            " values ('Curd', 'Dairy', false, 20), ('Yogurt', 'Dairy', false, 22)"
+        )
+        conn.commit()
+        conn.execute("update public.categories set display_order = 22 where category = 'Curd'")
+        conn.execute("update public.categories set display_order = 20 where category = 'Yogurt'")
+        conn.commit()  # uniqueness is checked here, after both rows changed
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            conn.execute("update public.categories set display_order = 20 where category = 'Curd'")
+            conn.commit()

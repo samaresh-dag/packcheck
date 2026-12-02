@@ -45,8 +45,16 @@ jobs:
       - name: Unit + schema tests
         run: uv run pytest
 
-      - name: dbt build (seeds + data tests)
+      # The real pipeline on the 763-row fixture: extract -> Bronze -> Silver/Gold + every data
+      # test, including the golden-set precision gate. CI never touches the real dump.
+      - name: Extract fixture to Bronze (M2)
         env:
           # `runner` context is allowed at step level, not job level.
+          PACKCHECK_DATA_DIR: ${{ runner.temp }}/data
+        run: uv run python -m pipeline.extract --source tests/fixtures/off_sample.tsv
+
+      - name: dbt build (Silver, Gold, data tests, precision gate)
+        env:
+          PACKCHECK_DATA_DIR: ${{ runner.temp }}/data
           PACKCHECK_DUCKDB_PATH: ${{ runner.temp }}/packcheck.duckdb
         run: scripts/dbt.sh build
