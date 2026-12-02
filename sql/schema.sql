@@ -70,8 +70,8 @@ create index if not exists idx_products_red_flags on public.products using gin (
 -- ---------------------------------------------------------------------------
 -- categories: shelf metadata the web app needs for navigation and leaderboards.
 -- Published from the dbt seed transform/seeds/categories.csv in the same publish
--- transaction as products (M4: replace all rows), so a shelf and its products never
--- disagree and a retired shelf disappears. No FK from products.category: soft-deleted
+-- transaction as products (M4: diffed against the seed: retired shelves deleted, changed ones
+-- upserted, unchanged ones untouched), so a shelf and its products never disagree. No FK from products.category: soft-deleted
 -- products may still name a retired shelf; the audit gate `category_known` checks staging.
 -- ---------------------------------------------------------------------------
 create table if not exists public.categories (
@@ -118,10 +118,15 @@ create table if not exists public.etl_runs (
   rows_in_scope     integer,
   rows_rejected     integer,
   rows_incomplete   integer,
-  rows_published    integer,
+  rows_published    integer,       -- rows in the published snapshot (= staging rows)
+  rows_inserted     integer,       -- new barcodes this run
+  rows_updated      integer,       -- row_hash changed or reactivated; 0 on a same-snapshot re-run
   rows_deactivated  integer,
   duration_s        integer
 );
+-- M4 columns, for databases created before M4 (create table if not exists won't add them)
+alter table public.etl_runs add column if not exists rows_inserted integer;
+alter table public.etl_runs add column if not exists rows_updated  integer;
 
 create table if not exists public.dq_results (
   run_id     uuid not null references public.etl_runs (run_id) on delete cascade,

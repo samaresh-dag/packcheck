@@ -43,7 +43,7 @@ OFF export ─► Extract (India filter) ─► BRONZE parquet (dated, immutable
 ```text
 PackCheck/
 ├── .github/workflows/ci.yml   # lint + pytest (with postgres:17) + dbt build on every PR/push
-├── pipeline/                  # Python package: config.py (country scope), extract.py (Bronze); later load/run
+├── pipeline/                  # Python package: config.py, extract.py (Bronze), load.py (WAP gates + publish), run.py (orchestrator)
 ├── transform/                 # dbt project: seeds/ (taxonomy + golden labels), models/{silver,gold}, macros/, tests/
 ├── tests/                     # pytest; fixtures/off_sample.tsv (763 real OFF rows: edge cases + golden set), sql/ (role shim)
 ├── scripts/                   # make_fixture.py, test_db.sh
@@ -64,6 +64,7 @@ Keep these current as modules land.
 - dbt: `scripts/dbt.sh build` (Silver/Gold read the newest `data/bronze/*.parquet`, so run the extract first; backfill: `PACKCHECK_BRONZE_PATH=data/bronze/<file> scripts/dbt.sh build`). After adding a column to a seed CSV: `scripts/dbt.sh seed --full-refresh --select <seed>` (dbt otherwise reloads into the old table shape)
 - Extract Bronze (M2): `uv run python -m pipeline.extract` → `data/bronze/india_raw_<date>.parquet` (~45 s, < 1 GB RAM; `--force` replaces a same-date snapshot from a different dump)
 - Rebuild fixture: `uv run python -m scripts.make_fixture`
+- Full run (M4): `PACKCHECK_DB_URL=<postgres url> uv run python -m pipeline.run` (extract → dbt → Write-Audit-Publish; `--init-schema` applies `sql/schema.sql` first; exit 1 unless published). Backfill: `--snapshot data/bronze/<file>`; replaying an older snapshot than live needs `--allow-older`; a genuine >20% row change needs `--accept-row-delta`. Local DB: `eval "$(scripts/test_db.sh start)"`, create a database, then load `tests/sql/supabase_roles.sql` into it once
 - M0 spike: `uv run spike/profile_off.py`
 - Web dev server: TBD (M6)
 
@@ -81,7 +82,7 @@ Keep these current as modules land.
 - [x] **M1 Scaffold:** repo layout, `sql/schema.sql`, taxonomy seeds, fixture file, `ci.yml`.
 - [x] **M2 Extract:** India filter → dated Bronze Parquet, memory-bounded.
 - [x] **M3 Transform:** dbt Silver/Gold models, quarantine, flags, plus dbt tests and pytest unit tests (kJ salvage, sodium g→mg, liquid vs. solid thresholds, unknown flags, taxonomy priority).
-- [ ] **M4 Load:** WAP: staging → audit gates → atomic publish, soft deletes, `etl_runs` / `dq_results`. Idempotent re-runs.
+- [x] **M4 Load:** WAP: staging → audit gates → atomic publish, soft deletes, `etl_runs` / `dq_results`. Idempotent re-runs.
 - [ ] **M5 Schedule:** `etl.yml` with secrets, cron, and a backfill input.
 - [ ] **M6 Web:** search/scan, leaderboard, comparator, **Data Health page**, "help fill this in on OFF" link on incomplete products, OFF attribution plus disclaimer. Deploy to Cloudflare Pages.
 - [ ] **M7 Stretch:** SCD2 reformulation tracker → publish the Gold dataset → LLM category labels (reviewed seed, see DESIGN.md §12) → read OFF nutrition-label photos and contribute values back to OFF. OFF delta incremental loads are deferred (decision log).

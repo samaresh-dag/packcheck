@@ -52,3 +52,11 @@ models:
     columns:
       - name: source_column
         data_tests: [unique, not_null]
+
+  - name: silver_source_snapshot
+    description: >
+      One row: provenance of the Bronze snapshot this build read (path, snapshot date, sha256,
+      row counts), from the Parquet key-value metadata written by M2. M4 records it in etl_runs.
+    columns:
+      - name: bronze_path
+        data_tests: [not_null]

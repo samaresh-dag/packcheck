@@ -207,22 +207,42 @@ Notable choices: macros use plain `numeric` (one overflow can't fail a batch); `
 
 ## 9. Write-Audit-Publish & DQ gates
 
-Audit checks run against `products_staging`. A single `fail` aborts the run before anything is published.
+Implemented in `pipeline/load.py` (gates) and `pipeline/run.py` (orchestration), M4.
+
+```mermaid
+flowchart LR
+  L["advisory lock<br/>(one run at a time)"] --> S["etl_runs: running"]
+  S --> X["extract → Bronze"] --> D["dbt build"]
+  D -->|"a data test fails"| FA["failed_audit"]
+  D --> W["WRITE: truncate + COPY<br/>→ products_staging"]
+  W --> A["AUDIT: gates → dq_results<br/>+ rejected_records (commit)"]
+  A -->|"any fail"| FA
+  A --> P["PUBLISH (1 txn): upsert changed,<br/>soft-delete missing, sync categories,<br/>etl_runs = published"]
+  X & D & W -.->|"exception"| E["error"]
+```
+
+Audit checks run against `products_staging`. A single `fail` aborts the run before anything is published. `warn` is recorded and shown on the Data Health page, never enforced.
 
 | Check | Fail when |
 |---|---|
 | `source_volume` | India rows scanned < 10,000 (truncated or broken dump) |
-| `row_count_delta` | published rows differ by more than 20% from the last `published` run (skipped on the first run) |
+| `row_count_delta` | published rows differ by more than 20% from the last `published` run (skipped on the first run). If OFF really did drop or add that many, `--accept-row-delta` records it as `warn` for that one run |
 | `pk_unique_not_null` | duplicate or NULL `code` |
 | `taxonomy_coverage` | any row missing `aisle` or `category` |
 | `incomplete_rate_shift` | % incomplete in any category rises by more than 15 points vs. the last run (warn) |
 | `source_freshness` | snapshot older than 2 days (warn). Daily runs, so this tolerates one missed or skipped day (e.g. OFF didn't refresh) and flags a stuck pipeline on day 3. |
-| `category_known` | any `products_staging.category` missing from the published `categories` (fail). Replaces a foreign key, which soft-deleted products naming a retired shelf would break |
+| `category_known` | any `products_staging.category` missing from the categories seed that this same transaction publishes (fail). Replaces a foreign key, which soft-deleted products naming a retired shelf would break |
 | `numeric_cast_failures` | any non-empty numeric source cell fails `TRY_CAST` to a number (warn); more than 1% of a column's non-empty cells fail (fail) |
+| `required_not_null` (M4) | any NOT NULL column of `products` is NULL in staging (fail). The column list is read from the catalog, so it can't drift from `schema.sql`. Staging has no constraints, so without this a NULL `name` would crash the publish (`error`) instead of failing the audit with a reason |
+| `constraints_ok` (M4) | staging rows (and the categories seed) would break a CHECK / NOT NULL of the live tables, or the seed repeats a `display_order` (fail). Probed by inserting into a constraint-only copy inside a rolled-back savepoint, so Postgres itself judges them and a CHECK added later is covered with no code change. Without it a `nova_group` of 7 passed every gate and then crashed the publish (`error`) (M4 review) |
+| `snapshot_not_older` (M4) | the snapshot is older than the live data (`max(last_seen_at)`) (fail). `--allow-older` turns it into a deliberate rollback (warn) |
+| `dbt_tests` (M4) | any dbt data test fails, incl. the golden-set precision gate (fail: Gold is never staged). An erroring or skipped model is a broken build (`error`), not a verdict |
+
+`incomplete_rate_shift` compares shelves with ≥ 20 products on both sides (a 5-product shelf moves 20 points on one product) against what's live, which is the last published run.
 
 `TRY_CAST` turns unparseable text (e.g. `"12g"`) into NULL instead of crashing the run. Without this check that would be silent: products would quietly drop to "N/A". M0 found **0** failures across all 15 numeric columns (~150k filled cells), because OFF computes the `_100g` fields itself. So a non-zero count means OFF changed its export format. To count failures, **Bronze keeps numeric columns as raw text**, and Silver does the `TRY_CAST` (the M0 spike cast during extract). Each run, the per-column counts go to `dq_results`, so the Data Health page shows them. Unparseable values stay NULL. They are not "repaired" by guessing (no LLM), only by a deterministic SQL fix if a clear pattern shows up (e.g. a comma decimal `"7,2"`).
 
-**Publish** runs as one transaction: upsert staging → `products`, update `last_seen_at`, and set `is_active = false` on rows missing from this snapshot. `updated_at` changes only when `row_hash` changes. Re-running the same snapshot is a no-op, so runs are idempotent. The same transaction replaces every row of `categories` from the seed, so a retired shelf disappears with its products; `display_order` uniqueness is deferred to commit so two shelves can swap order (tested).
+**Publish** runs as one transaction: upsert staging → `products`, update `last_seen_at`, and set `is_active = false` on rows missing from this snapshot. `updated_at` changes only when `row_hash` changes (or a product comes back). `first_seen_at` / `last_seen_at` are the **snapshot's date**, not the clock, and the upsert's `WHERE` skips rows whose hash, activity and `last_seen_at` are unchanged, so re-running the same snapshot writes **zero row versions** (tested via `xmin`; real data: `n_tup_upd = 0`). `last_seen_at` never moves backwards, even in a rollback (`first_seen_at` is also never lowered by a rollback: it means "first seen by this database"). `etl_runs.status = 'published'` commits in the same transaction, so the status can't claim data that isn't there. The same transaction syncs `categories` to the seed (delete retired shelves, upsert changed ones; unchanged rows aren't touched), so a retired shelf disappears with its products; `display_order` uniqueness is deferred to commit so two shelves can swap order (tested).
 
 ## 10. Scheduling & ops
 
@@ -230,7 +250,8 @@ Audit checks run against `products_staging`. A single `fail` aborts the run befo
 - **Skip unchanged exports:** the run first sends an HTTP `HEAD` for the CSV. If `Last-Modified` / `ETag` matches the last published run's, it stops before the 1.5 GB download, which spares runner minutes and OFF's bandwidth. Recording the skip in `etl_runs` needs a new `status` value (e.g. `skipped_unchanged`). That is a schema change, to be decided in M4/M5. Until then the skip shows only in the Actions log.
 - **GitHub disables scheduled workflows** in repos with no commits for 60 days. Re-enable them manually or keep committing.
 - **`ci.yml`** runs on every PR: ruff, pytest, then the real pipeline on `tests/fixtures/off_sample.tsv` (763 real OFF rows, byte-copied): extract → Bronze → `dbt build`, including the golden-set precision gate. CI never touches the real dump.
-- **Secrets:** `SUPABASE_DB_URL` and `SUPABASE_SERVICE_ROLE_KEY` live only in GitHub Actions secrets. The frontend uses only the anon key.
+- **Secrets:** `SUPABASE_DB_URL` and `SUPABASE_SERVICE_ROLE_KEY` live only in GitHub Actions secrets. The frontend uses only the anon key. The pipeline reads the URL from `PACKCHECK_DB_URL`; it must be a **direct or session-mode** connection (port 5432), because the run's advisory lock is per session and a transaction pooler would drop it.
+- **Run states (M4):** `running` → `published` | `failed_audit` | `error`. The row opens before extract, so a failure in any stage is recorded. A runner killed mid-run leaves `running`; the next run (which holds the lock, so it knows nobody else is running) marks it `error`.
 - **Alerting:** GitHub's built-in failure email for v1. `etl_runs.status` holds the history.
 
 ## 11. Frontend (`web/`, Vite + vanilla JS)
@@ -318,3 +339,11 @@ OFF data is **ODbL**: attribution is required, and a public derived database mus
 | Shelf metadata in Supabase (M3) | `public.categories` (aisle, is_liquid, display_order, default_sort), published with products | Hard-code shelves in the web app | The seed stays the single source of truth; the web app can't drift from the pipeline's taxonomy, and a new shelf needs no frontend deploy. Read-only for `anon` like `products` (tested). |
 | Fried dal namkeen (M3 review) | Fat cap on Dal & Pulses (`max_fat_100g` 10 → `fat_cap_category` Namkeen & Chips) | Drop `en:pulses`; name excludes | Fried moong dal carries raw dal's OFF tags but has ~20–35 g fat vs ~1 g; ranking it against raw lentils on protein breaks apples-to-apples. A physical property is a sturdier signal than names ("moong dal" names both). Same pattern as the liquid kcal cap. 27 products moved; raw dal keeps `en:pulses` coverage. |
 | Short exclude words (M3 review) | Word boundaries on short excludes (`\blassi`, `\brice\b`, `\bpuri\b`) + a 'Classic Dahi' regression test | Plain substrings | 'lassi' matched inside 'c**lassi**c', so six 'classic dahi/curd' products fell off Curd; 'rice' matches 'price'. Same trap as the M0 note about regex substrings. |
+| Load transport (M4) | psycopg `COPY` from DuckDB in 5,000-row batches into staging; timestamps leave DuckDB as UTC text | DuckDB `postgres` extension (`ATTACH`); row-by-row `INSERT` | COPY is Postgres's bulk path (real data: 26,218 rows staged in 0.6 s, no-op publish 0.6 s, whole run 12–14 s incl. dbt; loader peak RSS 106 MiB with DuckDB capped at `PACKCHECK_DUCKDB_MEMORY_LIMIT`), and psycopg is already a dependency. The extension is downloaded at runtime (a network dependency in CI) and hides the SQL that an interviewer would ask about. Batching keeps memory flat whatever the scope. |
+| Idempotent publish (M4) | `last_seen_at` = snapshot date; upsert `WHERE` skips unchanged rows; categories diffed | `last_seen_at = now()`; delete + insert categories | Postgres MVCC writes a new row version (and index entries) on every UPDATE, even with identical values. Filtering makes a same-snapshot replay write nothing, proven by `xmin` in tests and `n_tup_upd = 0` on the real 26k rows. Cost: a new snapshot day still bumps `last_seen_at` on every present row (~26k narrow updates/day), the price of an exact "last seen" date. |
+| Concurrency (M4) | Session advisory lock for the whole run | Workflow `concurrency` only | Two runs would `TRUNCATE` each other's staging rows. The lock protects the database whatever starts the run (cron, manual backfill, a laptop). It also lets the next run safely mark a crashed run's `running` row as `error`. |
+| Gold failing dbt tests (M4) | Recorded as `dq_results.dbt_tests = fail`, run `failed_audit`, Gold never staged | Treat as `error`; ignore and load | A failing data test (e.g. the precision gate) is a data verdict like any audit gate, so it belongs on the Data Health page. An erroring/skipped model means Gold is stale or partial, so that is `error`. |
+| Rollbacks (M4) | Publishing an older snapshot fails `snapshot_not_older` unless `--allow-older` | Always allow; always refuse | A backfill replays history for analysis or recovery. Accidentally replaying last week over today would silently revert fixes, so it must be deliberate. |
+| Quarantine retention (M4) | `rejected_records` keeps the last 14 runs | Keep all | ~250 rejects × ~2 KB per daily run is ~180 MB/year against the 500 MB free tier. Two weeks is enough to diagnose; counts per run stay in `etl_runs.rows_rejected` forever. |
+| Snapshot provenance (M4) | dbt model `silver_source_snapshot` reads the Bronze file's footer metadata; Load copies it into `etl_runs` | Load re-derives which file dbt used | The run log names the snapshot the data actually came from. A dbt test checks the footer's row count against the file, which catches a truncated or swapped file; an edit that keeps the row count would pass (`source_sha256` hashes the OFF dump, not the Bronze file). Bronze snapshots are written once by M2 and never edited, so a per-file hash is deferred. |
+| Run outcome counts (M4, schema) | `etl_runs.rows_inserted`, `rows_updated` | Only `rows_published` / `rows_deactivated` | Makes idempotency visible on the Data Health page (a replay shows 0 / 0) and shows the daily churn (user-approved schema change). |
