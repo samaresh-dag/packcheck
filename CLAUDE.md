@@ -43,9 +43,9 @@ OFF export ─► Extract (India filter) ─► BRONZE parquet (dated, immutable
 ```text
 PackCheck/
 ├── .github/workflows/ci.yml   # lint + pytest (with postgres:17) + dbt build on every PR/push
-├── pipeline/                  # Python package: config.py (country scope), later extract/load/run
+├── pipeline/                  # Python package: config.py (country scope), extract.py (Bronze); later load/run
 ├── transform/                 # dbt project: seeds/ (taxonomy), tests/, models/{silver,gold} from M3
-├── tests/                     # pytest; fixtures/off_sample.tsv (200 real OFF rows), sql/ (role shim)
+├── tests/                     # pytest; fixtures/off_sample.tsv (212 real OFF rows), sql/ (role shim)
 ├── scripts/                   # make_fixture.py, test_db.sh
 ├── spike/                     # M0 profiling (kept as evidence)
 ├── sql/schema.sql             # serving schema, source of truth
@@ -62,6 +62,7 @@ Keep these current as modules land.
 - Local Postgres for schema tests: `eval "$(scripts/test_db.sh start)"` (stop: `scripts/test_db.sh stop`)
 - Test: `uv run pytest` (schema tests skip locally without `PACKCHECK_TEST_DB_URL`; they're mandatory in CI)
 - dbt: `scripts/dbt.sh build`
+- Extract Bronze (M2): `uv run python -m pipeline.extract` → `data/bronze/india_raw_<date>.parquet` (~45 s, < 1 GB RAM; `--force` replaces a same-date snapshot from a different dump)
 - Rebuild fixture: `uv run python -m scripts.make_fixture`
 - M0 spike: `uv run spike/profile_off.py`
 - Web dev server: TBD (M6)
@@ -77,7 +78,7 @@ Keep these current as modules land.
 ## Milestones (do them in order; each ends with tests passing and Commands updated)
 - [x] **M0 Spike:** confirm the source format and schema, India row count, null rates and runner runtime. Record the results in the DESIGN.md decision log.
 - [x] **M1 Scaffold:** repo layout, `sql/schema.sql`, taxonomy seeds, fixture file, `ci.yml`.
-- [ ] **M2 Extract:** India filter → dated Bronze Parquet, memory-bounded.
+- [x] **M2 Extract:** India filter → dated Bronze Parquet, memory-bounded.
 - [ ] **M3 Transform:** dbt Silver/Gold models, quarantine, flags, plus dbt tests and pytest unit tests (kJ salvage, sodium g→mg, liquid vs. solid thresholds, unknown flags, taxonomy priority).
 - [ ] **M4 Load:** WAP: staging → audit gates → atomic publish, soft deletes, `etl_runs` / `dq_results`. Idempotent re-runs.
 - [ ] **M5 Schedule:** `etl.yml` with secrets, cron, and a backfill input.
