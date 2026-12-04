@@ -1,7 +1,7 @@
 // One product: fingerprint (tap a spoke), rank sticker (tap: peels back to show the shelf's #1),
 // per-100 g / per-serving facts with N/A for anything missing, and the "help fill it in" link.
 import { addToCompare } from '../main.js';
-import { leaderboard, product as getProduct, productRank } from '../api.js';
+import { family, leaderboard, product as getProduct, productRank } from '../api.js';
 import { NA, NUTRIENTS, SORTS, brandOf, doubtful, esc, formatValue, perServing, shortLabel } from '../lib.js';
 import {
   errorBox, fingerprintSvg, flagBadges, loading, notFoundText, productHref, shelfHref, wireFlips,
@@ -34,6 +34,7 @@ export async function render(main, { segment: code, query }) {
     </section>
     <div id="peel-slot"></div>
     ${facts(p, perServingMode)}
+    <div id="family-slot"></div>
     <div class="actions">
       <button type="button" class="btn primary" id="add-compare">+ Compare</button>
       <a class="btn" href="${OFF(p.code)}" rel="noopener">On Open Food Facts ↗</a>
@@ -45,7 +46,25 @@ export async function render(main, { segment: code, query }) {
     addToCompare(p.code, shortLabel(p));
     e.currentTarget.textContent = 'Added ✓';
   });
+  if (p.family_size > 1) showFamily(main, p); // no await: the rank shouldn't wait for it
   if (!p.is_incomplete && p.category !== 'Other') await showRank(main, p);
+}
+
+/** Pack sizes of this product (same label per 100 g): ranked together, each barcode its own page. */
+async function showFamily(main, p) {
+  let members;
+  try {
+    members = await family(p.family_id);
+  } catch {
+    return;
+  }
+  const others = members.filter((m) => m.code !== p.code);
+  if (!others.length) return;
+  main.querySelector('#family-slot').innerHTML = `<section class="family-box" aria-labelledby="fam-h">
+    <h2 id="fam-h">Also sold as</h2>
+    <p class="note">Same product and same label per 100 g in other packs, so they're ranked as one.</p>
+    <ul class="family-list">${others.map((m) => `<li><a href="${productHref(m.code)}">${esc(m.name)}</a> <small>${esc(m.code)}</small></li>`).join('')}</ul>
+  </section>`;
 }
 
 function header(p) {

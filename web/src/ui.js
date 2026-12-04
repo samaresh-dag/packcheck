@@ -47,7 +47,7 @@ export function productRow(p, { rank, sort } = {}) {
       <span class="rank" aria-hidden="true">${rank ?? '•'}</span>
       <span>
         <span class="row-name ${brandOf(p) ? 'is-brand' : ''}">${rank ? `<span class="sr-only">Rank ${rank}: </span>` : ''}${esc(brandOf(p) ?? p.name)}</span>
-        <span class="row-meta">${brandOf(p) ? `${esc(p.name)} · ` : ''}${esc(verdict(p))}${rank ? '' : ` · ${esc(p.category)}`}</span>
+        <span class="row-meta">${brandOf(p) ? `${esc(p.name)} · ` : ''}${p.family_size > 1 ? `${p.family_size} pack sizes · ` : ''}${esc(verdict(p))}${rank ? '' : ` · ${esc(p.category)}`}</span>
       </span>
       <span class="row-value">${esc(value)}<small>${esc(s.label.toLowerCase())}${flagged ? ' · doubtful' : ''}</small></span>
     </a>

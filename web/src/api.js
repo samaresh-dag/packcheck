@@ -22,7 +22,7 @@ async function call(promise) {
 // Columns a list row needs (the product page reads the full row).
 const LIST = 'code,name,brand,category,aisle,is_liquid,protein_100g,fiber_100g,sugars_100g,'
   + 'sodium_mg_100g,sat_fat_100g,kcal_100g,red_flags,unknown_flags,good_flags,dq_warnings,'
-  + 'is_incomplete,category_source';
+  + 'is_incomplete,category_source,family_id,family_size,is_family_rep';
 
 export const shelves = () =>
   call(db?.from('categories').select('*').order('display_order'));
@@ -53,6 +53,10 @@ export async function product(code) {
 
 export const products = (codes) =>
   call(db?.from('products').select('*').in('code', codes));
+
+/** Every live pack size of one product (M6 product families), smallest name first. */
+export const family = (familyId) =>
+  call(db?.from('products').select('code,name,serving_size').eq('family_id', familyId).eq('is_active', true).order('name'));
 
 export const runs = (limit = 14) =>
   call(db?.from('etl_runs').select('*').order('started_at', { ascending: false }).limit(limit));

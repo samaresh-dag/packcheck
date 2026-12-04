@@ -11,6 +11,7 @@ const base = {
   red_flags: [], unknown_flags: [], good_flags: [], dq_warnings: [], is_incomplete: false,
   fiber_100g: null, sat_fat_100g: null, kcal_100g: null, serving_size: null, serving_quantity_g: null,
   countries: ['en:india'], data_source: 'openfoodfacts', is_active: true,
+  family_id: null, family_size: 1, is_family_rep: true,
 };
 
 export const PRODUCTS = [
@@ -22,7 +23,10 @@ export const PRODUCTS = [
     unknown_flags: ['high_sodium', 'ultra_processed', 'contains_palm_oil', 'high_additives'] },
   { ...base, code: '8906000000037', name: 'High Protein Paneer', brand: 'iD', protein_100g: 28,
     sugars_100g: 0, sodium_mg_100g: 122.4, sat_fat_100g: 2.5, fiber_100g: 0.058825, kcal_100g: 163,
-    serving_size: '1 piece (100 g)', serving_quantity_g: 50 },
+    serving_size: '1 piece (100 g)', serving_quantity_g: 50, family_id: '8906000000037', family_size: 2 },
+  { ...base, code: '8906000000068', name: 'High Protein Paneer 500g', brand: 'iD', protein_100g: 28,
+    sugars_100g: 0, sodium_mg_100g: 122.4, sat_fat_100g: 2.5, fiber_100g: 0.058825, kcal_100g: 163,
+    family_id: '8906000000037', family_size: 2, is_family_rep: false },
   { ...base, code: '8906000000044', name: 'High Protein Paneer', brand: 'Akshayakalpa', protein_100g: 28,
     sugars_100g: 0.5, sodium_mg_100g: 31.6, sat_fat_100g: 7.66, fiber_100g: 0, kcal_100g: 213,
     red_flags: ['high_sat_fat'], unknown_flags: ['contains_trans_fat'] },
@@ -82,16 +86,17 @@ function ranking(shelf, sort) {
   const doubt = (p) => p[field] === null || p.dq_warnings.includes(DOUBTFUL[sort]);
   const value = (p) => (p[field] === null ? Infinity : dir * p[field]);
   return PRODUCTS
-    .filter((p) => p.category === shelf && !p.is_incomplete)
+    .filter((p) => p.category === shelf && !p.is_incomplete && p.is_family_rep)
     .sort((a, b) => (doubt(a) - doubt(b)) || (value(a) - value(b)) || a.name.localeCompare(b.name));
 }
 
 function productRank({ product_code: code }) {
-  const p = PRODUCTS.find((x) => x.code === code);
+  const member = PRODUCTS.find((x) => x.code === code);
+  const p = member?.family_id ? PRODUCTS.find((x) => x.family_id === member.family_id && x.is_family_rep) : member;
   const sort = CATEGORIES.find((c) => c.category === p?.category)?.default_sort;
   if (!p || p.is_incomplete || !sort) return [];
   const board = ranking(p.category, sort);
-  return [{ rank: board.findIndex((x) => x.code === code) + 1, ranked: board.length, sort }];
+  return [{ rank: board.findIndex((x) => x.code === p.code) + 1, ranked: board.length, sort }]; // the family's rank
 }
 
 function leaderboard({ shelf, sort, strict, exclude_red: excludeRed, max_rows: maxRows }) {
@@ -105,7 +110,7 @@ function search({ q }) {
   const digits = q.replace(/\D/g, '');
   if (/^\d{8,14}$/.test(q)) return PRODUCTS.filter((p) => [q, `0${q}`].includes(p.code) || p.code === digits);
   const words = q.toLowerCase().split(/\s+/);
-  return PRODUCTS.filter((p) => words.every((w) => `${p.name} ${p.brand}`.toLowerCase().includes(w)));
+  return PRODUCTS.filter((p) => p.is_family_rep && words.every((w) => `${p.name} ${p.brand}`.toLowerCase().includes(w)));
 }
 
 // The production Content-Security-Policy from public/_headers, applied to every test page so a
@@ -139,6 +144,8 @@ export async function mockApi(page, overrides = {}) {
       case 'rpc/search_products': return json(search(req.postDataJSON()));
       case 'rpc/product_rank': return json(productRank(req.postDataJSON()));
       case 'products': {
+        const fam = p.get('family_id')?.replace(/^eq\./, '');
+        if (fam) return json(PRODUCTS.filter((x) => x.family_id === fam && x.is_active));
         const eq = p.get('code')?.replace(/^eq\./, '');
         const inList = p.get('code')?.match(/^in\.\((.*)\)$/)?.[1].split(',').map((c) => c.replaceAll('"', ''));
         return json(PRODUCTS.filter((x) => (inList ? inList.includes(x.code) : x.code === eq)));

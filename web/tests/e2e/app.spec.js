@@ -411,3 +411,15 @@ test('contact: LinkedIn in every footer and on About us, opening a new tab safel
   await page.goto('/#/about');
   await expect(page.getByRole('link', { name: /Say hi on LinkedIn/ })).toHaveAttribute('target', '_blank');
 });
+
+test('pack sizes of one product: one leaderboard row, and the product lists its other packs', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/shelf/Paneer');
+  await expect(page.locator('.row', { hasText: '500g' })).toHaveCount(0); // not a second row
+  await expect(page.locator('.row[data-code="8906000000037"]')).toContainText('2 pack sizes');
+  await page.goto('/#/p/8906000000037');
+  await expect(page.getByRole('heading', { name: 'Also sold as' })).toBeVisible();
+  await page.getByRole('link', { name: 'High Protein Paneer 500g' }).click();
+  await expect(page).toHaveURL(/8906000000068/);
+  await expect(page.locator('.rank-sticker')).toContainText('#3'); // ranked with its family
+});

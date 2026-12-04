@@ -75,8 +75,11 @@ test('a reader that keeps failing says so instead of spinning forever', async ({
       async detect() { throw new Error('decoder unavailable'); }
     };
   });
+  await page.clock.install(); // drive the 250 ms polling with a fake clock: no real waiting
   await page.goto('/#/scan');
-  await expect(page.getByRole('status')).toContainText("couldn't start in this browser", { timeout: 10_000 });
+  await expect(page.getByRole('status')).toContainText('Looking for a barcode', { timeout: 20_000 });
+  await page.clock.runFor(5_000); // 20 polls, all failing
+  await expect(page.getByRole('status')).toContainText("couldn't start in this browser");
 });
 
 test('no barcode in view: after a few seconds, tips on what helps', async ({ page }) => {
@@ -87,6 +90,9 @@ test('no barcode in view: after a few seconds, tips on what helps', async ({ pag
       async detect() { return []; } // the camera works, nothing readable yet
     };
   });
+  await page.clock.install();
   await page.goto('/#/scan');
-  await expect(page.getByRole('status')).toContainText('15–20 cm away', { timeout: 10_000 });
+  await expect(page.getByRole('status')).toContainText('Looking for a barcode', { timeout: 20_000 });
+  await page.clock.runFor(7_000); // past the 6 s hint threshold
+  await expect(page.getByRole('status')).toContainText('15–20 cm away');
 });

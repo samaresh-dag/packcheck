@@ -205,6 +205,11 @@ button.badge { cursor: pointer; font-family: var(--font); color: var(--ink); }
 .unit-toggle { display: flex; gap: 8px; margin-top: 16px; }
 .note { font-size: 13px; font-weight: 600; color: var(--ink-soft); margin: 10px 0 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.family-box { margin-top: 22px; background: var(--paper); border: 2px solid var(--ink); border-radius: 16px; padding: 14px 16px; }
+.family-box h2 { font-size: 22px; }
+.family-list { margin: 8px 0 0; padding-left: 18px; font-weight: 700; }
+.family-list li { margin: 6px 0; }
+.family-list small { color: var(--ink-soft); font-weight: 600; margin-left: 4px; }
 .incomplete-box { margin-top: 18px; padding: 14px; border: 2.5px dashed var(--ink); border-radius: 16px; background: var(--paper); font-weight: 600; }
 
 /* ---------- compare */
