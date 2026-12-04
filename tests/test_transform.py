@@ -150,10 +150,10 @@ SCENARIOS: dict[str, dict[str, str]] = {
     "fallback_name_rule": {**COMPLETE, "product_name": "Haldiram Bhujia"},
     "tagged_beats_fallback": {
         **COMPLETE,
-        "product_name": "Masala potato chips",
+        "product_name": "Masala nachos",  # nachos: a fallback-only namkeen word
         "categories_tags": "en:biscuits",
     },
-    "unmatched": {**COMPLETE, "product_name": "Cold pressed mustard oil"},
+    "unmatched": {**COMPLETE, "product_name": "Assorted gift hamper"},
     "unnormalised_tag": {
         **COMPLETE,
         "product_name": "Muscle fuel",
@@ -332,6 +332,120 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "product_name": "Berry Mix",
         "categories_tags": "en:raisins",
     },
+    # --- podium audit (M6): real products that topped the wrong shelf, one row per bug class
+    "whey_cookies_flavour": {
+        "energy-kcal_100g": "408",
+        "proteins_100g": "79",
+        "product_name": "Cookies & Cream Whey Protein",
+    },
+    "whey_named_by_flavour": {
+        "energy-kcal_100g": "382",
+        "proteins_100g": "68.6",
+        "product_name": "Cookies And Cream",
+        "categories_tags": "en:biscuits",
+    },
+    "soya_chunks_tagged_flour": {
+        "energy-kcal_100g": "331",
+        "proteins_100g": "52",
+        "product_name": "Soya Chunks",
+        "categories_tags": "en:flours,en:soybean-flours",
+    },
+    "idiyappam_tagged_noodles": {
+        **COMPLETE,
+        "product_name": "Idiyappam",
+        "categories_tags": "en:noodles,en:pastas",
+    },
+    "masala_noodles": {**COMPLETE, "product_name": "Maggi 2-Minute Noodles Masala"},
+    "noodle_seasoning": {
+        **COMPLETE,
+        "product_name": "Maggi Masala-ae-Magic",
+        "categories_tags": "en:noodles",
+    },
+    "dahi_tikki": {**COMPLETE, "product_name": "Masti Dahi Tikki"},
+    "paneer_paratha": {**COMPLETE, "product_name": "Paneer Onion Paratha"},
+    "cheese_flavour_snack": {**COMPLETE, "product_name": "Chilli Cheese Bhujiya"},
+    "raw_poha_tagged_cereal": {
+        **COMPLETE,
+        "product_name": "Poha Mota",
+        "categories_tags": "en:breakfast-cereals",
+    },
+    "instant_poha": {**COMPLETE, "product_name": "Instant Khatta Meetha Poha"},
+    "papad_tagged_bread": {
+        **COMPLETE,
+        "product_name": "Moong Papad",
+        "categories_tags": "en:breads",
+    },
+    "fried_papad_snack": {
+        "energy-kcal_100g": "560",
+        "proteins_100g": "10",
+        "fat_100g": "35",
+        "product_name": "Masala Papad",
+        "categories_tags": "en:papadum",
+    },
+    "aam_papad": {**COMPLETE, "product_name": "Aam Papad", "categories_tags": "en:papadum"},
+    # --- like-for-like (M6, user: "I don't want any category rank to be corrupt")
+    "pb_powder": {
+        "energy-kcal_100g": "475",
+        "proteins_100g": "50",
+        "product_name": "Pure Peanut Butter Powder",
+        "categories_tags": "en:peanut-butters",
+    },
+    "cocoa_powder_tagged_drink_mix": {
+        **COMPLETE,
+        "product_name": "Cocoa Powder (Unsweetened)",
+        "categories_tags": "en:cocoa-and-chocolate-powders,en:instant-beverages",
+    },
+    "glucose_powder": {**COMPLETE, "product_name": "Glucon-D Regular"},
+    "chewing_gum": {**COMPLETE, "product_name": "Doublemint", "categories_tags": "en:candies"},
+    "plant_curd": {
+        **COMPLETE,
+        "product_name": "Non-Dairy Coconut Curd",
+        "categories_tags": "en:yogurts",
+    },
+    "protein_snack_on_chocolates": {
+        "energy-kcal_100g": "470",
+        "proteins_100g": "30",
+        "product_name": "Chocolate Vanilla Crunch",
+        "categories_tags": "en:chocolates",
+    },
+    # Juices & Drinks split into Juices and Soft Drinks (M6): fizz beats fruit
+    "fizzy_apple_tagged_juice": {
+        "energy-kcal_100g": "52",
+        "proteins_100g": "0",
+        "product_name": "Appy Fizz",
+        "categories_tags": "en:apple-juices,en:carbonated-drinks",
+    },
+    "fruit_juice": {
+        "energy-kcal_100g": "50",
+        "proteins_100g": "0.4",
+        "product_name": "Orange Juice",
+        "categories_tags": "en:fruit-juices",
+    },
+    "herbal_tonic": {
+        "energy-kcal_100g": "10",
+        "proteins_100g": "0",
+        "product_name": "Patanjali Amla Juice",
+        "categories_tags": "en:fruit-juices",
+    },
+    "sparkling_water": {
+        "energy-kcal_100g": "0",
+        "proteins_100g": "0",
+        "product_name": "Zero Sparkling Water",
+        "categories_tags": "en:carbonated-drinks",
+    },
+    "real_dark_chocolate": {
+        "energy-kcal_100g": "550",
+        "proteins_100g": "14.7",
+        "product_name": "99% Cacao Dark Chocolate",
+        "categories_tags": "en:dark-chocolates",
+    },
+    "mustard_oil_tagged_condiment": {
+        "energy-kcal_100g": "900",
+        "proteins_100g": "0",
+        "fat_100g": "100",
+        "product_name": "Kachi Ghani Mustard Oil",
+        "categories_tags": "en:condiments,en:mustards",
+    },
 }
 IDS = {name: code(i) for i, name in enumerate(SCENARIOS)}
 # Barcode edge cases, keyed by the raw code they need.
@@ -360,6 +474,11 @@ BARCODE_ROWS = {
             "product_name": "BrokenNew",
             "last_modified_t": "1800000000",
         },
+    ),
+    # a real barcode listed in transform/seeds/category_overrides.csv (Mountain Dew)
+    "override_mountain_dew": (
+        "8902080365043",
+        {**COMPLETE, "product_name": "Dew Mountain", "categories_tags": "en:cheeses"},
     ),
 }
 
@@ -610,6 +729,33 @@ def test_warnings_keep_the_row(warehouse) -> None:
         ("classic_dahi", "Curd", "name_rule"),  # 'lassi' must not match inside 'classic'
         ("fried_moong_dal", "Namkeen & Chips", "name_rule"),  # fat cap: fried, not raw dal
         ("raw_moong_dal", "Dal & Pulses", "off_tag"),
+        # podium audit (M6)
+        ("whey_cookies_flavour", "Protein Powders", "name_rule"),  # 'cookies' is the flavour
+        ("whey_named_by_flavour", "Protein Powders", "name_rule"),  # protein cap: 68.6 g > 50
+        ("soya_chunks_tagged_flour", "Soya Chunks", "name_rule"),  # the name beats a wrong tag
+        ("idiyappam_tagged_noodles", "Other", "name_rule"),  # raw staple, like raw poha
+        ("masala_noodles", "Noodles", "name_rule"),  # 'masala' flavour is still noodles
+        ("noodle_seasoning", "Other", "name_rule"),  # the seasoning sachet is not
+        ("dahi_tikki", "Other", "none"),  # a frozen snack, not curd
+        ("paneer_paratha", "Breads", "name_rule"),
+        ("cheese_flavour_snack", "Namkeen & Chips", "name_rule"),
+        ("raw_poha_tagged_cereal", "Other", "name_rule"),  # raw poha: no apples-to-apples shelf
+        ("instant_poha", "Ready-to-Eat & Instant Mixes", "name_rule"),
+        ("papad_tagged_bread", "Papad", "name_rule"),  # its own shelf, ranked by sodium
+        ("fried_papad_snack", "Namkeen & Chips", "name_rule"),  # Papad fat cap: 35 g > 10
+        ("aam_papad", "Sweets", "name_rule"),  # mango leather, not papad
+        ("pb_powder", "Other", "name_rule"),  # defatted powder is not peanut butter
+        ("cocoa_powder_tagged_drink_mix", "Other", "name_rule"),  # a baking ingredient
+        ("glucose_powder", "Other", "name_rule"),  # glucose, not a malted health drink
+        ("chewing_gum", "Other", "name_rule"),  # sugar-free gum must not top Sweets
+        ("plant_curd", "Other", "name_rule"),  # a substitute, not dairy curd
+        ("protein_snack_on_chocolates", "Other", "name_rule"),  # protein cap: 30 g > 20
+        ("real_dark_chocolate", "Chocolates", "off_tag"),  # 14.7 g: under the cap
+        ("fizzy_apple_tagged_juice", "Soft Drinks", "off_tag"),  # carbonated beats juice
+        ("fruit_juice", "Juices", "off_tag"),
+        ("herbal_tonic", "Other", "name_rule"),  # a herbal dose, not a fruit juice
+        ("sparkling_water", "Other", "name_rule"),  # water: 0 kcal would top lowest sugar
+        ("mustard_oil_tagged_condiment", "Other", "name_rule"),
     ],
 )
 def test_classification_precedence(warehouse, scenario: str, category: str, source: str) -> None:
@@ -650,7 +796,7 @@ def test_sugar_floor_exemptions_are_per_shelf(warehouse, scenario: str, implausi
     ("scenario", "implausible"),
     [
         ("noodles_zero_sodium", True),  # instant masala noodles can't be salt-free
-        ("noodles_idiyappam", False),  # plain rice noodles really are ~0 mg: exempt by name
+        ("noodles_idiyappam", False),  # plain idiyappam really is ~0 mg: exempt by name
         ("noodles_at_floor", False),  # exactly 100 mg is plausible (strict <)
         ("noodles_salty", False),  # 1,200 mg: above the floor, and a real red flag
         ("butter_salted_zero", True),
@@ -662,7 +808,7 @@ def test_sodium_floor_makes_implausible_sodium_unknown(
 ) -> None:
     """M6: 0 mg sodium on instant noodles is a data error, never a 'lowest sodium' winner."""
     row = gold(warehouse, scenario)
-    assert row["category"] in ("Noodles", "Butter")
+    assert row["category"] in ("Noodles", "Butter", "Other")  # idiyappam: Other, no floor
     assert ("implausible_low_sodium" in row["dq_warnings"]) is implausible
     assert ("high_sodium" in row["unknown_flags"]) is implausible
     assert row["sodium_mg_100g"] is not None  # the label value is still published as-is
@@ -688,6 +834,23 @@ def test_pack_sizes_of_one_product_share_a_family(warehouse) -> None:
 def test_lookalikes_never_join_a_family(warehouse, scenario: str) -> None:
     row = gold(warehouse, scenario)
     assert (row["family_id"], row["family_size"], row["is_family_rep"]) == (row["code"], 1, True)
+
+
+def test_protein_cap_reroute_is_recorded(warehouse) -> None:
+    row = warehouse.sql(
+        "SELECT rerouted_above_protein_cap FROM gold.gold_product_categories WHERE code = ?",
+        params=[IDS["whey_named_by_flavour"]],
+    ).fetchall()
+    assert row == [(True,)]
+
+
+def test_manual_override_is_final_and_labelled(warehouse) -> None:
+    """category_overrides.csv: a reviewed per-barcode fix beats tags, rules and caps."""
+    override = "8902080365043"  # Mountain Dew, tagged en:cheeses on OFF
+    row = warehouse.sql(
+        "SELECT category, category_source FROM gold.gold_products WHERE code = ?", params=[override]
+    ).fetchall()
+    assert row == [("Soft Drinks", "manual")]
 
 
 def test_fat_cap_reroute_is_recorded(warehouse) -> None:

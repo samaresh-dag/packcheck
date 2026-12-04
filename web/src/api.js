@@ -21,7 +21,7 @@ async function call(promise) {
 
 // Columns a list row needs (the product page reads the full row).
 const LIST = 'code,name,brand,category,aisle,is_liquid,protein_100g,fiber_100g,sugars_100g,'
-  + 'sodium_mg_100g,sat_fat_100g,kcal_100g,red_flags,unknown_flags,good_flags,dq_warnings,'
+  + 'sodium_mg_100g,sat_fat_100g,fat_100g,kcal_100g,red_flags,unknown_flags,good_flags,dq_warnings,'
   + 'is_incomplete,category_source,family_id,family_size,is_family_rep';
 
 export const shelves = () =>
@@ -32,10 +32,13 @@ export const shelfHealth = () =>
 
 export const PAGE = 100;
 
-export const leaderboard = (shelf, sort, { strict = false, excludeRed = false, maxRows = PAGE } = {}) =>
+export const leaderboard = (
+  shelf, sort, { strict = false, excludeRed = false, lowFat = false, maxRows = PAGE } = {},
+) =>
   call(
-    db?.rpc('leaderboard', { shelf, sort, strict, exclude_red: excludeRed, max_rows: maxRows })
-      .select(LIST),
+    db?.rpc('leaderboard', {
+      shelf, sort, strict, exclude_red: excludeRed, low_fat: lowFat, max_rows: maxRows,
+    }).select(LIST),
   );
 
 /** { rank, ranked, sort } on the shelf's default sort, however far down; null if not ranked. */

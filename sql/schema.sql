@@ -16,7 +16,8 @@ create table if not exists public.products (
   category             text not null,
   is_liquid            boolean not null default false,
   category_source      text not null default 'none'
-                       check (category_source in ('off_tag', 'name_rule', 'none')),
+                       -- manual = a reviewed per-barcode fix (transform/seeds/category_overrides.csv)
+                       check (category_source in ('off_tag', 'name_rule', 'manual', 'none')),
   countries            text[] not null default '{}',  -- OFF countries_tags; scope is config-driven
 
   -- Core macros per 100 g (per 100 ml when is_liquid). Plain numeric on purpose:
@@ -139,6 +140,19 @@ alter table public.products_staging add column if not exists family_id text;
 alter table public.products_staging add column if not exists family_size smallint;
 alter table public.products_staging add column if not exists is_family_rep boolean;
 
+-- Podium audit: category_source gains 'manual'. Re-create the CHECK only when it lacks the new
+-- value (same pattern as etl_runs_status_check below: no daily exclusive lock on products).
+do $$
+begin
+  if not exists (select 1 from pg_constraint
+                 where conname = 'products_category_source_check'
+                   and pg_get_constraintdef(oid) like '%manual%') then
+    alter table public.products drop constraint if exists products_category_source_check;
+    alter table public.products add constraint products_category_source_check
+      check (category_source in ('off_tag', 'name_rule', 'manual', 'none'));
+  end if;
+end
+$$;
 -- M4 columns, for databases created before M4 (create table if not exists won't add them)
 alter table public.etl_runs add column if not exists rows_inserted integer;
 alter table public.etl_runs add column if not exists rows_updated  integer;
@@ -278,10 +292,17 @@ end
 $$;
 
 -- The leaderboard page: one shelf, ranked, optionally filtered. `strict` hides products with any
--- unknown red-flag input; `exclude_red` hides products with any red flag. NULL filters = off.
+-- unknown red-flag input; `exclude_red` hides products with any red flag; `low_fat` keeps only
+-- products that meet the EU "low fat" claim: <= 3 g per 100 g, <= 1.5 g per 100 ml for drinks.
+-- A missing fat value never passes it (unknown != safe). NULL filters = off. Ranks are the
+-- shelf's ranks (r.rank), so a filtered list keeps each product's real place on the shelf.
+-- The old 5-argument version is dropped: two overloads would make named-argument RPC calls
+-- ambiguous. load.apply_schema sends this file as ONE query, which Postgres runs as one implicit
+-- transaction, so the API never sees a moment with no leaderboard().
+drop function if exists public.leaderboard(text, text, boolean, boolean, integer);
 create or replace function public.leaderboard(
   shelf text, sort text, strict boolean default false, exclude_red boolean default false,
-  max_rows integer default 100
+  max_rows integer default 100, low_fat boolean default false
 )
 returns setof public.products
 language sql stable security invoker
@@ -292,6 +313,8 @@ as $$
   join public.products p on p.code = r.code
   where (not coalesce(strict, false) or cardinality(p.unknown_flags) = 0)
     and (not coalesce(exclude_red, false) or cardinality(p.red_flags) = 0)
+    and (not coalesce(low_fat, false)
+         or p.fat_100g <= case when p.is_liquid then 1.5 else 3 end)
   order by r.rank
   limit least(greatest(coalesce(max_rows, 100), 1), 200);
 $$;
@@ -340,9 +363,9 @@ group by run_id, reason;
 revoke all on public.shelf_health, public.reject_reason_counts from anon, authenticated;
 grant select on public.shelf_health, public.reject_reason_counts to anon, authenticated;
 revoke all on function public.search_products(text, integer), public.shelf_ranking(text, text),
-                       public.leaderboard(text, text, boolean, boolean, integer),
+                       public.leaderboard(text, text, boolean, boolean, integer, boolean),
                        public.product_rank(text) from public;
 grant execute on function public.search_products(text, integer), public.shelf_ranking(text, text),
-                          public.leaderboard(text, text, boolean, boolean, integer),
+                          public.leaderboard(text, text, boolean, boolean, integer, boolean),
                           public.product_rank(text)
   to anon, authenticated;

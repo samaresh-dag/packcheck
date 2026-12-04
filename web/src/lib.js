@@ -82,7 +82,10 @@ export function brandOf(product) {
 export const shortLabel = (p) => (brandOf(p) ? `${brandOf(p)} · ${p.name}` : p.name);
 
 // Everyday words for shelves whose names don't contain them.
-const SHELF_SYNONYMS = { dahi: 'Curd', chaas: 'Buttermilk', namkeen: 'Namkeen & Chips', ketchup: 'Sauces & Ketchup' };
+const SHELF_SYNONYMS = {
+  dahi: 'Curd', chaas: 'Buttermilk', namkeen: 'Namkeen & Chips', ketchup: 'Sauces & Ketchup',
+  'cold drink': 'Soft Drinks', soda: 'Soft Drinks', cola: 'Soft Drinks', 'energy drink': 'Soft Drinks',
+};
 
 const singular = (w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w); // juices -> juice, oats -> oat
 const words = (text) => String(text).toLowerCase().replace(/&/g, ' ').split(/[^a-z]+/)

@@ -18,6 +18,8 @@ seeds:
         min_sugars_100g: double
         max_fat_100g: double
         fat_cap_category: varchar
+        max_protein_100g: double
+        protein_cap_category: varchar
         sugar_floor_exempt_pattern: varchar
         min_sodium_mg_100g: double
         sodium_floor_exempt_pattern: varchar
@@ -76,6 +78,18 @@ seeds:
           namkeen (~30 g) carrying the same OFF tags as raw dal (~1 g), so it moves to
           fat_cap_category. Set together with fat_cap_category (tested).
       - name: fat_cap_category
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+      - name: max_protein_100g
+        description: >
+          Protein cap on shelves named after a flavour (Biscuits, Chocolates, Cakes, Ice Cream,
+          Sweets): no biscuit or chocolate reaches 50 g protein per 100 g, but a whey powder
+          named "Cookies & Cream" or "Rich Chocolate" does (~70 g). Above it the product moves
+          to protein_cap_category. Set together with protein_cap_category (tested).
+      - name: protein_cap_category
         data_tests:
           - relationships:
               arguments:
@@ -160,6 +174,31 @@ seeds:
         data_tests: [not_null]
       - name: rule_priority
         data_tests: [unique, not_null]
+
+  - name: category_overrides
+    description: >
+      Reviewed per-barcode corrections, applied LAST and final (category_source = 'manual').
+      Only for products whose OFF data is wrong in a way no rule can safely catch: Mountain
+      Dew tagged 'cheeses', Isopure whey named only 'Dutch Chocolate'. A general pattern
+      belongs in category_name_rules instead, so new products are caught too. Every row says
+      why (reason). Found by the podium audit: the top 10 of every shelf under every sort.
+    config:
+      column_types:
+        code: varchar
+        category: varchar
+        reason: varchar
+    columns:
+      - name: code
+        data_tests: [unique, not_null]
+      - name: category
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+      - name: reason
+        data_tests: [not_null]
 
   - name: golden_categories
     description: >
