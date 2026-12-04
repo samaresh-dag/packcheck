@@ -2,7 +2,7 @@
 // per-100 g / per-serving facts with N/A for anything missing, and the "help fill it in" link.
 import { addToCompare } from '../main.js';
 import { leaderboard, product as getProduct, productRank } from '../api.js';
-import { NA, NUTRIENTS, SORTS, doubtful, esc, formatValue, perServing } from '../lib.js';
+import { NA, NUTRIENTS, SORTS, brandOf, doubtful, esc, formatValue, perServing, shortLabel } from '../lib.js';
 import {
   errorBox, fingerprintSvg, flagBadges, loading, notFoundText, productHref, shelfHref, wireFlips,
 } from '../ui.js';
@@ -42,7 +42,7 @@ export async function render(main, { segment: code, query }) {
   wireFlips(main);
   wireSpokes(main);
   main.querySelector('#add-compare').addEventListener('click', (e) => {
-    addToCompare(p.code, p.name);
+    addToCompare(p.code, shortLabel(p));
     e.currentTarget.textContent = 'Added ✓';
   });
   if (!p.is_incomplete && p.category !== 'Other') await showRank(main, p);
@@ -52,8 +52,8 @@ function header(p) {
   return `<p class="crumbs"><a href="#/">Home</a> <span aria-hidden="true">→</span>
       ${p.category === 'Other' ? '<span>Unranked</span>' : `<a href="${shelfHref(p.category)}">${esc(p.category)}</a>`}
       ${p.category_source === 'name_rule' ? '<span class="badge warn" title="Shelf picked from the product name">auto-shelved</span>' : ''}</p>
-    <p class="brand">${esc(p.brand ?? 'Unknown brand')}</p>
-    <h1 class="product-title">${esc(p.name)}</h1>
+    ${brandOf(p) ? `<p class="brand-big">${esc(brandOf(p))}</p>` : ''}
+    <h1 class="product-title ${brandOf(p) ? 'under-brand' : ''}">${esc(p.name)}</h1>
     ${flagBadges(p)}
     ${p.is_incomplete ? `<div class="incomplete-box"><strong>This label is missing protein or calories</strong>, so it isn't ranked.
       Anyone can add the numbers from the pack on Open Food Facts; they reach PackCheck the next day.

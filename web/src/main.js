@@ -91,6 +91,16 @@ export function addToCompare(code, name) {
   renderTray(true);
 }
 
+export function removeFromCompare(code) {
+  write(memory.filter((i) => i.code !== code));
+  renderTray();
+}
+
+/** Compare's URL is the source of truth while on that page; keep the tray in step with it. */
+export function setCompare(items) {
+  write(items.slice(0, MAX));
+}
+
 export function clearCompare() {
   write([]);
   renderTray();

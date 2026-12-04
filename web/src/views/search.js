@@ -1,11 +1,13 @@
-// Text or barcode search. A barcode with exactly one match goes straight to the product.
-import { search } from '../api.js';
-import { esc, looksLikeBarcode, normalizeBarcode } from '../lib.js';
+// Text or barcode search. A word that names a shelf ("oats", "chips") opens that shelf's
+// leaderboard; a barcode with exactly one match goes straight to the product.
+import { search, shelves } from '../api.js';
+import { esc, looksLikeBarcode, matchShelf, normalizeBarcode } from '../lib.js';
 import { errorBox, loading, notFoundText, productRow } from '../ui.js';
 
 export async function render(main, { query }) {
   const q = (query.get('q') ?? '').trim();
   const asCode = looksLikeBarcode(q) ? normalizeBarcode(q) : null;
+  if (q && !looksLikeBarcode(q) && query.get('all') !== '1' && (await openShelf(q))) return;
   main.innerHTML = `<div class="wrap">
     <h1 class="sr-only">Search</h1>
     <form class="searchbar" role="search" style="margin-top:24px">
@@ -39,4 +41,17 @@ export async function render(main, { query }) {
   } catch (err) {
     out.innerHTML = errorBox(err);
   }
+}
+
+/** "oats" means the Oats leaderboard. Returns true when it navigated there. */
+async function openShelf(q) {
+  let shelf = null;
+  try {
+    shelf = matchShelf(q, await shelves());
+  } catch {
+    return false; // shelves unavailable: fall back to a plain product search
+  }
+  if (!shelf) return false;
+  location.replace(`#/shelf/${encodeURIComponent(shelf)}?from=search&q=${encodeURIComponent(q)}`);
+  return true;
 }

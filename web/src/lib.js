@@ -69,6 +69,43 @@ export function normalizeBarcode(input) {
 /** True when a search box holds a barcode rather than words. */
 export const looksLikeBarcode = (q) => /^\s*\d[\d\s-]{4,}\d\s*$/.test(String(q ?? ''));
 
+/**
+ * The brand people recognise on the shelf: the first of OFF's comma-separated brands
+ * ("Maggi, Nestlé" -> "Maggi"), or null. Shown as the headline, the product name under it.
+ */
+export function brandOf(product) {
+  const first = String(product?.brand ?? '').split(',')[0].trim();
+  return first || null;
+}
+
+/** "Yogabar · High Protein Oats": the short label for trays, legends and aria text. */
+export const shortLabel = (p) => (brandOf(p) ? `${brandOf(p)} · ${p.name}` : p.name);
+
+// Everyday words for shelves whose names don't contain them.
+const SHELF_SYNONYMS = { dahi: 'Curd', chaas: 'Buttermilk', namkeen: 'Namkeen & Chips', ketchup: 'Sauces & Ketchup' };
+
+const singular = (w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w); // juices -> juice, oats -> oat
+const words = (text) => String(text).toLowerCase().replace(/&/g, ' ').split(/[^a-z]+/)
+  .filter((w) => w && w !== 'and').map(singular);
+
+/**
+ * The shelf a search means, or null. "oats" -> Oats, "chips" -> Namkeen & Chips, "dahi" -> Curd.
+ * An exact shelf name wins ("butter" -> Butter, not Peanut & Nut Butters); a word that names
+ * several shelves ("protein") is ambiguous and stays a product search.
+ */
+export function matchShelf(query, shelves) {
+  const q = words(query);
+  if (!q.length || q.length > 3) return null;
+  const ranked = shelves.filter((s) => s.category !== 'Other');
+  const key = q.join(' ');
+  const synonym = SHELF_SYNONYMS[key];
+  if (synonym && ranked.some((s) => s.category === synonym)) return synonym;
+  const exact = ranked.find((s) => words(s.category).join(' ') === key);
+  if (exact) return exact.category;
+  const partial = ranked.filter((s) => q.every((w) => words(s.category).includes(w)));
+  return partial.length === 1 ? partial[0].category : null;
+}
+
 /** Escape untrusted text (product names come from Open Food Facts volunteers). */
 export function esc(value) {
   return String(value ?? '')
@@ -103,6 +140,21 @@ export function winners(products) {
   return out;
 }
 
+/**
+ * Per product: how many nutrients it wins, out of how many had a winner at all. A nutrient with
+ * no usable value, or a tie, crowns nobody and isn't counted (no free wins for missing data).
+ */
+export function winCounts(products) {
+  const best = winners(products);
+  const decided = Object.values(best).filter((i) => i >= 0).length;
+  return products.map((_, i) => ({ wins: Object.values(best).filter((w) => w === i).length, of: decided }));
+}
+
+/** Nutrients that no compared product reports: shown once as a note, not as empty rows. */
+export function missingEverywhere(products) {
+  return NUTRIENTS.filter((n) => products.every((p) => isMissing(p[n.field]))).map((n) => n);
+}
+
 // ---------------------------------------------------------------------------- fingerprint
 
 // Five spokes, each scaled to a fixed "a lot" so shapes are comparable across products.
@@ -122,10 +174,11 @@ const C = 100;
  * Geometry of a product's nutrient fingerprint. Unknown values are reported, not drawn as 0:
  * their spoke gets a hollow "?" marker at the centre ring instead (unknown is not "none").
  */
-export function fingerprint(product, { liquid = false } = {}) {
+export function fingerprint(product, { liquid = false, maxes = null } = {}) {
   const spokes = FINGERPRINT_AXES.map((axis, i) => {
     const angle = -Math.PI / 2 + (i * 2 * Math.PI) / FINGERPRINT_AXES.length;
-    const max = liquid && axis.field !== 'protein_100g' && axis.field !== 'fiber_100g' ? axis.max / 2 : axis.max;
+    const fixed = liquid && axis.field !== 'protein_100g' && axis.field !== 'fiber_100g' ? axis.max / 2 : axis.max;
+    const max = maxes?.[axis.field] || fixed; // Compare scales each spoke to the products shown
     const raw = product?.[axis.field];
     const known = !isMissing(raw) && !doubtful(product, axis.field); // doubtful is drawn as unknown
     const share = known ? Math.min(Math.max(Number(raw) / max, 0), 1) : 0;
@@ -147,3 +200,16 @@ export function fingerprint(product, { liquid = false } = {}) {
 }
 
 const round = (n) => Math.round(n * 10) / 10;
+
+/**
+ * Per-spoke scale for comparing: the highest trusted value among these products, so their shapes
+ * differ visibly (on the fixed scales every paneer is the same thin protein spike). A spoke no
+ * product reports keeps its fixed scale.
+ */
+export function relativeMaxes(products) {
+  return Object.fromEntries(FINGERPRINT_AXES.map((a) => {
+    const known = products.filter((p) => !isMissing(p[a.field]) && !doubtful(p, a.field)).map((p) => Number(p[a.field]));
+    const top = known.length ? Math.max(...known) : 0;
+    return [a.field, top > 0 ? top : null];
+  }));
+}

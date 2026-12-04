@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   NA,
+  matchShelf,
+  brandOf,
+  shortLabel,
   doubtful,
+  missingEverywhere,
+  relativeMaxes,
+  winCounts,
   esc,
   fingerprint,
   formatValue,
@@ -106,4 +112,77 @@ describe('fingerprint', () => {
   it('always yields five points', () => {
     expect(fingerprint({}).points.split(' ')).toHaveLength(5);
   });
+});
+
+describe('winCounts', () => {
+  const a = { protein_100g: 31, sugars_100g: null, sat_fat_100g: null };
+  const b = { protein_100g: 28, sugars_100g: 5.6, sat_fat_100g: 2 };
+  const c = { protein_100g: 28, sugars_100g: 4.5, sat_fat_100g: 3 };
+  it('counts crowns per product out of the nutrients that had a winner', () => {
+    expect(winCounts([a, b, c])).toEqual([
+      { wins: 1, of: 3 }, // protein
+      { wins: 1, of: 3 }, // sat fat
+      { wins: 1, of: 3 }, // sugar
+    ]);
+  });
+  it('gives no wins when nothing is comparable', () => {
+    expect(winCounts([{}, {}])).toEqual([{ wins: 0, of: 0 }, { wins: 0, of: 0 }]);
+  });
+});
+
+describe('missingEverywhere', () => {
+  it('lists nutrients no product reports', () => {
+    const fields = missingEverywhere([{ protein_100g: 1 }, { protein_100g: 2, fiber_100g: 0 }]).map((n) => n.field);
+    expect(fields).toContain('sodium_mg_100g');
+    expect(fields).not.toContain('protein_100g');
+    expect(fields).not.toContain('fiber_100g'); // a real 0 is a value, not missing
+  });
+});
+
+describe('relativeMaxes (Compare scales each spoke to the products shown)', () => {
+  const a = { protein_100g: 31, sat_fat_100g: null };
+  const b = { protein_100g: 28, sat_fat_100g: 2, sodium_mg_100g: 0, dq_warnings: ['implausible_low_sodium'] };
+  it('takes the highest trusted value per spoke', () => {
+    const m = relativeMaxes([a, b]);
+    expect(m.protein_100g).toBe(31);
+    expect(m.sat_fat_100g).toBe(2);
+    expect(m.sodium_mg_100g).toBeNull(); // only a doubtful value: keep the fixed scale
+  });
+  it('makes the top product reach the rim', () => {
+    const maxes = relativeMaxes([a, b]);
+    expect(fingerprint(a, { maxes }).spokes[0].share).toBe(1);
+    expect(fingerprint(b, { maxes }).spokes[0].share).toBeCloseTo(28 / 31);
+  });
+});
+
+describe('brand first', () => {
+  it('uses the first brand OFF lists', () => {
+    expect(brandOf({ brand: 'Maggi, Nestlé' })).toBe('Maggi');
+    expect(brandOf({ brand: ' Yogabar ' })).toBe('Yogabar');
+  });
+  it('has no brand when OFF has none', () => {
+    expect(brandOf({ brand: null })).toBeNull();
+    expect(brandOf({ brand: ' , ' })).toBeNull();
+  });
+  it('labels as "Brand · name", or just the name', () => {
+    expect(shortLabel({ brand: 'Yogabar', name: 'High Protein Oats' })).toBe('Yogabar · High Protein Oats');
+    expect(shortLabel({ brand: null, name: 'Idiyappam' })).toBe('Idiyappam');
+  });
+});
+
+describe('matchShelf: a search that names a shelf opens its leaderboard', () => {
+  const shelves = ['Oats', 'Muesli', 'Namkeen & Chips', 'Biscuits & Cookies', 'Flours & Atta', 'Curd',
+    'Butter', 'Peanut & Nut Butters', 'Protein Bars', 'Protein Powders', 'Milk', 'Flavoured Milk',
+    'Juices & Drinks', 'Other'].map((category) => ({ category }));
+  it.each([
+    ['oats', 'Oats'], ['Oat', 'Oats'], ['  OATS ', 'Oats'],
+    ['chips', 'Namkeen & Chips'], ['namkeen', 'Namkeen & Chips'],
+    ['biscuit', 'Biscuits & Cookies'], ['cookies', 'Biscuits & Cookies'],
+    ['atta', 'Flours & Atta'], ['flour', 'Flours & Atta'],
+    ['dahi', 'Curd'], ['butter', 'Butter'], ['cookie', 'Biscuits & Cookies'], ['juices', 'Juices & Drinks'], ['milk', 'Milk'], ['juice', 'Juices & Drinks'],
+    ['protein bars', 'Protein Bars'],
+  ])('%s -> %s', (q, shelf) => expect(matchShelf(q, shelves)).toBe(shelf));
+  it.each(['protein', 'maggi', 'high protein oats with honey', '8901234567890', '', 'other'])(
+    '%s stays a product search', (q) => expect(matchShelf(q, shelves)).toBeNull(),
+  );
 });

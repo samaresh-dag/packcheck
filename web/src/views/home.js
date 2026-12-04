@@ -5,6 +5,7 @@ import { esc } from '../lib.js';
 import { errorBox, listLoading, productRow, shelfHref } from '../ui.js';
 
 const FEATURED = 'Paneer';
+const MARQUEE_PX_PER_S = 45;
 
 export async function render(main) {
   main.innerHTML = markup();
@@ -36,6 +37,9 @@ function fillShelves(main, cats) {
   const links = ranked.map((c) => `<a href="${shelfHref(c.category)}">${esc(c.category)}</a>`).join('');
   // the track is doubled so the loop is seamless; the copy is hidden from screen readers
   marquee.innerHTML = `<nav aria-label="Shelves"><div class="marquee-track">${links}<span class="marquee-copy" aria-hidden="true" style="display:inline-flex;gap:22px">${links.replaceAll('<a ', '<a tabindex="-1" ')}</span></div></nav>`;
+  // a calm, constant reading speed, whatever the number of shelves (the track is doubled)
+  const track = marquee.querySelector('.marquee-track');
+  track.style.animationDuration = `${Math.max(20, Math.round(track.scrollWidth / 2 / MARQUEE_PX_PER_S))}s`;
   const toggle = main.querySelector('.marquee-toggle');
   toggle.addEventListener('click', () => {
     const paused = marquee.classList.toggle('paused');
@@ -52,7 +56,7 @@ function fillShelves(main, cats) {
 const markup = () => `<div class="wrap">
     <section class="hero">
       <h1>Kya hai is <mark>packet</mark> mein? <span class="sticker" aria-hidden="true">Ranked<br>daily</span></h1>
-      <p>What's really inside, ranked against everything else on the same shelf.</p>
+      <p>Scan any food packet or search its name. See its sugar, salt and protein, spot hidden red flags, and find the healthier brand.</p>
       <form class="searchbar" role="search" action="#/search">
         <label>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>

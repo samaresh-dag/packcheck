@@ -1,5 +1,5 @@
 // Small DOM helpers shared by the views. Untrusted text always goes through esc().
-import { FLAG_LABELS, NA, SORTS, esc, fingerprint, formatValue } from './lib.js';
+import { FLAG_LABELS, NA, SORTS, brandOf, esc, fingerprint, formatValue, shortLabel } from './lib.js';
 
 export const reducedMotion = () =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -43,11 +43,11 @@ export function productRow(p, { rank, sort } = {}) {
   const flagged = (sort === 'sugar_asc' && p.dq_warnings?.includes('implausible_low_sugar'))
     || (sort === 'sodium_asc' && p.dq_warnings?.includes('implausible_low_sodium'));
   return `<li>
-    <a class="row ${isClean(p) ? 'clean' : ''}" href="${productHref(p.code)}" data-code="${esc(p.code)}">
+    <a class="row ${isClean(p) ? 'clean' : ''}" href="${productHref(p.code)}" data-code="${esc(p.code)}" data-label="${esc(shortLabel(p))}">
       <span class="rank" aria-hidden="true">${rank ?? '•'}</span>
       <span>
-        <span class="row-name">${rank ? `<span class="sr-only">Rank ${rank}: </span>` : ''}${esc(p.name)}</span>
-        <span class="row-meta">${esc(p.brand ?? 'Unknown brand')} · ${esc(verdict(p))}${rank ? '' : ` · ${esc(p.category)}`}</span>
+        <span class="row-name ${brandOf(p) ? 'is-brand' : ''}">${rank ? `<span class="sr-only">Rank ${rank}: </span>` : ''}${esc(brandOf(p) ?? p.name)}</span>
+        <span class="row-meta">${brandOf(p) ? `${esc(p.name)} · ` : ''}${esc(verdict(p))}${rank ? '' : ` · ${esc(p.category)}`}</span>
       </span>
       <span class="row-value">${esc(value)}<small>${esc(s.label.toLowerCase())}${flagged ? ' · doubtful' : ''}</small></span>
     </a>

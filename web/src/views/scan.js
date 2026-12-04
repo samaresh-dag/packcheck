@@ -75,6 +75,28 @@ export async function render(main) {
   return stop;
 }
 
+// Ask for a sharp picture: iPhones otherwise default to 640x480, which forces the packet so
+// close that the lens can't focus. Unknown constraints (focusMode) are simply ignored.
+const VIDEO = {
+  facingMode: { ideal: 'environment' },
+  width: { ideal: 1920 },
+  height: { ideal: 1080 },
+  advanced: [{ focusMode: 'continuous' }],
+};
+const HINT_AFTER_MS = 6000; // no read yet: tell people what usually helps
+const MAX_ERRORS = 12; // the reader itself keeps failing: say so instead of spinning forever
+
+/** If Safari picked an ultra-wide lens (blurry up close), switch to the main back camera. */
+async function mainBackCamera(stream) {
+  const label = stream.getVideoTracks()[0]?.label ?? '';
+  if (!/ultra/i.test(label)) return stream;
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+  const main = cams.find((d) => /back|rear/i.test(d.label) && !/ultra|tele/i.test(d.label));
+  if (!main) return stream;
+  stream.getTracks().forEach((t) => t.stop());
+  return navigator.mediaDevices.getUserMedia({ video: { ...VIDEO, deviceId: { exact: main.deviceId } }, audio: false });
+}
+
 /** Open the rear camera and poll the detector; a slow frame never overlaps the next. */
 async function startCamera(ui, cam, onCode) {
   if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
@@ -83,25 +105,12 @@ async function startCamera(ui, cam, onCode) {
   }
   cam.stopped = false;
   try {
-    cam.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    cam.stream = await mainBackCamera(await navigator.mediaDevices.getUserMedia({ video: VIDEO, audio: false }));
     ui.video.srcObject = cam.stream;
     await ui.video.play();
     const detector = await makeDetector();
     ui.status.textContent = 'Looking for a barcode…';
-    const tick = async () => {
-      if (cam.stopped) return;
-      if (ui.video.readyState >= 2) {
-        try {
-          const codes = await detector.detect(ui.video);
-          const code = codes.map((c) => normalizeBarcode(c.rawValue)).find(Boolean);
-          if (code) return onCode(code);
-        } catch {
-          /* one unreadable frame is fine */
-        }
-      }
-      cam.timer = setTimeout(tick, EVERY_MS);
-    };
-    tick();
+    poll(ui, cam, detector, onCode);
   } catch (err) {
     cam.stream?.getTracks().forEach((t) => t.stop()); // never leave the camera on after a failure
     cam.stream = null;
@@ -109,6 +118,35 @@ async function startCamera(ui, cam, onCode) {
       ? 'Camera permission was refused. You can allow it in your browser settings, or type the barcode below.'
       : 'Could not start the camera. Type the barcode below.';
   }
+}
+
+function poll(ui, cam, detector, onCode) {
+  const started = Date.now();
+  let errors = 0;
+  let hinted = false;
+  const tick = async () => {
+    if (cam.stopped) return;
+    if (ui.video.readyState >= 2) {
+      try {
+        const codes = await detector.detect(ui.video);
+        errors = 0;
+        const code = codes.map((c) => normalizeBarcode(c.rawValue)).find(Boolean);
+        if (code) return onCode(code);
+      } catch {
+        errors += 1; // one unreadable frame is fine; a reader that never works is not
+        if (errors >= MAX_ERRORS) {
+          ui.status.textContent = "The barcode reader couldn't start in this browser. Type the barcode below.";
+          return;
+        }
+      }
+    }
+    if (!hinted && Date.now() - started > HINT_AFTER_MS) {
+      hinted = true;
+      ui.status.textContent = 'Still looking… Hold the packet about 15–20 cm away, keep the whole barcode inside the box, and avoid glare.';
+    }
+    cam.timer = setTimeout(tick, EVERY_MS);
+  };
+  tick();
 }
 
 async function lookUp(code, ui) {

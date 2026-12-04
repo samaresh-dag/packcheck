@@ -80,9 +80,9 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.03em; line-height: 0.95; font-weight:
 
 /* ---------- home */
 .hero { position: relative; padding-top: 28px; }
-.hero h1 { font-size: clamp(56px, 16vw, 96px); letter-spacing: -0.05em; line-height: 0.88; }
+.hero h1 { font-size: clamp(56px, 16vw, 96px); letter-spacing: -0.05em; line-height: 0.98; } /* the marked word's box must clear the line above when it wraps */
 .hero h1 mark { background: var(--magenta); color: #fff; border-radius: 12px; padding: 0 0.12em; }
-.hero p { font-size: 18px; font-weight: 600; max-width: 30ch; margin: 14px 0 0; }
+.hero p { font-size: 18px; font-weight: 600; max-width: 38ch; margin: 14px 0 0; }
 .sticker {
   display: inline-block; background: var(--leaf); color: #fff; border: 2px solid var(--ink);
   border-radius: 50px; padding: 10px 14px; font-weight: 800; font-size: 14px; line-height: 1.1;
@@ -136,6 +136,9 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.03em; line-height: 0.95; font-weight:
 }
 .row.clean .rank { background: var(--leaf); }
 .row-name { display: block; font-weight: 800; font-size: 16px; line-height: 1.2; }
+.is-brand { text-transform: uppercase; letter-spacing: 0.02em; }
+.row-name.is-brand { font-size: 17px; }
+.col-sub { display: block; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
 .row-meta { display: block; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
 .row-value { font-weight: 800; font-size: 20px; text-align: right; white-space: nowrap; }
 .row-value small { display: block; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
@@ -160,7 +163,8 @@ button.badge { cursor: pointer; font-family: var(--font); color: var(--ink); }
 
 /* ---------- product page */
 .crumbs { font-weight: 800; font-size: 14px; margin-top: 18px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.brand { color: var(--ink); font-weight: 800; font-size: 16px; margin: 16px 0 4px; text-decoration: underline 3px var(--magenta); text-underline-offset: 4px; }
+.brand-big { font-weight: 800; font-size: clamp(44px, 13vw, 72px); letter-spacing: -0.02em; text-transform: uppercase; margin: 18px 0 2px; line-height: 1; }
+.product-title.under-brand { font-size: clamp(22px, 6vw, 32px); letter-spacing: -0.01em; line-height: 1.1; margin-top: 6px; }
 .product-title { font-size: clamp(40px, 11vw, 64px); }
 .print-card {
   position: relative; margin-top: 20px; background: var(--paper); border: var(--line);
@@ -207,16 +211,71 @@ button.badge { cursor: pointer; font-family: var(--font); color: var(--ink); }
 }
 .tray.bump { animation: bump 300ms ease; }
 @keyframes bump { 50% { transform: translateX(-50%) scale(1.12); } }
-.compare-table { width: 100%; border-collapse: separate; border-spacing: 0 8px; }
-.compare-table th { text-align: left; font-size: 14px; }
-.compare-table td { background: var(--paper); border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); padding: 8px; vertical-align: top; }
-.compare-table td:first-child { border-left: 2px solid var(--ink); border-radius: 12px 0 0 12px; font-weight: 800; }
+.page-title { margin-top: 24px; font-size: clamp(44px, 12vw, 72px); }
+.compare-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.compare-context { font-size: 15px; }
+
+/* verdict cards: one sticker per product, swipeable on a phone */
+.verdicts {
+  list-style: none; margin: 18px -20px 0; padding: 6px 20px 14px; display: grid; gap: 14px;
+  grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); overflow-x: auto; scroll-snap-type: x mandatory;
+}
+.verdict {
+  position: relative; scroll-snap-align: start; background: var(--paper); border: var(--line);
+  border-top: 10px solid var(--series); border-radius: 18px; padding: 14px 16px 16px;
+  box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 6px;
+}
+.series-badge {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 15px;
+  background: var(--series); color: #fff; font-weight: 800; font-size: 15px;
+}
+.series-badge.small { width: 22px; height: 22px; font-size: 12px; vertical-align: middle; }
+.verdict-x {
+  position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border-radius: 18px;
+  border: 2px solid var(--ink); background: var(--paper); font: 800 14px var(--font); cursor: pointer;
+}
+.verdict-name { font-weight: 800; font-size: 19px; line-height: 1.15; text-decoration: none; padding-right: 36px; }
+.verdict-brand { font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+.verdict-line { font-size: 14px; font-weight: 700; }
+.red-text { color: var(--magenta-ink); }
+
+/* overlaid fingerprints */
+.overlay-card { margin-top: 18px; background: var(--paper); border: var(--line); border-radius: 22px; box-shadow: var(--shadow); padding: 16px; }
+.ov-title { font-size: 24px; }
+.ov { display: block; width: min(360px, 100%); height: auto; margin: 8px auto 0; overflow: visible; }
+.ov text { font: 800 11px var(--font); fill: var(--ink); }
+.ov-shape { transition: fill-opacity 200ms ease, stroke-opacity 200ms ease; animation: draw 900ms ease-out; stroke-dashoffset: 0; }
+.ov-shapes.focused .ov-shape { stroke-opacity: 0.25; fill-opacity: 0.04; }
+.ov-shapes.focused .ov-shape.front { stroke-opacity: 1; fill-opacity: 0.28; }
+.legends { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+.legend {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 999px;
+  border: 2px solid var(--series); background: var(--paper); font: 700 13px var(--font); color: var(--ink); cursor: pointer;
+}
+.legend[aria-pressed='true'] { background: var(--cream); box-shadow: 3px 3px 0 var(--series); }
+
+/* the table */
+.compare-table { width: 100%; border-collapse: separate; border-spacing: 0 8px; margin-top: 12px; }
+.compare-table thead th { text-align: left; font-size: 14px; vertical-align: bottom; padding: 0 8px; }
+.compare-table td, .compare-table tbody th {
+  background: var(--paper); border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink);
+  padding: 10px 8px; vertical-align: top; text-align: left;
+}
+.compare-table tbody th { border-left: 2px solid var(--ink); border-radius: 12px 0 0 12px; font-weight: 800; min-width: 110px; }
+.compare-table tbody th small { display: block; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
 .compare-table td:last-child { border-right: 2px solid var(--ink); border-radius: 0 12px 12px 0; }
-.bar { height: 10px; border-radius: 6px; background: var(--ink); margin-top: 4px; transform-origin: left; animation: grow 700ms cubic-bezier(.2,.8,.2,1); }
-.bar.best { background: var(--leaf); }
+.key-row td, .key-row th { background: var(--cream) !important; border-color: var(--magenta) !important; }
+.key-tag { color: var(--magenta-ink) !important; }
+.bar { height: 10px; border-radius: 6px; background: var(--series, var(--ink)); margin-top: 6px; transform-origin: left; animation: grow 700ms cubic-bezier(.2,.8,.2,1); }
+.bar.neutral { background: #9a93a8; }
 @keyframes grow { from { transform: scaleX(0); } }
 .crown { color: var(--leaf); font-weight: 800; }
 .scroll-x { overflow-x: auto; }
+.unverified summary { cursor: pointer; font-weight: 700; font-size: 13px; }
+.unverified { font-size: 13px; font-weight: 600; margin-top: 4px; }
+.add-box { margin-top: 26px; }
+.add-row { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
+.add-row > .add-btn { min-height: 44px; padding: 0 12px; }
 
 /* ---------- scan */
 .viewfinder { position: relative; margin-top: 18px; border: var(--line); border-radius: 22px; overflow: hidden; background: var(--ink); aspect-ratio: 3 / 4; box-shadow: var(--shadow); }

@@ -25,7 +25,12 @@ export async function render(main, { segment: shelf, query }) {
     strict: query.get('strict') === '1',
     excludeRed: query.get('red') === '1',
   };
-  main.innerHTML = `<div class="wrap">${controls(meta, state)}
+  const fromSearch = query.get('from') === 'search' && query.get('q');
+  const searchAll = fromSearch
+    ? `<p class="note from-search">Showing the ${esc(shelf)} shelf, ranked. Looking for one product?
+        <a href="#/search?q=${encodeURIComponent(query.get('q'))}&amp;all=1">Search all products for “${esc(query.get('q'))}”</a></p>`
+    : '';
+  main.innerHTML = `<div class="wrap">${controls(meta, state)}${searchAll}
     <ol class="rows" id="board" style="margin-top:12px">${listLoading('the leaderboard')}</ol></div>`;
   const board = main.querySelector('#board');
   if (await fillBoard(board, state)) wireLongPress(board);
@@ -79,7 +84,7 @@ function wireLongPress(board) {
       if (!reducedMotion()) row.classList.add('flying');
       setTimeout(() => {
         row.classList.remove('flying');
-        addToCompare(row.dataset.code, row.querySelector('.row-name').textContent.replace(/^Rank \d+: /, ''));
+        addToCompare(row.dataset.code, row.dataset.label);
       }, reducedMotion() ? 0 : 420);
     });
   });
