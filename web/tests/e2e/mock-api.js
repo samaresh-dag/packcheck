@@ -76,18 +76,27 @@ export const REJECTS = [
 
 const ORDER = {
   protein_desc: ['protein_100g', -1], fibre_desc: ['fiber_100g', -1],
-  sugar_asc: ['sugars_100g', 1], sodium_asc: ['sodium_mg_100g', 1],
+  sugar_asc: ['sugars_100g', 1], sodium_asc: ['sodium_mg_100g', 1], fat_asc: ['fat_100g', 1],
 };
 const DOUBTFUL = { sugar_asc: 'implausible_low_sugar', sodium_asc: 'implausible_low_sodium' };
 
-/** Mirrors public.shelf_ranking(): unknown or doubtful values always last, then by value. */
-function ranking(shelf, sort) {
-  const [field, dir] = ORDER[sort];
-  const doubt = (p) => p[field] === null || p.dq_warnings.includes(DOUBTFUL[sort]);
-  const value = (p) => (p[field] === null ? Infinity : dir * p[field]);
+/** Mirrors public.shelf_ranking(): each key in priority order, unknown or doubtful values last
+ *  (a doubtful figure before no figure), then by name. */
+function ranking(shelf, sorts) {
+  if (!Array.isArray(sorts) || !sorts.length || sorts.some((k) => !ORDER[k])) throw new Error(`bad sorts ${sorts}`);
+  const keyCmp = (a, b, sort) => {
+    const [field, dir] = ORDER[sort];
+    const raw = (p) => (p[field] ?? null) === null ? Infinity : dir * p[field];
+    const trusted = (p) => (p.dq_warnings.includes(DOUBTFUL[sort]) ? Infinity : raw(p));
+    return (trusted(a) - trusted(b)) || (raw(a) - raw(b)) || 0;
+  };
+  const cmp = (a, b) => {
+    for (const k of sorts) { const c = keyCmp(a, b, k); if (c && !Number.isNaN(c)) return c; }
+    return a.name.localeCompare(b.name);
+  };
   return PRODUCTS
     .filter((p) => p.category === shelf && !p.is_incomplete && p.is_family_rep)
-    .sort((a, b) => (doubt(a) - doubt(b)) || (value(a) - value(b)) || a.name.localeCompare(b.name));
+    .sort(cmp);
 }
 
 function productRank({ product_code: code }) {
@@ -95,15 +104,14 @@ function productRank({ product_code: code }) {
   const p = member?.family_id ? PRODUCTS.find((x) => x.family_id === member.family_id && x.is_family_rep) : member;
   const sort = CATEGORIES.find((c) => c.category === p?.category)?.default_sort;
   if (!p || p.is_incomplete || !sort) return [];
-  const board = ranking(p.category, sort);
+  const board = ranking(p.category, [sort]);
   return [{ rank: board.findIndex((x) => x.code === p.code) + 1, ranked: board.length, sort }]; // the family's rank
 }
 
-function leaderboard({ shelf, sort, strict, exclude_red: excludeRed, low_fat: lowFat, max_rows: maxRows }) {
-  return ranking(shelf, sort)
+function leaderboard({ shelf, sorts, strict, exclude_red: excludeRed, max_rows: maxRows }) {
+  return ranking(shelf, sorts)
     .filter((p) => !strict || p.unknown_flags.length === 0)
     .filter((p) => !excludeRed || p.red_flags.length === 0)
-    .filter((p) => !lowFat || (p.fat_100g != null && p.fat_100g <= (p.is_liquid ? 1.5 : 3)))
     .slice(0, maxRows ?? 100);
 }
 
@@ -145,6 +153,11 @@ export async function mockApi(page, overrides = {}) {
       case 'rpc/search_products': return json(search(req.postDataJSON()));
       case 'rpc/product_rank': return json(productRank(req.postDataJSON()));
       case 'products': {
+        const shelf = p.get('category')?.replace(/^eq\./, '');
+        if (shelf) {
+          return json(PRODUCTS.filter((x) => x.category === shelf && x.is_active && x.is_family_rep && !x.is_incomplete)
+            .sort((a, b) => a.name.localeCompare(b.name)));
+        }
         const fam = p.get('family_id')?.replace(/^eq\./, '');
         if (fam) return json(PRODUCTS.filter((x) => x.family_id === fam && x.is_active));
         const eq = p.get('code')?.replace(/^eq\./, '');

@@ -269,8 +269,12 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "brands": "Khetika",
         "product_name": "Premium Table Butter",
         "proteins_100g": "0.9",
-    },  # same name, different label: a reformulation
+        "last_modified_t": "1700000500",  # the newest label: it is the one ranked
+    },  # same name, different label: a newer label version of the same butter
     "pack_lookalike": {**BUTTER_LABEL, "brands": "Khetika", "product_name": "Garlic Herb Spread"},
+    # a name that is only the brand says nothing about WHICH product: never a label version
+    "brand_only_a": {**BUTTER_LABEL, "brands": "Amul", "product_name": "Amul"},
+    "brand_only_b": {**BUTTER_LABEL, "brands": "Amul", "product_name": "Amul", "fat_100g": "60"},
     "pack_sparse_a": {
         **COMPLETE,
         "brands": "Khetika",
@@ -407,6 +411,19 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "proteins_100g": "30",
         "product_name": "Chocolate Vanilla Crunch",
         "categories_tags": "en:chocolates",
+    },
+    # sodium ceiling (M6, user report): a unit slip (50 mg typed as 50 g) is not "high sodium"
+    "curd_unit_slip": {
+        **COMPLETE,
+        "product_name": "Nandini Curd",
+        "categories_tags": "en:curd",
+        "sodium_100g": "50",
+    },
+    "masala_oats_real": {
+        **COMPLETE,
+        "product_name": "Masala Oats",
+        "categories_tags": "en:rolled-oats",
+        "sodium_100g": "2.4",
     },
     # Juices & Drinks split into Juices and Soft Drinks (M6): fizz beats fruit
     "fizzy_apple_tagged_juice": {
@@ -819,16 +836,30 @@ def test_sodium_floor_makes_implausible_sodium_unknown(
 def test_pack_sizes_of_one_product_share_a_family(warehouse) -> None:
     small, large = gold(warehouse, "pack_100g"), gold(warehouse, "pack_500g")
     assert small["family_id"] == large["family_id"] == min(small["code"], large["code"])
-    assert small["family_size"] == large["family_size"] == 2
-    assert small["is_family_rep"] != large["is_family_rep"]  # exactly one is ranked
+    # 3, not 2: the newer "Premium Table Butter" label version joins too (and is the one ranked)
+    assert small["family_size"] == large["family_size"] == 3
+
+
+def test_newest_label_version_is_the_one_ranked(warehouse) -> None:
+    """User call (M6): same brand + same name + same shelf = one product, whatever the label
+    says; the newest label is ranked (Milky Mist High Protein Paneer: 2026 label, not 2025)."""
+    rows = [gold(warehouse, s) for s in ("pack_100g", "pack_500g", "pack_new_recipe")]
+    assert len({r["family_id"] for r in rows}) == 1
+    assert {r["family_size"] for r in rows} == {3}
+    assert [r["is_family_rep"] for r in rows] == [False, False, True]
+
+
+def test_sparse_labels_join_only_by_name(warehouse) -> None:
+    a, b = gold(warehouse, "pack_sparse_a"), gold(warehouse, "pack_sparse_b")
+    assert a["family_id"] == b["family_id"]  # "Plain Butter" 100 g and 200 g: same name
 
 
 @pytest.mark.parametrize(
     "scenario",
     [
-        "pack_new_recipe",  # same name, different nutrition: a different product
         "pack_lookalike",  # same brand and nutrition, different name: copied label
-        "pack_sparse_a",  # only 3 values known: too little to call it the same product
+        "brand_only_a",  # name is only the brand: can't tell which product
+        "brand_only_b",
     ],
 )
 def test_lookalikes_never_join_a_family(warehouse, scenario: str) -> None:
@@ -851,6 +882,15 @@ def test_manual_override_is_final_and_labelled(warehouse) -> None:
         "SELECT category, category_source FROM gold.gold_products WHERE code = ?", params=[override]
     ).fetchall()
     assert row == [("Soft Drinks", "manual")]
+
+
+def test_sodium_above_the_shelf_ceiling_is_unknown_not_high(warehouse) -> None:
+    slip, real = gold(warehouse, "curd_unit_slip"), gold(warehouse, "masala_oats_real")
+    assert slip["sodium_mg_100g"] == 50_000  # published as labelled...
+    assert "implausible_high_sodium" in slip["dq_warnings"]  # ...but untrusted:
+    assert "high_sodium" in slip["unknown_flags"] and "high_sodium" not in slip["red_flags"]
+    assert "implausible_high_sodium" not in real["dq_warnings"]  # 2,400 mg masala oats is real
+    assert "high_sodium" in real["red_flags"]
 
 
 def test_fat_cap_reroute_is_recorded(warehouse) -> None:

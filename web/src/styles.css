@@ -421,3 +421,10 @@ html.about-mode .site-footer { margin-top: 0; scroll-snap-align: end; }
 @media (min-width: 720px) {
   .facts { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+
+/* Multi-sort: an active chip shows its priority (1 decides, 2 breaks ties, …) */
+.chip .prio {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px;
+  border-radius: 50%; background: var(--magenta); color: #fff; font-size: 12px; font-weight: 800;
+}
+.sort-hint { margin: -8px 0 12px; }

@@ -17,7 +17,7 @@ export async function render(main) {
     if (q) location.hash = `#/search?q=${encodeURIComponent(q)}`;
   });
 
-  const [cats, top] = await Promise.allSettled([shelves(), leaderboard(FEATURED, 'protein_desc')]);
+  const [cats, top] = await Promise.allSettled([shelves(), leaderboard(FEATURED, ['protein_desc'])]);
   const stopBand = fillShelves(main, cats);
   const list = main.querySelector('#featured');
   list.innerHTML = top.status === 'fulfilled'

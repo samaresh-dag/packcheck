@@ -61,8 +61,8 @@ async function showFamily(main, p) {
   const others = members.filter((m) => m.code !== p.code);
   if (!others.length) return;
   main.querySelector('#family-slot').innerHTML = `<section class="family-box" aria-labelledby="fam-h">
-    <h2 id="fam-h">Also sold as</h2>
-    <p class="note">Same product and same label per 100 g in other packs, so they're ranked as one.</p>
+    <h2 id="fam-h">Other packs and label versions</h2>
+    <p class="note">The same product under other barcodes: other pack sizes, or an older label on Open Food Facts. They count as one product, ranked on its newest label.</p>
     <ul class="family-list">${others.map((m) => `<li><a href="${productHref(m.code)}">${esc(m.name)}</a> <small>${esc(m.code)}</small></li>`).join('')}</ul>
   </section>`;
 }
@@ -133,7 +133,7 @@ async function showRank(main, p) {
     if (!open) { peel.innerHTML = ''; return; }
     if (Number(rank.rank) === 1) { peel.innerHTML = '<div class="peel">This is the #1 on the shelf.</div>'; return; }
     try {
-      const [best] = await leaderboard(p.category, rank.sort, { maxRows: 1 });
+      const [best] = await leaderboard(p.category, [rank.sort], { maxRows: 1 });
       peel.innerHTML = `<div class="peel">#1 on ${esc(p.category)} by ${esc(label)}:
         <a href="${productHref(best.code)}">${esc(best.name)}</a> (${esc(formatValue(best[s.field], s.unit))})</div>`;
     } catch (err) {

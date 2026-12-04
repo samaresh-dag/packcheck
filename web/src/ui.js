@@ -1,5 +1,7 @@
 // Small DOM helpers shared by the views. Untrusted text always goes through esc().
-import { FLAG_LABELS, NA, SORTS, brandOf, esc, fingerprint, formatValue, shortLabel } from './lib.js';
+import {
+  FLAG_LABELS, NA, SORTS, brandOf, doubtful, esc, fingerprint, formatValue, shortLabel, toggleSort,
+} from './lib.js';
 
 export const reducedMotion = () =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -36,22 +38,45 @@ export function verdict(p) {
 
 export const isClean = (p) => !p.is_incomplete && !p.red_flags?.length && !p.unknown_flags?.length;
 
-/** One leaderboard / search row. `rank` is optional (search results aren't ranked). */
-export function productRow(p, { rank, sort } = {}) {
-  const s = sort ? SORTS[sort] : SORTS.protein_desc;
+/** One leaderboard / search row. `rank` is optional (search results aren't ranked). `sorts`
+ *  (or one `sort`) picks the value shown; a 2nd sort key is shown small, as the tie-breaker. */
+export function productRow(p, { rank, sort, sorts, onShelf = false } = {}) {
+  const keys = sorts?.length ? sorts : [sort ?? 'protein_desc'];
+  const s = SORTS[keys[0]];
+  sort = keys[0];
+  const tie = keys[1] ? SORTS[keys[1]] : null;
   const value = formatValue(p[s.field], s.unit);
-  const flagged = (sort === 'sugar_asc' && p.dq_warnings?.includes('implausible_low_sugar'))
-    || (sort === 'sodium_asc' && p.dq_warnings?.includes('implausible_low_sodium'));
+  const flagged = doubtful(p, s.field);
   return `<li>
     <a class="row ${isClean(p) ? 'clean' : ''}" href="${productHref(p.code)}" data-code="${esc(p.code)}" data-label="${esc(shortLabel(p))}">
       <span class="rank" aria-hidden="true">${rank ?? '•'}</span>
       <span>
         <span class="row-name ${brandOf(p) ? 'is-brand' : ''}">${rank ? `<span class="sr-only">Rank ${rank}: </span>` : ''}${esc(brandOf(p) ?? p.name)}</span>
-        <span class="row-meta">${brandOf(p) ? `${esc(p.name)} · ` : ''}${p.family_size > 1 ? `${p.family_size} pack sizes · ` : ''}${esc(verdict(p))}${rank ? '' : ` · ${esc(p.category)}`}</span>
+        <span class="row-meta">${brandOf(p) ? `${esc(p.name)} · ` : ''}${p.family_size > 1 ? `${p.family_size} versions · ` : ''}${esc(verdict(p))}${rank || onShelf ? '' : ` · ${esc(p.category)}`}</span>
       </span>
-      <span class="row-value">${esc(value)}<small>${esc(s.label.toLowerCase())}${flagged ? ' · doubtful' : ''}</small></span>
+      <span class="row-value">${esc(value)}<small>${esc(s.label.toLowerCase())}${flagged ? ' · doubtful' : ''}${tie ? ` · ${esc(tie.label.toLowerCase())} ${esc(formatValue(p[tie.field], tie.unit))}` : ''}</small></span>
     </a>
   </li>`;
+}
+
+/**
+ * The sort chips. The active ones carry their priority (1, 2, …) once more than one is on.
+ * `hrefFor(sorts)` builds each chip's link; `implicit` = the page is on its default order.
+ */
+export function sortChips(sorts, hrefFor, { implicit = false, bestMatch = null } = {}) {
+  const many = sorts.length > 1;
+  const chips = Object.entries(SORTS).map(([key, s]) => {
+    const at = sorts.indexOf(key);
+    const label = `${s.label} ${s.better === 'higher' ? '↓ most' : '↑ least'}`;
+    return `<a class="chip ${many && at >= 0 ? 'ranked' : ''}" href="${hrefFor(toggleSort(sorts, key, { implicit }))}"
+      aria-current="${at >= 0}" aria-label="${esc(label)}${at >= 0 ? `, sort ${at + 1}` : ''}">
+      ${many && at >= 0 ? `<b class="prio" aria-hidden="true">${at + 1}</b>` : ''}${esc(label)}</a>`;
+  });
+  if (bestMatch) chips.unshift(`<a class="chip" href="${bestMatch.href}" aria-current="${bestMatch.active}">Best match</a>`);
+  return `<nav class="controls" aria-label="Sort">${chips.join('')}</nav>
+    <p class="note sort-hint">${sorts.length && !implicit
+      ? `Sorted by ${sorts.map((k) => SORTS[k].label.toLowerCase()).join(', then ')}. Tap another to break ties, tap an active one to remove it.`
+      : 'Tap a sort. Tap more to break ties: the 1st decides, the 2nd settles equal values.'}</p>`;
 }
 
 export function flagBadges(p) {

@@ -78,6 +78,35 @@ PRODUCTS = [
         [],
     ),
     ("8901000000010", "Idiyappam", "Adyar", "Noodles", 6, 0, 5, False, True, [], [], []),
+    (
+        "8901000000013",
+        "Birthday Cake Protein Oats",
+        "Freaking Protein Oats",
+        "Oats",
+        28.6,
+        3.9,
+        260,
+        False,
+        True,
+        [],
+        [],
+        [],
+    ),
+    # a unit slip: 9 g typed for 9 mg -> 9,000 mg, untrusted (sodium ceiling, M6)
+    (
+        "8901000000012",
+        "Salty Noodles",
+        "Anon",
+        "Noodles",
+        8,
+        2,
+        9000,
+        False,
+        True,
+        [],
+        ["high_sodium"],
+        ["implausible_high_sodium"],
+    ),
 ]
 COLS = ("code, name, brand, category, protein_100g, sugars_100g, sodium_mg_100g, is_incomplete,"
         " is_active, red_flags, unknown_flags, dq_warnings, aisle, row_hash")  # fmt: skip
@@ -112,13 +141,14 @@ def api(fresh_db: str) -> Iterator[psycopg.Connection]:
             "update products set dq_warnings = '{implausible_low_sugar}'"
             " where code = '8901000000002'"
         )
-        # fat for the low_fat filter: 3.0 g solid passes (<=), 25 g fails, 2 g in a DRINK fails
+        # fat for the fat_asc sort and the multi-key tie-break (004 and 005 tie on sugar)
         # (the per-100 ml limit is 1.5 g), and 001 keeps fat NULL: unknown never passes
         admin.execute("update products set fat_100g = 25 where code = '8901000000002'")
         admin.execute(
             "update products set fat_100g = 2, is_liquid = true where code = '8901000000003'"
         )
         admin.execute("update products set fat_100g = 3.0 where code = '8901000000005'")
+        admin.execute("update products set fat_100g = 1.0 where code = '8901000000004'")
         admin.execute(
             "insert into categories values ('Paneer', 'Dairy', false, 40, 'protein_desc'),"
             " ('Noodles', 'Breakfast & Staples', false, 170, 'sodium_asc')"
@@ -142,10 +172,13 @@ def codes(conn: psycopg.Connection, query: str, params: Any = ()) -> list[str]:
     return [r[0] for r in conn.execute(query, params).fetchall()]
 
 
-def board(conn: psycopg.Connection, shelf: str, sort: str, **kw: Any) -> list[str]:
+def board(conn: psycopg.Connection, shelf: str, sort: str | list[str], **kw: Any) -> list[str]:
+    """leaderboard() as the app calls it; `sort` is one key or a priority list of keys."""
     args = ", ".join(f"{k} => %({k})s" for k in kw)
-    q = f"select code from leaderboard(%(shelf)s, %(sort)s{', ' + args if args else ''})"
-    return codes(conn, q, {"shelf": shelf, "sort": sort, **kw})
+    q = f"select code from leaderboard(%(shelf)s, %(sorts)s{', ' + args if args else ''})"
+    return codes(
+        conn, q, {"shelf": shelf, "sorts": [sort] if isinstance(sort, str) else sort, **kw}
+    )
 
 
 # --------------------------------------------------------------------------- leaderboard
@@ -159,11 +192,13 @@ def test_protein_leaderboard_ranks_known_values_only(api: psycopg.Connection) ->
 
 
 def test_implausible_value_never_wins_an_ascending_sort(api: psycopg.Connection) -> None:
-    """0 mg sodium flagged implausible sorts after every verified value, not first."""
+    """0 mg sodium flagged implausible sorts after every verified value, not first; and a unit
+    slip (9,000 mg, flagged too high) is unknown too, not the saltiest real value."""
     assert board(api, "Noodles", "sodium_asc") == [
-        "8901000000010",
-        "8901000000009",
-        "0012345678905",
+        "8901000000010",  # 5 mg
+        "8901000000009",  # 900 mg
+        "0012345678905",  # doubtful 0 mg
+        "8901000000012",  # doubtful 9,000 mg
     ]
 
 
@@ -172,12 +207,37 @@ def test_strict_and_exclude_red_filters(api: psycopg.Connection) -> None:
     assert "8901000000005" not in board(api, "Paneer", "protein_desc", exclude_red=True)
 
 
-def test_low_fat_filter_uses_the_eu_claim_and_unknown_never_passes(
-    api: psycopg.Connection,
+def test_fat_sort_least_first_and_unknown_fat_last(api: psycopg.Connection) -> None:
+    assert board(api, "Paneer", "fat_asc") == [
+        "8901000000004", "8901000000003", "8901000000005", "8901000000002",  # 1, 2, 3, 25 g
+        "8901000000001",  # fat unknown: last, never "least fat"
+    ]  # fmt: skip
+
+
+def test_second_sort_breaks_ties_on_the_first(api: psycopg.Connection) -> None:
+    """004 and 005 both have 1 g sugar. Alone, the name decides ('Fresh…' < 'Paneer…');
+    with fat as the 2nd key, 004 (1 g fat) beats 005 (3 g). The 1st key still rules: 003 (0 g
+    sugar) stays first though it has more fat than 004."""
+    assert board(api, "Paneer", "sugar_asc")[:3] == [
+        "8901000000003",
+        "8901000000005",
+        "8901000000004",
+    ]
+    assert board(api, "Paneer", ["sugar_asc", "fat_asc"])[:3] == [
+        "8901000000003", "8901000000004", "8901000000005",
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "sorts",
+    [[], ["fat_asc", "fat_asc"], ["protein_desc", None], ["protein_desc", "price_asc"],
+     ["protein_desc", "fibre_desc", "sugar_asc", "sodium_asc", "fat_asc", "protein_desc"]],
+)  # fmt: skip
+def test_bad_sort_lists_are_errors_not_silent_defaults(
+    api: psycopg.Connection, sorts: list[Any]
 ) -> None:
-    """<= 3 g per 100 g (<= 1.5 g per 100 ml for drinks); a missing fat value is hidden."""
-    assert board(api, "Paneer", "protein_desc", low_fat=True) == ["8901000000005"]
-    assert len(board(api, "Paneer", "protein_desc", low_fat=None)) == 5  # NULL = filter off
+    with pytest.raises(psycopg.errors.InvalidParameterValue):
+        board(api, "Paneer", sorts)
 
 
 def test_fibre_leaderboard_puts_unknown_fibre_last(api: psycopg.Connection) -> None:
@@ -256,6 +316,14 @@ def test_search_by_words_and_typos(api: psycopg.Connection) -> None:
 def test_search_by_barcode_tries_12_and_13_digit_forms(api: psycopg.Connection, typed: str) -> None:
     """A UPC-A scanned as 12 digits must find OFF's zero-padded 13-digit code."""
     assert codes(api, "select code from search_products(%s)", [typed])[:1] == ["0012345678905"]
+
+
+@pytest.mark.parametrize("q", ["freakin protein oats", "freaking protein", "birthday cake oats"])
+def test_search_finds_a_brand_word_typed_loosely(api: psycopg.Connection, q: str) -> None:
+    """User report: "freakin protein oats" found nothing. The brand is "Freaking Protein Oats";
+    "freakin" doesn't stem to "freak", so whole-word search misses and the near-spelling match
+    must look at the brand too."""
+    assert "8901000000013" in codes(api, "select code from search_products(%s)", (q,))
 
 
 def test_search_hides_inactive_and_short_queries(api: psycopg.Connection) -> None:

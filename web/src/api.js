@@ -32,14 +32,18 @@ export const shelfHealth = () =>
 
 export const PAGE = 100;
 
-export const leaderboard = (
-  shelf, sort, { strict = false, excludeRed = false, lowFat = false, maxRows = PAGE } = {},
-) =>
+/** One shelf ranked by `sorts`, a priority list of SORTS keys (1st decides, 2nd breaks ties…). */
+export const leaderboard = (shelf, sorts, { strict = false, excludeRed = false, maxRows = PAGE } = {}) =>
   call(
-    db?.rpc('leaderboard', {
-      shelf, sort, strict, exclude_red: excludeRed, low_fat: lowFat, max_rows: maxRows,
-    }).select(LIST),
+    db?.rpc('leaderboard', { shelf, sorts, strict, exclude_red: excludeRed, max_rows: maxRows })
+      .select(LIST),
   );
+
+/** A shelf's products A–Z, unranked: for a shelf with no default sort (Ghee) until the user
+ *  picks one. Same rows a leaderboard would hold: active, complete, one per product family. */
+export const shelfProducts = (shelf) =>
+  call(db?.from('products').select(LIST).eq('category', shelf).eq('is_active', true)
+    .eq('is_family_rep', true).eq('is_incomplete', false).order('name').limit(PAGE));
 
 /** { rank, ranked, sort } on the shelf's default sort, however far down; null if not ranked. */
 export async function productRank(code) {
@@ -47,7 +51,8 @@ export async function productRank(code) {
   return rows[0] ?? null;
 }
 
-export const search = (q) => call(db?.rpc('search_products', { q, max_rows: 20 }).select(LIST));
+// The 50 best matches; the search page sorts them (they span shelves, so it never ranks them).
+export const search = (q) => call(db?.rpc('search_products', { q, max_rows: 50 }).select(LIST));
 
 export async function product(code) {
   const rows = await call(db?.from('products').select('*').eq('code', code).limit(1));

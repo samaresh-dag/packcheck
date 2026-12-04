@@ -16,7 +16,8 @@ with products as (
         c.min_sugars_100g,
         c.sugar_floor_exempt_pattern,
         c.min_sodium_mg_100g,
-        c.sodium_floor_exempt_pattern
+        c.sodium_floor_exempt_pattern,
+        c.max_sodium_mg_100g
     from {{ ref('silver_products') }} as s
     inner join {{ ref('gold_product_categories') }} as g on s.code = g.code
     inner join {{ ref('categories') }} as c on g.category = c.category
@@ -55,8 +56,15 @@ thresholds as (
             sodium_mg_100g < min_sodium_mg_100g
             and not coalesce(regexp_matches(name_text, sodium_floor_exempt_pattern), false),
             false
-        ) as sodium_implausible
+        ) as sodium_too_low,
+        -- ...and a CEILING (user report, M6): a unit slip on OFF (50 mg typed as 50 g) turns curd
+        -- into 50,000 mg. Above the shelf's ceiling the value is untrusted, never "high sodium".
+        coalesce(sodium_mg_100g > max_sodium_mg_100g, false) as sodium_too_high
     from with_family
+),
+
+untrusted as (
+    select *, sodium_too_low or sodium_too_high as sodium_implausible from thresholds
 ),
 
 flagged as (
@@ -92,9 +100,10 @@ flagged as (
             dq_warnings,
             case when rerouted_above_liquid_cap then ['liquid_kcal_above_cap'] else [] end,
             case when sugar_implausible then ['implausible_low_sugar'] else [] end,
-            case when sodium_implausible then ['implausible_low_sodium'] else [] end
+            case when sodium_too_low then ['implausible_low_sodium'] else [] end,
+            case when sodium_too_high then ['implausible_high_sodium'] else [] end
         ) as all_dq_warnings
-    from thresholds
+    from untrusted
 ),
 
 final as (

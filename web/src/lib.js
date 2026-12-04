@@ -2,13 +2,32 @@
 
 export const NA = 'N/A';
 
-// The four leaderboard sorts (DESIGN §7). `better` is the direction a healthier product moves.
+// The leaderboard sorts (DESIGN §7). `better` is the direction a healthier product moves.
+// Several can be combined: the 1st decides, the 2nd breaks ties on the 1st, and so on.
 export const SORTS = {
   protein_desc: { field: 'protein_100g', label: 'Protein', unit: 'g', better: 'higher' },
   fibre_desc: { field: 'fiber_100g', label: 'Fibre', unit: 'g', better: 'higher' },
   sugar_asc: { field: 'sugars_100g', label: 'Sugar', unit: 'g', better: 'lower' },
   sodium_asc: { field: 'sodium_mg_100g', label: 'Sodium', unit: 'mg', better: 'lower' },
+  fat_asc: { field: 'fat_100g', label: 'Fat', unit: 'g', better: 'lower' },
 };
+export const MAX_SORTS = 5;
+
+/** "protein_desc,fat_asc" -> ['protein_desc', 'fat_asc']: known keys only, no repeats, at most 5. */
+export function parseSorts(text) {
+  const keys = String(text ?? '').split(',').map((k) => k.trim()).filter((k) => Object.hasOwn(SORTS, k));
+  return [...new Set(keys)].slice(0, MAX_SORTS);
+}
+
+/**
+ * A tap on a sort chip. While the page shows its DEFAULT order (`implicit`), the first tap
+ * replaces it; after that each tap adds a tie-breaker, and tapping an active sort removes it.
+ */
+export function toggleSort(sorts, key, { implicit = false } = {}) {
+  if (implicit) return [key];
+  if (sorts.includes(key)) return sorts.filter((k) => k !== key);
+  return [...sorts, key].slice(0, MAX_SORTS);
+}
 
 // The nutrients shown on product and compare screens, in display order.
 export const NUTRIENTS = [
@@ -36,10 +55,52 @@ const isMissing = (v) => v === null || v === undefined || v === '' || !Number.is
 
 // Gold flags a label value it can't trust (honey at 0.9 g sugar, instant noodles at 0 mg sodium).
 // Such a value is shown with a warning but is never "best", never ranked and never drawn as real.
-const DOUBT = { sugars_100g: 'implausible_low_sugar', sodium_mg_100g: 'implausible_low_sodium' };
+const DOUBT = {
+  sugars_100g: ['implausible_low_sugar'],
+  sodium_mg_100g: ['implausible_low_sodium', 'implausible_high_sodium'], // 0 mg noodles; 50,000 mg curd
+};
 
 /** True when the pipeline flagged this product's value for `field` as implausible. */
-export const doubtful = (product, field) => Boolean(DOUBT[field] && product?.dq_warnings?.includes(DOUBT[field]));
+export const doubtful = (product, field) => Boolean(DOUBT[field]?.some((w) => product?.dq_warnings?.includes(w)));
+
+/**
+ * One sort key as a number where SMALLER is better; null = unknown (missing, or doubtful when
+ * `trusted`). Mirrors sort_value() in sql/schema.sql, so search sorts like the leaderboards.
+ */
+export function sortValue(product, key, trusted = true) {
+  const s = SORTS[key];
+  const v = product?.[s.field];
+  if (isMissing(v) || (trusted && doubtful(product, s.field))) return null;
+  return s.better === 'higher' ? -Number(v) : Number(v);
+}
+
+const nullsLast = (a, b) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a - b);
+
+/** Rows ordered by several sort keys in priority order (search results). Stable: equal rows
+ *  keep their incoming order, which for search is best match first. */
+export function sortRows(rows, sorts) {
+  return rows
+    .map((row, i) => ({ row, i }))
+    .sort((a, b) => {
+      for (const k of sorts) {
+        const c = nullsLast(sortValue(a.row, k), sortValue(b.row, k))
+          || nullsLast(sortValue(a.row, k, false), sortValue(b.row, k, false)); // doubtful before missing
+        if (c) return c;
+      }
+      return a.i - b.i;
+    })
+    .map(({ row }) => row);
+}
+
+/** Search results span shelves: default to the sort of the shelf most of them sit on
+ *  ("maggi" -> Noodles -> least sodium). Protein when nothing is on a ranked shelf. */
+export function searchDefaultSort(rows, shelves) {
+  const counts = new Map();
+  for (const r of rows) if (r.category && r.category !== 'Other') counts.set(r.category, (counts.get(r.category) ?? 0) + 1);
+  let best = null;
+  for (const [cat, n] of counts) if (!best || n > counts.get(best)) best = cat; // ties: first seen
+  return shelves.find((s) => s.category === best)?.default_sort ?? 'protein_desc';
+}
 
 /** A nutrient value for display. Missing is "N/A", never 0 (CLAUDE.md rule 2). */
 export function formatValue(value, unit = '') {

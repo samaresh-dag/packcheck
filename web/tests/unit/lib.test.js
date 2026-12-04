@@ -1,20 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  NA,
-  matchShelf,
-  brandOf,
-  shortLabel,
-  doubtful,
-  missingEverywhere,
-  relativeMaxes,
-  winCounts,
-  esc,
-  fingerprint,
-  formatValue,
-  looksLikeBarcode,
-  normalizeBarcode,
-  perServing,
-  winners,
+  NA, matchShelf, brandOf, shortLabel, doubtful, missingEverywhere, relativeMaxes, winCounts, esc, fingerprint, formatValue, looksLikeBarcode, normalizeBarcode, perServing, winners, parseSorts, toggleSort, sortRows, searchDefaultSort,
 } from '../../src/lib.js';
 
 describe('formatValue: missing is N/A, never 0', () => {
@@ -186,4 +172,52 @@ describe('matchShelf: a search that names a shelf opens its leaderboard', () => 
   it.each(['protein', 'maggi', 'high protein oats with honey', '8901234567890', '', 'other'])(
     '%s stays a product search', (q) => expect(matchShelf(q, shelves)).toBeNull(),
   );
+});
+
+describe('multi-sort (user: 1st tap decides, the next ones break ties)', () => {
+  it('parses a sort list: known keys, no repeats, at most 5', () => {
+    expect(parseSorts('protein_desc,fat_asc')).toEqual(['protein_desc', 'fat_asc']);
+    expect(parseSorts('fat_asc,price_asc,fat_asc')).toEqual(['fat_asc']);
+    expect(parseSorts(null)).toEqual([]);
+  });
+  it('the 1st tap replaces the default; later taps append; an active tap removes', () => {
+    expect(toggleSort(['sodium_asc'], 'protein_desc', { implicit: true })).toEqual(['protein_desc']);
+    expect(toggleSort(['protein_desc'], 'fat_asc')).toEqual(['protein_desc', 'fat_asc']);
+    expect(toggleSort(['protein_desc', 'fat_asc'], 'protein_desc')).toEqual(['fat_asc']);
+  });
+  const rows = [
+    { name: 'a', protein_100g: 25, fat_100g: 9, dq_warnings: [] },
+    { name: 'b', protein_100g: null, fat_100g: 1, dq_warnings: [] },
+    { name: 'c', protein_100g: 25, fat_100g: 7, dq_warnings: [] },
+    { name: 'd', protein_100g: 28, fat_100g: null, dq_warnings: [] },
+  ];
+  it('sorts by the 1st key, breaks ties with the 2nd, unknown always last', () => {
+    expect(sortRows(rows, ['protein_desc', 'fat_asc']).map((r) => r.name)).toEqual(['d', 'c', 'a', 'b']);
+    expect(sortRows(rows, ['fat_asc']).map((r) => r.name)).toEqual(['b', 'c', 'a', 'd']);
+    expect(sortRows(rows, ['protein_desc']).map((r) => r.name)).toEqual(['d', 'a', 'c', 'b']); // stable
+  });
+  it('a doubtful value is never best, but sorts before no value at all', () => {
+    const s = [
+      { name: 'flagged', sugars_100g: 0, dq_warnings: ['implausible_low_sugar'] },
+      { name: 'none', sugars_100g: null, dq_warnings: [] },
+      { name: 'real', sugars_100g: 5, dq_warnings: [] },
+    ];
+    expect(sortRows(s, ['sugar_asc']).map((r) => r.name)).toEqual(['real', 'flagged', 'none']);
+  });
+  it('search defaults to the sort of the shelf most results sit on', () => {
+    const shelves = [{ category: 'Noodles', default_sort: 'sodium_asc' }, { category: 'Paneer', default_sort: 'protein_desc' }];
+    const r = [{ category: 'Noodles' }, { category: 'Other' }, { category: 'Noodles' }, { category: 'Paneer' }];
+    expect(searchDefaultSort(r, shelves)).toBe('sodium_asc');
+    expect(searchDefaultSort([{ category: 'Other' }], shelves)).toBe('protein_desc');
+  });
+});
+
+describe('sodium ceiling (user report: a 24,110 mg appalam)', () => {
+  it('a too-high sodium is doubtful, like a too-low one, and never sorts as real', () => {
+    const rows = [
+      { name: 'slip', sodium_mg_100g: 24110, dq_warnings: ['implausible_high_sodium'] },
+      { name: 'real', sodium_mg_100g: 1500, dq_warnings: [] },
+    ];
+    expect(sortRows(rows, ['sodium_asc']).map((r) => r.name)).toEqual(['real', 'slip']);
+  });
 });

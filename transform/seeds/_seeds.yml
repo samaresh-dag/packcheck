@@ -23,6 +23,7 @@ seeds:
         sugar_floor_exempt_pattern: varchar
         min_sodium_mg_100g: double
         sodium_floor_exempt_pattern: varchar
+        max_sodium_mg_100g: double
     columns:
       - name: category
         description: Leaderboards rank only within one category (apples-to-apples).
@@ -83,6 +84,16 @@ seeds:
               arguments:
                 to: ref('categories')
                 field: category
+      - name: max_sodium_mg_100g
+        description: >
+          Sodium sanity CEILING (mg per 100 g; user report, M6). OFF labels often carry a unit slip:
+          50 mg typed into the grams field reads as 50,000 mg (Nandini Curd, a KitKat at 30,480,
+          an appalam at 24,110). Above the ceiling the value is UNKNOWN: no red flag, sorted after
+          real values, dq_warning implausible_high_sodium. 2,000 mg (5 g salt per 100 g) on most
+          shelves; higher where food is genuinely salty (Sauces 8,000: soy sauce ~7,100; instant
+          mixes 10,000: soup powders ~8,800; Papad 4,000; Namkeen 3,500; Noodles 3,000; Oats 2,500:
+          Saffola Masala Oats really is ~2,450). None on
+          Health Drink Mixes (jaljeera powder is mostly black salt) or Other.
       - name: max_protein_100g
         description: >
           Protein cap on shelves named after a flavour (Biscuits, Chocolates, Cakes, Ice Cream,

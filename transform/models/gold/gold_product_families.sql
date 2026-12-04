@@ -7,8 +7,17 @@
 --      ("parle g" vs "parle g gold" is 67%: Gold is a different biscuit, so it stays apart)
 --      (M6 data: identical nutrition alone merged "almonds" with "roasted cashews" and
 --      "chocolate milk" with "cold coffee": copied labels on OFF, different products)
--- Families are connected groups of such pairs. family_id = smallest barcode, and one member,
--- the most complete label then the newest edit, represents the family on leaderboards.
+-- LABEL VERSIONS join a family too (M6, user call "newest label wins"): same shelf, same brand and
+-- the SAME name once pack sizes are stripped, whatever the nutrition. OFF keeps old barcodes and
+-- old labels alive (Milky Mist High Protein Paneer: 7 g fat on the 2026 label, 9 g on a 2025
+-- one), and two rows of one product on a leaderboard read as a bug. Exact name equality is the
+-- guard: flavours and variants differ in name ("Parle G" vs "Parle G Gold" stay apart), and a
+-- name that is only the brand never links.
+-- Families are connected groups of such pairs. family_id = smallest barcode. The representative
+-- (the one row leaderboards rank) is chosen in this order:
+--   1. a complete label (protein and kcal known), so a family never drops off a leaderboard
+--   2. the NEWEST label: the latest OFF edit among members sharing its nutrition
+--   3. the most complete label among those packs, then the newest edit, then the barcode
 
 with recursive base as (
     select
@@ -54,10 +63,28 @@ edges as (
         >= 0.75 * len(list_distinct(list_concat(string_split(a.name_key, ' '), string_split(b.name_key, ' '))))
 ),
 
+-- label versions: same shelf, brand and stripped name; nutrition may differ
+versions as (
+    select a.code as a, b.code as b
+    from base as a
+    inner join base as b
+        on a.code < b.code
+        and a.category = b.category
+        and a.brand_key = b.brand_key
+        and a.name_key = b.name_key
+    where a.brand_key <> '' and a.name_key <> '' and a.category <> 'Other'
+        -- a name that is only the brand ("Maggi", "Sprite") says nothing about WHICH product
+        and a.name_key <> regexp_replace(a.brand_key, '[^a-z0-9 ]+', ' ', 'g')
+),
+
 undirected as (
     select a, b from edges
     union all
     select b, a from edges
+    union all
+    select a, b from versions
+    union all
+    select b, a from versions
 ),
 
 -- connected components: every member reaches its family's smallest barcode (UNION, not
@@ -72,17 +99,31 @@ families as (
     select code, min(root) as family_id from walk group by code
 ),
 
-ranked as (
+members as (
     select
-        b.code,
+        b.*,
         coalesce(f.family_id, b.code) as family_id,
-        count(*) over (partition by coalesce(f.family_id, b.code)) as family_size,
-        row_number() over (
-            partition by coalesce(f.family_id, b.code)
-            order by b.known + b.extra_known desc, b.source_modified_at desc nulls last, b.code
-        ) = 1 as is_family_rep
+        b.protein_100g is not null and b.kcal_100g is not null as core_complete,
+        -- one label = one nutrition signature; its recency is its newest member's OFF edit
+        max(b.source_modified_at) over (
+            partition by coalesce(f.family_id, b.code), b.protein_100g, b.kcal_100g, b.sugars_100g,
+                b.sodium_mg_100g, b.fat_100g, b.carbs_100g, b.sat_fat_100g
+        ) as label_modified_at
     from base as b
     left join families as f on b.code = f.code
+),
+
+ranked as (
+    select
+        code,
+        family_id,
+        count(*) over (partition by family_id) as family_size,
+        row_number() over (
+            partition by family_id
+            order by core_complete desc, label_modified_at desc nulls last,
+                known + extra_known desc, source_modified_at desc nulls last, code
+        ) = 1 as is_family_rep
+    from members
 )
 
 select code, family_id, family_size::integer as family_size, is_family_rep from ranked

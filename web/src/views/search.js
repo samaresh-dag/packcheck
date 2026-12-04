@@ -1,8 +1,12 @@
 // Text or barcode search. A word that names a shelf ("oats", "chips") opens that shelf's
-// leaderboard; a barcode with exactly one match goes straight to the product.
+// leaderboard; a barcode with exactly one match goes straight to the product. Results are
+// sorted like a leaderboard (same sort chips, combinable), but never numbered: they span
+// shelves, and PackCheck only ranks within one shelf (CLAUDE.md rule 1).
 import { search, shelves } from '../api.js';
-import { esc, looksLikeBarcode, matchShelf, normalizeBarcode } from '../lib.js';
-import { errorBox, loading, notFoundText, productRow } from '../ui.js';
+import {
+  esc, looksLikeBarcode, matchShelf, normalizeBarcode, parseSorts, searchDefaultSort, sortRows,
+} from '../lib.js';
+import { errorBox, loading, notFoundText, productRow, sortChips } from '../ui.js';
 
 export async function render(main, { query }) {
   const q = (query.get('q') ?? '').trim();
@@ -34,13 +38,33 @@ export async function render(main, { query }) {
       location.replace(`#/p/${encodeURIComponent(rows[0].code)}`);
       return;
     }
-    out.innerHTML = rows.length
-      ? `<p class="note" role="status">${rows.length} result${rows.length > 1 ? 's' : ''} for “${esc(q)}”</p>
-         <ol class="rows" style="margin-top:10px">${rows.map((p) => productRow(p)).join('')}</ol>`
-      : `<div class="empty" role="status">${asCode ? notFoundText(asCode) : `Nothing found for “${esc(q)}”. Try a shorter word or the brand name.`}</div>`;
+    if (!rows.length) {
+      out.innerHTML = `<div class="empty" role="status">${asCode ? notFoundText(asCode) : `Nothing found for “${esc(q)}”. Try a shorter word or the brand name.`}</div>`;
+      return;
+    }
+    out.innerHTML = await results(q, rows, query.get('sort'));
   } catch (err) {
     out.innerHTML = errorBox(err);
   }
+}
+
+/** The sorted result list. `asked`: 'best' (relevance), a sort list, or nothing (default). */
+async function results(q, rows, asked) {
+  const best = asked === 'best';
+  const explicit = best ? [] : parseSorts(asked);
+  let sorts = explicit;
+  if (!best && !sorts.length) {
+    let cats = [];
+    try { cats = await shelves(); } catch { /* no shelf list: protein, below */ }
+    sorts = [searchDefaultSort(rows, cats)];
+  }
+  // all=1: stay on search even when the words name a shelf ("paneer")
+  const hrefFor = (next) => `#/search?q=${encodeURIComponent(q)}&all=1&sort=${next.length ? next.join(',') : 'best'}`;
+  const shown = best ? rows : sortRows(rows, sorts);
+  return `<p class="note" role="status">${rows.length} result${rows.length > 1 ? 's' : ''} for “${esc(q)}”${
+      rows.length === 50 ? ' (the 50 best matches)' : ''}</p>
+    ${sortChips(sorts, hrefFor, { implicit: !explicit.length, bestMatch: { href: hrefFor([]), active: best } })}
+    <ol class="rows" style="margin-top:10px">${shown.map((p) => productRow(p, best ? {} : { sorts })).join('')}</ol>`;
 }
 
 /** "oats" means the Oats leaderboard. Returns true when it navigated there. */

@@ -246,43 +246,71 @@ as $$
     and length(i.q) between 2 and 100
     and (
       (i.is_code and p.code in (i.q, '0' || i.q, ltrim(i.q, '0'), lpad(ltrim(i.q, '0'), 13, '0')))
-      or (not i.is_code and p.is_family_rep and (p.search_vector @@ i.tsq or p.name % i.q))  -- words: one row per family
+      -- words: one row per family. Whole words (FTS) or a near-spelling of the name OR of
+      -- name + brand: "freakin protein oats" must find brand "Freaking Protein Oats" (user report)
+      or (not i.is_code and p.is_family_rep
+          and (p.search_vector @@ i.tsq or p.name % i.q
+               or (p.name || ' ' || coalesce(p.brand, '')) % i.q))
     )
   order by
     i.is_code and p.code = i.q desc,        -- exact barcode first
     ts_rank(p.search_vector, i.tsq) desc,   -- then whole-word matches
-    similarity(p.name, i.q) desc,           -- then near-spellings ("amool" -> "Amul")
+    greatest(similarity(p.name, i.q),       -- then near-spellings ("amool" -> "Amul"),
+             similarity(p.name || ' ' || coalesce(p.brand, ''), i.q)) desc,  -- brand included
     p.is_incomplete,                        -- complete labels before incomplete ones
     p.code
   limit least(greatest(max_rows, 1), 50);
 $$;
 
--- One shelf, one sort (DESIGN §7 ordering rules), defined ONCE here and used by both
--- leaderboard() and product_rank(), so a product's rank can't disagree with the list it is in.
--- A NULL value, or a value flagged implausible for that nutrient, always sorts after every
--- verified value: unknown is never "best". Incomplete and inactive products are never ranked.
-create or replace function public.shelf_ranking(shelf text, sort text)
+-- Leaderboard sorts (DESIGN §7 ordering rules), defined ONCE here. sort_value() turns one sort
+-- key into one number where SMALLER is better (descending sorts are negated), and NULL means
+-- "unknown": a missing value, or (when `trusted`) one flagged implausible for that nutrient.
+-- Each key sorts by the trusted value, then the raw one, both `asc nulls last`: unknown is never
+-- "best", and a doubtful figure still sorts before no figure at all.
+create or replace function public.sort_value(p public.products, sort_key text, trusted boolean default true)
+returns numeric
+language sql immutable
+set search_path = public, extensions, pg_temp
+as $$
+  select case sort_key
+    when 'protein_desc' then -p.protein_100g
+    when 'fibre_desc'   then -p.fiber_100g
+    when 'sugar_asc'    then case when trusted and 'implausible_low_sugar' = any(p.dq_warnings) then null
+                                  else p.sugars_100g end
+    when 'sodium_asc'   then case when trusted and p.dq_warnings && array['implausible_low_sodium', 'implausible_high_sodium'] then null
+                                  else p.sodium_mg_100g end
+    when 'fat_asc'      then p.fat_100g
+  end;
+$$;
+
+-- One shelf ranked by up to five sort keys in priority order: the 2nd key only breaks ties on
+-- the 1st, and so on (user-chosen, M6). Used by leaderboard() and product_rank(), so a product's
+-- rank can't disagree with the list it is in. Incomplete and inactive products are never ranked.
+-- The single-sort version is dropped first: functions are matched by argument types.
+drop function if exists public.leaderboard(text, text, boolean, boolean, integer, boolean);
+drop function if exists public.leaderboard(text, text, boolean, boolean, integer);
+drop function if exists public.shelf_ranking(text, text);
+create or replace function public.shelf_ranking(shelf text, sorts text[])
 returns table (code text, rank bigint, ranked bigint)
 language plpgsql stable security invoker
 set search_path = public, extensions, pg_temp
 as $$
 begin
-  if sort is null or sort not in ('protein_desc', 'fibre_desc', 'sugar_asc', 'sodium_asc') then
-    raise exception 'unknown sort %', sort using errcode = '22023';
+  if sorts is null or cardinality(sorts) not between 1 and 5
+     or array_position(sorts, null) is not null
+     or not sorts <@ array['protein_desc', 'fibre_desc', 'sugar_asc', 'sodium_asc', 'fat_asc']
+     or (select count(distinct s) from unnest(sorts) s) <> cardinality(sorts) then
+    raise exception 'unknown or repeated sort %', sorts using errcode = '22023';
   end if;
   return query
   select p.code,
          row_number() over (order by
-           case sort
-             when 'protein_desc' then p.protein_100g is null
-             when 'fibre_desc'   then p.fiber_100g is null
-             when 'sugar_asc'    then p.sugars_100g is null or 'implausible_low_sugar' = any(p.dq_warnings)
-             when 'sodium_asc'   then p.sodium_mg_100g is null or 'implausible_low_sodium' = any(p.dq_warnings)
-           end,
-           case when sort = 'protein_desc' then p.protein_100g end desc nulls last,
-           case when sort = 'fibre_desc'   then p.fiber_100g end desc nulls last,
-           case when sort = 'sugar_asc'    then p.sugars_100g end asc nulls last,
-           case when sort = 'sodium_asc'   then p.sodium_mg_100g end asc nulls last,
+           -- sorts[i] past the end is NULL: a constant, so it changes nothing
+           public.sort_value(p, sorts[1]) asc nulls last, public.sort_value(p, sorts[1], false) asc nulls last,
+           public.sort_value(p, sorts[2]) asc nulls last, public.sort_value(p, sorts[2], false) asc nulls last,
+           public.sort_value(p, sorts[3]) asc nulls last, public.sort_value(p, sorts[3], false) asc nulls last,
+           public.sort_value(p, sorts[4]) asc nulls last, public.sort_value(p, sorts[4], false) asc nulls last,
+           public.sort_value(p, sorts[5]) asc nulls last, public.sort_value(p, sorts[5], false) asc nulls last,
            p.name, p.code),
          count(*) over ()
   from public.products p
@@ -291,30 +319,24 @@ begin
 end
 $$;
 
--- The leaderboard page: one shelf, ranked, optionally filtered. `strict` hides products with any
--- unknown red-flag input; `exclude_red` hides products with any red flag; `low_fat` keeps only
--- products that meet the EU "low fat" claim: <= 3 g per 100 g, <= 1.5 g per 100 ml for drinks.
--- A missing fat value never passes it (unknown != safe). NULL filters = off. Ranks are the
--- shelf's ranks (r.rank), so a filtered list keeps each product's real place on the shelf.
--- The old 5-argument version is dropped: two overloads would make named-argument RPC calls
--- ambiguous. load.apply_schema sends this file as ONE query, which Postgres runs as one implicit
--- transaction, so the API never sees a moment with no leaderboard().
-drop function if exists public.leaderboard(text, text, boolean, boolean, integer);
+-- The leaderboard page: one shelf, ranked by `sorts`, optionally filtered. `strict` hides products
+-- with any unknown red-flag input; `exclude_red` hides products with any red flag. NULL filters =
+-- off. Ranks are the shelf's ranks (r.rank), so a filtered list keeps each product's real order.
+-- load.apply_schema sends this file as ONE query, which Postgres runs as one implicit
+-- transaction, so the API never sees a moment with no leaderboard() during the swap above.
 create or replace function public.leaderboard(
-  shelf text, sort text, strict boolean default false, exclude_red boolean default false,
-  max_rows integer default 100, low_fat boolean default false
+  shelf text, sorts text[], strict boolean default false, exclude_red boolean default false,
+  max_rows integer default 100
 )
 returns setof public.products
 language sql stable security invoker
 set search_path = public, extensions, pg_temp
 as $$
   select p.*
-  from public.shelf_ranking(shelf, sort) r
+  from public.shelf_ranking(shelf, sorts) r
   join public.products p on p.code = r.code
   where (not coalesce(strict, false) or cardinality(p.unknown_flags) = 0)
     and (not coalesce(exclude_red, false) or cardinality(p.red_flags) = 0)
-    and (not coalesce(low_fat, false)
-         or p.fat_100g <= case when p.is_liquid then 1.5 else 3 end)
   order by r.rank
   limit least(greatest(coalesce(max_rows, 100), 1), 200);
 $$;
@@ -333,7 +355,7 @@ as $$
     on rep.is_family_rep and rep.is_active
    and (rep.family_id = p.family_id or (p.family_id is null and rep.code = p.code))
   join public.categories c on c.category = p.category and c.default_sort is not null
-  cross join lateral public.shelf_ranking(p.category, c.default_sort) r
+  cross join lateral public.shelf_ranking(p.category, array[c.default_sort]) r
   where p.code = product_code and r.code = rep.code;
 $$;
 
@@ -362,10 +384,10 @@ group by run_id, reason;
 
 revoke all on public.shelf_health, public.reject_reason_counts from anon, authenticated;
 grant select on public.shelf_health, public.reject_reason_counts to anon, authenticated;
-revoke all on function public.search_products(text, integer), public.shelf_ranking(text, text),
-                       public.leaderboard(text, text, boolean, boolean, integer, boolean),
-                       public.product_rank(text) from public;
-grant execute on function public.search_products(text, integer), public.shelf_ranking(text, text),
-                          public.leaderboard(text, text, boolean, boolean, integer, boolean),
-                          public.product_rank(text)
+revoke all on function public.search_products(text, integer), public.shelf_ranking(text, text[]),
+                       public.leaderboard(text, text[], boolean, boolean, integer),
+                       public.product_rank(text), public.sort_value(public.products, text, boolean) from public;
+grant execute on function public.search_products(text, integer), public.shelf_ranking(text, text[]),
+                          public.leaderboard(text, text[], boolean, boolean, integer),
+                          public.product_rank(text), public.sort_value(public.products, text, boolean)
   to anon, authenticated;

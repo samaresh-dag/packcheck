@@ -68,13 +68,40 @@ test('shelf: default sort comes from the shelf; filters reach the API', async ({
   await expect(page.getByRole('navigation', { name: 'Sort' }).getByRole('link', { name: /sodium/i }))
     .toHaveAttribute('aria-current', 'true');
   const body = () => seen.filter((r) => r.path.endsWith('rpc/leaderboard')).at(-1).body;
-  expect(body()).toMatchObject({ shelf: 'Noodles', sort: 'sodium_asc', strict: false });
+  expect(body()).toMatchObject({ shelf: 'Noodles', sorts: ['sodium_asc'], strict: false });
   await page.getByRole('link', { name: /strict/i }).click();
   await expect.poll(() => body().strict).toBe(true);
-  await page.getByRole('link', { name: /^low fat ·/i }).click();
-  await expect.poll(() => body().low_fat).toBe(true);
-  await expect.poll(() => body().strict).toBe(true); // filters combine, none is dropped
-  await expect(page.getByText(/no product here has a known fat value/i)).toBeVisible();
+});
+
+test('shelf: sorts combine in tap order; the 1st tap replaces the default', async ({ page }) => {
+  const seen = await mockApi(page);
+  const body = () => seen.filter((r) => r.path.endsWith('rpc/leaderboard')).at(-1).body;
+  const chip = (name) => page.getByRole('navigation', { name: 'Sort' }).getByRole('link', { name });
+  await page.goto('/#/shelf/Paneer'); // default: protein
+  await chip(/^fat/i).click(); // replaces the default
+  await expect.poll(() => body().sorts).toEqual(['fat_asc']);
+  await chip(/^protein/i).click(); // adds a tie-breaker
+  await expect.poll(() => body().sorts).toEqual(['fat_asc', 'protein_desc']);
+  await expect(chip(/^protein/i)).toHaveAccessibleName(/sort 2/);
+  await expect(chip(/^fat/i).locator('.prio')).toHaveText('1');
+  await expect(chip(/^protein/i).locator('.prio')).toHaveText('2');
+  await chip(/^fat/i).click(); // removing the 1st promotes the 2nd
+  await expect.poll(() => body().sorts).toEqual(['protein_desc']);
+  await expect(page).toHaveURL(/strict=0/); // other controls survive
+});
+
+test('search: results are sorted like a shelf, never numbered, and can go back to best match', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/search?q=paneer&all=1'); // all results sit on Paneer: its default, protein
+  const chip = (name) => page.getByRole('navigation', { name: 'Sort' }).getByRole('link', { name });
+  await expect(chip(/^protein/i)).toHaveAttribute('aria-current', 'true');
+  const values = async () => (await page.locator('.row-value').allInnerTexts()).map((t) => parseFloat(t));
+  const known = (await values()).filter((v) => !Number.isNaN(v));
+  expect(known).toEqual([...known].sort((a, b) => b - a)); // most protein first, N/A last
+  await expect(page.locator('.row .rank').first()).toHaveText('•'); // spans shelves: no ranks
+  await chip(/^best match/i).click();
+  await expect(page).toHaveURL(/sort=best/);
+  await expect(chip(/^best match/i)).toHaveAttribute('aria-current', 'true');
 });
 
 test('shelf: a doubtful 0 mg sodium is labelled, and unknown is N/A, never 0', async ({ page }) => {
@@ -218,13 +245,14 @@ test('a missing barcode is not blamed on Open Food Facts (review I5)', async ({ 
   await expect(page.getByText(/failed our quality checks/)).toBeVisible();
 });
 
-test('a shelf with no meaningful ranking says so instead of inventing one', async ({ page }) => {
+test('a shelf with no meaningful ranking lists its products unranked, not an empty page', async ({ page }) => {
   await mockApi(page);
   await page.goto('/#/shelf/Ghee');
-  await expect(page.getByText(/no default ranking/)).toBeVisible();
-  await expect(page.locator('.row')).toHaveCount(0);
-  await page.getByRole('link', { name: /protein/i }).first().click(); // the user may still choose
-  await expect(page.locator('.row')).toHaveCount(1);
+  await expect(page.getByText(/not ranked by default/i)).toBeVisible();
+  await expect(page.locator('.row')).toHaveCount(1); // listed straight away (user report: looked empty)
+  await expect(page.locator('.row .rank')).toHaveText('•'); // but not numbered
+  await page.getByRole('link', { name: /protein/i }).first().click(); // the user may still rank
+  await expect(page.locator('.row .rank')).toHaveText('1');
 });
 
 test('the marquee can be paused (WCAG 2.2.2)', async ({ page }) => {
@@ -420,9 +448,9 @@ test('pack sizes of one product: one leaderboard row, and the product lists its 
   await mockApi(page);
   await page.goto('/#/shelf/Paneer');
   await expect(page.locator('.row', { hasText: '500g' })).toHaveCount(0); // not a second row
-  await expect(page.locator('.row[data-code="8906000000037"]')).toContainText('2 pack sizes');
+  await expect(page.locator('.row[data-code="8906000000037"]')).toContainText('2 versions');
   await page.goto('/#/p/8906000000037');
-  await expect(page.getByRole('heading', { name: 'Also sold as' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Other packs and label versions' })).toBeVisible();
   await page.getByRole('link', { name: 'High Protein Paneer 500g' }).click();
   await expect(page).toHaveURL(/8906000000068/);
   await expect(page.locator('.rank-sticker')).toContainText('#3'); // ranked with its family
