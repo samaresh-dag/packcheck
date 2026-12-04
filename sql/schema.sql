@@ -195,3 +195,139 @@ revoke all on public.products, public.categories, public.products_staging, publi
   from anon, authenticated;
 grant select on public.products, public.categories, public.etl_runs, public.dq_results
   to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Read API for the web app (M6). The browser holds only the anon key, so everything it needs
+-- is here: read-only, SECURITY INVOKER (RLS and grants still apply to the caller), stable,
+-- with a capped row count. Re-created on every apply, so a change here deploys with the
+-- next pipeline run.
+-- ---------------------------------------------------------------------------
+
+-- Search by text (full-text + typo-tolerant trigram) or by barcode. DESIGN §11: a scanned
+-- or typed barcode may be 8, 12 or 13 digits; OFF stores UPC-A (12) zero-padded to 13, so
+-- both forms are tried.
+create or replace function public.search_products(q text, max_rows integer default 20)
+returns setof public.products
+language sql stable security invoker
+set search_path = public, extensions, pg_temp
+as $$
+  with input as (
+    select btrim(q) as q, websearch_to_tsquery('english', btrim(q)) as tsq,
+           btrim(q) ~ '^[0-9]{8,14}$' as is_code
+  )
+  select p.*
+  from public.products p, input i
+  where p.is_active
+    and length(i.q) between 2 and 100
+    and (
+      (i.is_code and p.code in (i.q, '0' || i.q, ltrim(i.q, '0'), lpad(ltrim(i.q, '0'), 13, '0')))
+      or (not i.is_code and (p.search_vector @@ i.tsq or p.name % i.q))
+    )
+  order by
+    i.is_code and p.code = i.q desc,        -- exact barcode first
+    ts_rank(p.search_vector, i.tsq) desc,   -- then whole-word matches
+    similarity(p.name, i.q) desc,           -- then near-spellings ("amool" -> "Amul")
+    p.is_incomplete,                        -- complete labels before incomplete ones
+    p.code
+  limit least(greatest(max_rows, 1), 50);
+$$;
+
+-- One shelf, one sort (DESIGN §7 ordering rules), defined ONCE here and used by both
+-- leaderboard() and product_rank(), so a product's rank can't disagree with the list it is in.
+-- A NULL value, or a value flagged implausible for that nutrient, always sorts after every
+-- verified value: unknown is never "best". Incomplete and inactive products are never ranked.
+create or replace function public.shelf_ranking(shelf text, sort text)
+returns table (code text, rank bigint, ranked bigint)
+language plpgsql stable security invoker
+set search_path = public, extensions, pg_temp
+as $$
+begin
+  if sort is null or sort not in ('protein_desc', 'fibre_desc', 'sugar_asc', 'sodium_asc') then
+    raise exception 'unknown sort %', sort using errcode = '22023';
+  end if;
+  return query
+  select p.code,
+         row_number() over (order by
+           case sort
+             when 'protein_desc' then p.protein_100g is null
+             when 'fibre_desc'   then p.fiber_100g is null
+             when 'sugar_asc'    then p.sugars_100g is null or 'implausible_low_sugar' = any(p.dq_warnings)
+             when 'sodium_asc'   then p.sodium_mg_100g is null or 'implausible_low_sodium' = any(p.dq_warnings)
+           end,
+           case when sort = 'protein_desc' then p.protein_100g end desc nulls last,
+           case when sort = 'fibre_desc'   then p.fiber_100g end desc nulls last,
+           case when sort = 'sugar_asc'    then p.sugars_100g end asc nulls last,
+           case when sort = 'sodium_asc'   then p.sodium_mg_100g end asc nulls last,
+           p.name, p.code),
+         count(*) over ()
+  from public.products p
+  where p.is_active and not p.is_incomplete and p.category = shelf;
+end
+$$;
+
+-- The leaderboard page: one shelf, ranked, optionally filtered. `strict` hides products with any
+-- unknown red-flag input; `exclude_red` hides products with any red flag. NULL filters = off.
+create or replace function public.leaderboard(
+  shelf text, sort text, strict boolean default false, exclude_red boolean default false,
+  max_rows integer default 100
+)
+returns setof public.products
+language sql stable security invoker
+set search_path = public, extensions, pg_temp
+as $$
+  select p.*
+  from public.shelf_ranking(shelf, sort) r
+  join public.products p on p.code = r.code
+  where (not coalesce(strict, false) or cardinality(p.unknown_flags) = 0)
+    and (not coalesce(exclude_red, false) or cardinality(p.red_flags) = 0)
+  order by r.rank
+  limit least(greatest(coalesce(max_rows, 100), 1), 200);
+$$;
+
+-- A product's place on its shelf under the shelf's default sort, however far down it sits
+-- (the leaderboard page shows at most 200). No row: incomplete, inactive, or a shelf with no
+-- default sort (Ghee, Other).
+create or replace function public.product_rank(product_code text)
+returns table (rank bigint, ranked bigint, sort text)
+language sql stable security invoker
+set search_path = public, extensions, pg_temp
+as $$
+  select r.rank, r.ranked, c.default_sort
+  from public.products p
+  join public.categories c on c.category = p.category and c.default_sort is not null
+  cross join lateral public.shelf_ranking(p.category, c.default_sort) r
+  where p.code = product_code and r.code = p.code;
+$$;
+
+-- Data Health page: per-shelf coverage of what is live now.
+create or replace view public.shelf_health with (security_invoker = true) as
+select
+  c.category, c.aisle, c.display_order,
+  count(p.code)                                              as products,
+  count(p.code) filter (where p.is_incomplete)               as incomplete,
+  round(100.0 * count(p.code) filter (where p.is_incomplete) / nullif(count(p.code), 0), 1)
+                                                             as incomplete_pct,
+  count(p.code) filter (where not p.is_incomplete and cardinality(p.unknown_flags) > 0)
+                                                             as unverified
+from public.categories c
+left join public.products p on p.category = c.category and p.is_active
+group by c.category, c.aisle, c.display_order;
+
+-- Data Health page: reject COUNTS per run and reason. Deliberately a definer-rights view (the
+-- Supabase advisor's `security_definer_view` warning is expected and accepted here; the
+-- default): anon may see how many rows were quarantined and why, but never rejected_records
+-- itself, whose raw payloads stay private (tested).
+create or replace view public.reject_reason_counts as
+select run_id, reason, count(*)::integer as rows_rejected
+from public.rejected_records
+group by run_id, reason;
+
+revoke all on public.shelf_health, public.reject_reason_counts from anon, authenticated;
+grant select on public.shelf_health, public.reject_reason_counts to anon, authenticated;
+revoke all on function public.search_products(text, integer), public.shelf_ranking(text, text),
+                       public.leaderboard(text, text, boolean, boolean, integer),
+                       public.product_rank(text) from public;
+grant execute on function public.search_products(text, integer), public.shelf_ranking(text, text),
+                          public.leaderboard(text, text, boolean, boolean, integer),
+                          public.product_rank(text)
+  to anon, authenticated;

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FFD93D">
+  <meta name="description" content="Compare Indian packaged food shelf by shelf: protein, fibre, sugar, sodium and seven red flags, from Open Food Facts data, refreshed daily.">
+  <title>PackCheck: Kya hai is packet mein?</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+  <a class="sr-only" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="logo" href="#/" aria-label="PackCheck home">packcheck<span>.</span></a>
+    <nav class="header-nav" aria-label="Site">
+      <a class="pill dark" href="#/about">About us</a>
+      <a class="pill" href="#/health">Data ✓</a>
+    </nav>
+  </header>
+  <main id="main" tabindex="-1"><div class="wrap">
+    <section class="hero">
+      <h1>Kya hai is <mark>packet</mark> mein?</h1>
+      <p>What's really inside, ranked against everything else on the same shelf.</p>
+      <span class="sticker" aria-hidden="true">Ranked<br>daily</span>
+      <form class="searchbar" role="search" action="#/search">
+        <label>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <span class="sr-only">Search products or type a barcode</span>
+          <input name="q" type="search" placeholder="Paneer, Maggi, oats, or a barcode" autocomplete="off" enterkeyhint="search">
+        </label>
+        <a class="btn scan-btn" href="#/scan" aria-label="Scan a barcode with your camera">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"></path></svg>
+        </a>
+      </form>
+    </section>
+  </div></main>
+  <script>
+    // The hero above is Home's first paint, shipped as HTML so it doesn't wait for JS. Any other
+    // route clears it before the first paint; the router then draws the real page.
+    if (location.hash && !/^#\/?$/.test(location.hash)) document.getElementById('main').replaceChildren();
+  </script>
+  <footer class="site-footer">
+    <span>Data: <a href="https://world.openfoodfacts.org" rel="noopener">Open Food Facts</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" rel="noopener">ODbL</a>. Photos CC BY-SA.</span>
+    <span>Not medical or nutrition advice.</span>
+  </footer>
+  <div id="tray-slot"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

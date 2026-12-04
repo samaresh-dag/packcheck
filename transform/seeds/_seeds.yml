@@ -19,6 +19,8 @@ seeds:
         max_fat_100g: double
         fat_cap_category: varchar
         sugar_floor_exempt_pattern: varchar
+        min_sodium_mg_100g: double
+        sodium_floor_exempt_pattern: varchar
     columns:
       - name: category
         description: Leaderboards rank only within one category (apples-to-apples).

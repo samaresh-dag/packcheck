@@ -47,6 +47,37 @@ SCENARIOS: dict[str, dict[str, str]] = {
     "kcal_too_high": {"energy-kcal_100g": "1000", "proteins_100g": "5"},
     "macro_too_high": {"energy-kcal_100g": "400", "proteins_100g": "150"},
     "macro_negative": {**COMPLETE, "fat_100g": "-1"},
+    # mass balance (M6): 65 + 1.3 + max(23, 63) = 129 g per 100 g is impossible
+    # 20.4 + 1.3 + 98.7 = 120.4 g of core macros per 100 g: quarantined
+    "macro_sum_impossible": {
+        "energy-kcal_100g": "488",
+        "proteins_100g": "20.4",
+        "fat_100g": "1.3",
+        "carbohydrates_100g": "98.7",
+    },
+    # only the fibre breaks the balance (65 g protein + 63 g fibre; an oil with 21 g fibre):
+    # the fibre is the wrong number, so it becomes unknown and the product stays (M6 review)
+    "fibre_breaks_balance": {
+        "energy-kcal_100g": "368",
+        "proteins_100g": "65",
+        "fat_100g": "1.3",
+        "carbohydrates_100g": "23",
+        "fiber_100g": "63",
+    },
+    "oil_bogus_fibre": {
+        "energy-kcal_100g": "900",
+        "proteins_100g": "0",
+        "fat_100g": "100",
+        "carbohydrates_100g": "0",
+        "fiber_100g": "21",
+    },
+    # exactly at the +5 g tolerance (30 + 25 + 50 = 105) is kept
+    "macro_sum_at_limit": {
+        "energy-kcal_100g": "550",
+        "proteins_100g": "30",
+        "fat_100g": "25",
+        "carbohydrates_100g": "50",
+    },
     "protein_vs_energy": {"energy-kcal_100g": "10", "proteins_100g": "50"},
     "trace_protein_zero_kcal": {"energy-kcal_100g": "0", "proteins_100g": "0.1"},
     "protein_cast_failure": {"energy-kcal_100g": "100", "proteins_100g": "12g"},
@@ -179,6 +210,43 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "sugars_100g": "2",
         "product_name": "Sugar Free Mixed Fruit Jam",
         "categories_tags": "en:jams",
+    },
+    # --- M6: shelf sodium floor (Noodles 100 mg, exempt plain rice noodles; Makhana: no floor)
+    "noodles_zero_sodium": {
+        **COMPLETE,
+        "sodium_100g": "0",
+        "product_name": "Masala Instant Noodles",
+        "categories_tags": "en:instant-noodles",
+    },
+    "noodles_idiyappam": {
+        **COMPLETE,
+        "sodium_100g": "0",
+        "product_name": "Idiyappam",
+        "categories_tags": "en:noodles",
+    },
+    "noodles_at_floor": {
+        **COMPLETE,
+        "sodium_100g": "0.1",
+        "product_name": "Hakka Noodles",
+        "categories_tags": "en:noodles",
+    },
+    "noodles_salty": {
+        **COMPLETE,
+        "sodium_100g": "1.2",
+        "product_name": "Chicken Noodles",
+        "categories_tags": "en:instant-noodles",
+    },
+    "butter_salted_zero": {
+        **COMPLETE,
+        "sodium_100g": "0",
+        "product_name": "Table Butter",
+        "categories_tags": "en:butters",
+    },
+    "butter_unsalted_zero": {
+        **COMPLETE,
+        "sodium_100g": "0",
+        "product_name": "Unsalted Butter",
+        "categories_tags": "en:butters",
     },
     # --- M3 review: regressions and per-shelf floor exemptions
     "classic_dahi": {**COMPLETE, "product_name": "Classic Dahi", "categories_tags": "en:yogurts"},
@@ -354,9 +422,20 @@ def test_hard_rules_quarantine_with_reason(warehouse) -> None:
     assert reasons["kcal_too_high"] == "kcal_out_of_range"
     assert reasons["macro_too_high"] == "macro_out_of_range"
     assert reasons["macro_negative"] == "macro_out_of_range"
+    assert reasons["macro_sum_impossible"] == "macro_sum_exceeds_100"
+    assert "macro_sum_at_limit" not in reasons
+    assert "fibre_breaks_balance" not in reasons and "oil_bogus_fibre" not in reasons
     assert reasons["protein_vs_energy"] == "protein_exceeds_energy"
     assert reasons["missing_barcode"] == "missing_barcode"
     assert reasons["Older"] == "duplicate_code"
+
+
+@pytest.mark.parametrize("scenario", ["fibre_breaks_balance", "oil_bogus_fibre"])
+def test_fibre_that_breaks_mass_balance_becomes_unknown(warehouse, scenario: str) -> None:
+    row = gold(warehouse, scenario)
+    assert row["fiber_100g"] is None  # N/A, never the impossible label value
+    assert "fibre_breaks_mass_balance" in row["dq_warnings"]
+    assert "high_fibre" not in row["good_flags"]  # a bogus value earns no badge
 
 
 def test_absolute_tolerance_keeps_zero_kcal_trace_protein(warehouse) -> None:
@@ -528,6 +607,30 @@ def test_sugar_floor_exemptions_are_per_shelf(warehouse, scenario: str, implausi
     row = gold(warehouse, scenario)
     assert ("implausible_low_sugar" in row["dq_warnings"]) is implausible
     assert ("high_sugar" in row["unknown_flags"]) is implausible
+
+
+@pytest.mark.parametrize(
+    ("scenario", "implausible"),
+    [
+        ("noodles_zero_sodium", True),  # instant masala noodles can't be salt-free
+        ("noodles_idiyappam", False),  # plain rice noodles really are ~0 mg: exempt by name
+        ("noodles_at_floor", False),  # exactly 100 mg is plausible (strict <)
+        ("noodles_salty", False),  # 1,200 mg: above the floor, and a real red flag
+        ("butter_salted_zero", True),
+        ("butter_unsalted_zero", False),
+    ],
+)
+def test_sodium_floor_makes_implausible_sodium_unknown(
+    warehouse, scenario: str, implausible: bool
+) -> None:
+    """M6: 0 mg sodium on instant noodles is a data error, never a 'lowest sodium' winner."""
+    row = gold(warehouse, scenario)
+    assert row["category"] in ("Noodles", "Butter")
+    assert ("implausible_low_sodium" in row["dq_warnings"]) is implausible
+    assert ("high_sodium" in row["unknown_flags"]) is implausible
+    assert row["sodium_mg_100g"] is not None  # the label value is still published as-is
+    if scenario == "noodles_salty":
+        assert "high_sodium" in row["red_flags"]
 
 
 def test_fat_cap_reroute_is_recorded(warehouse) -> None:

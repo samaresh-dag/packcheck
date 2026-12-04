@@ -1,0 +1,234 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+import { KEY, mockApi } from './mock-api.js';
+
+const PAGES = [
+  ['home', '/#/'],
+  ['shelf', '/#/shelf/Paneer'],
+  ['product', '/#/p/8906000000037'],
+  ['compare', '/#/compare?c=8906000000037,8906000000044'],
+  ['search', '/#/search?q=paneer'],
+  ['health', '/#/health'],
+  ['about', '/#/about'],
+  ['scan', '/#/scan'],
+];
+
+async function noHorizontalScroll(page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, 'page must not scroll sideways at phone width').toBeLessThanOrEqual(1);
+}
+
+test.describe('every page', () => {
+  for (const [name, path] of PAGES) {
+    test(`${name}: renders, fits a phone, passes axe, shows attribution`, async ({ page }) => {
+      await mockApi(page);
+      await page.goto(path);
+      await expect(page.locator('main h1').first()).toBeVisible();
+      await expect(page.locator('.loading')).toHaveCount(0);
+      await noHorizontalScroll(page);
+      await expect(page.getByText('Not medical or nutrition advice.')).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Open Food Facts' }).first()).toBeVisible();
+      const axe = await new AxeBuilder({ page }).analyze();
+      const serious = axe.violations.filter((v) => ['serious', 'critical'].includes(v.impact));
+      expect(serious.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
+      expect(page.cspViolations, 'production CSP must not block anything').toEqual([]);
+    });
+  }
+});
+
+test('home: search, scan and shelves need no scrolling; the story is not on home', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/');
+  for (const el of [page.getByRole('searchbox'), page.getByRole('link', { name: /scan a barcode/i })]) {
+    await expect(el).toBeInViewport();
+  }
+  await expect(page.locator('.chapter')).toHaveCount(0);
+  await expect(page.locator('#aisles .chip', { hasText: 'Paneer' })).toBeVisible();
+  await expect(page.locator('#aisles .chip', { hasText: 'Other' })).toHaveCount(0); // never ranked
+  await page.getByRole('link', { name: 'About us' }).click();
+  await expect(page.locator('.chapter')).toHaveCount(6);
+});
+
+test('only the anon key is ever sent', async ({ page }) => {
+  const seen = await mockApi(page);
+  await page.goto('/#/health');
+  await expect(page.locator('.tile').first()).toBeVisible();
+  expect(seen.length).toBeGreaterThan(0);
+  for (const r of seen) expect(r.headers.apikey).toBe(KEY);
+});
+
+test('shelf: default sort comes from the shelf; filters reach the API', async ({ page }) => {
+  const seen = await mockApi(page);
+  await page.goto('/#/shelf/Noodles');
+  await expect(page.getByRole('navigation', { name: 'Sort' }).getByRole('link', { name: /sodium/i }))
+    .toHaveAttribute('aria-current', 'true');
+  const body = () => seen.filter((r) => r.path.endsWith('rpc/leaderboard')).at(-1).body;
+  expect(body()).toMatchObject({ shelf: 'Noodles', sort: 'sodium_asc', strict: false });
+  await page.getByRole('link', { name: /strict/i }).click();
+  await expect.poll(() => body().strict).toBe(true);
+});
+
+test('shelf: a doubtful 0 mg sodium is labelled, and unknown is N/A, never 0', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/shelf/Noodles');
+  await expect(page.locator('.row').first()).toContainText('Atta Noodles'); // a real value wins
+  await expect(page.locator('.row').last()).toContainText('doubtful'); // the 0 mg sorts after it
+  await page.goto('/#/shelf/Paneer?sort=sodium_asc');
+  await expect(page.locator('.row').last()).toContainText('N/A');
+});
+
+test('untrusted product names are rendered as text, not HTML', async ({ page }) => {
+  await mockApi(page);
+  let dialog = false;
+  page.on('dialog', () => { dialog = true; });
+  await page.goto('/#/p/0012345678905');
+  await expect(page.locator('h1')).toContainText('<img src=x onerror=alert(1)>');
+  await expect(page.locator('main img')).toHaveCount(0);
+  expect(dialog).toBe(false);
+});
+
+test('product: N/A for missing values; per-serving; spoke, rank sticker, unverified flip', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/p/8906000000020');
+  await expect(page.locator('.facts')).toContainText('N/A');
+  await page.getByRole('button', { name: /unverified/ }).click();
+  await expect(page.getByText(/didn't give us/)).toBeVisible();
+
+  await page.goto('/#/p/8906000000037');
+  await expect(page.getByText('No red flags · all 7 checks verified')).toBeVisible();
+  await page.getByRole('button', { name: /^Protein:/ }).locator('.fp-hit').click(); // tap the point itself
+  await expect(page.locator('#readout')).toHaveText('Protein: 28 g');
+  await page.locator('.rank-sticker').click();
+  await expect(page.locator('.peel')).toContainText('31 g'); // the shelf's #1, Farm Connect
+  await page.getByRole('link', { name: /per serving/i }).click();
+  await expect(page.locator('.facts')).toContainText('14 g'); // 28 g per 100 g x 50 g serving
+});
+
+test('incomplete product: badge + help-fill-it-in link to OFF, never a rank', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/p/8906000000051');
+  await expect(page.getByRole('link', { name: /help fill this in/i }))
+    .toHaveAttribute('href', 'https://in.openfoodfacts.org/product/8906000000051');
+  await expect(page.locator('.rank-sticker')).toHaveCount(0);
+});
+
+test('compare: tray, crowns for the best known value, N/A never wins', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/p/8906000000037');
+  await page.getByRole('button', { name: '+ Compare' }).click();
+  await page.goto('/#/p/8906000000044');
+  await page.getByRole('button', { name: '+ Compare' }).click();
+  await page.getByRole('region', { name: 'Compare tray' }).getByRole('link', { name: 'Compare' }).click();
+  const sodium = page.locator('tr', { hasText: 'Sodium' });
+  await expect(sodium.locator('td').nth(2)).toContainText('♛'); // 31.6 mg beats 122 mg
+  const fibre = page.locator('tr', { hasText: 'Fibre' });
+  await expect(fibre.locator('.crown')).toHaveCount(1);
+});
+
+test('long-press on a shelf row adds it to the tray', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/shelf/Paneer');
+  const row = page.locator('.row').nth(2);
+  const box = await row.boundingBox();
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await expect(page.getByRole('region', { name: 'Compare tray' })).toContainText('1 to compare');
+  await expect(page).toHaveURL(/shelf\/Paneer/); // the long-press didn't navigate
+});
+
+test('search: words list results; a barcode with one match opens the product', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/');
+  await page.getByRole('searchbox').fill('paneer');
+  await page.getByRole('searchbox').press('Enter');
+  await expect(page.locator('.row')).toHaveCount(5);
+  await page.goto('/#/search?q=012345678905'); // 12-digit UPC of a 13-digit code
+  await expect(page).toHaveURL(/#\/p\/0012345678905/);
+  await page.goto('/#/search?q=1234567');
+  await expect(page.getByText(/isn't a valid barcode/)).toBeVisible();
+});
+
+test('scan without a camera falls back to typing the barcode', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/scan');
+  await page.getByPlaceholder(/type the barcode/i).fill('8906000000037');
+  await page.getByRole('button', { name: 'Go' }).click();
+  await expect(page).toHaveURL(/#\/p\/8906000000037/);
+});
+
+test('data health: gates flip to explain themselves; reject counts shown', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/health');
+  const tile = page.locator('[data-gate="source_freshness"]');
+  await tile.click();
+  await expect(tile).toContainText('Saw: 3');
+  await expect(page.locator('table').first()).toContainText('macro sum exceeds 100');
+  await expect(page.getByText('skipped unchanged').first()).toBeVisible();
+});
+
+test('API down: a friendly error, not a blank page', async ({ page }) => {
+  await mockApi(page, { 'rpc/leaderboard': (route, json) => json({ message: 'boom' }, 500) });
+  await page.goto('/#/shelf/Paneer');
+  await expect(page.getByRole('alert')).toContainText("Couldn't load this");
+});
+
+test.describe('reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test('no animations run', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/#/');
+    const anim = await page.locator('.marquee-track').evaluate((el) => getComputedStyle(el).animationName);
+    expect(anim).toBe('none');
+  });
+});
+
+test('a doubtful 0 mg sodium is never crowned, drawn or shown as verified (review I1, I4)', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/compare?c=0012345678905,8901058000017');
+  const sodium = page.locator('tr', { hasText: 'Sodium' });
+  await expect(sodium.locator('td').nth(1)).toContainText('doubtful');
+  await expect(sodium.locator('td').nth(1)).not.toContainText('♛');
+  await expect(sodium.locator('td').nth(2)).toContainText('♛'); // the real 900 mg wins by default
+  await page.goto('/#/p/0012345678905');
+  await expect(page.locator('.facts')).toContainText('doubtful');
+  await expect(page.getByRole('button', { name: /^Sodium:/ })).toHaveAttribute('aria-label', 'Sodium: not on the label');
+});
+
+test('rank sticker shows the true rank from the server (review I2)', async ({ page }) => {
+  const seen = await mockApi(page);
+  await page.goto('/#/p/8906000000044');
+  await expect(page.locator('.rank-sticker')).toContainText('#4');
+  await expect(page.locator('.rank-sticker')).toContainText('of 4');
+  expect(seen.some((r) => r.path.endsWith('rpc/product_rank'))).toBe(true);
+});
+
+test('a missing barcode is not blamed on Open Food Facts (review I5)', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/p/8909999999999');
+  await expect(page.getByText(/failed our quality checks/)).toBeVisible();
+});
+
+test('a shelf with no meaningful ranking says so instead of inventing one', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/shelf/Ghee');
+  await expect(page.getByText(/no default ranking/)).toBeVisible();
+  await expect(page.locator('.row')).toHaveCount(0);
+  await page.getByRole('link', { name: /protein/i }).first().click(); // the user may still choose
+  await expect(page.locator('.row')).toHaveCount(1);
+});
+
+test('the marquee can be paused (WCAG 2.2.2)', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/');
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await expect(page.locator('#marquee')).toHaveClass(/paused/);
+  await expect(page.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a broken link shows an error, not a blank page', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/shelf/%E0%A4');
+  await expect(page.getByRole('alert')).toContainText('broken');
+});

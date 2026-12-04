@@ -14,6 +14,14 @@ select category, 'sugar_floor_exempt_pattern without a floor'
 from {{ ref('categories') }}
 where sugar_floor_exempt_pattern is not null and min_sugars_100g is null
 union all
+select category, 'min_sodium_mg_100g on a shelf not sorted by sodium'
+from {{ ref('categories') }}
+where min_sodium_mg_100g is not null and default_sort is distinct from 'sodium_asc'
+union all
+select category, 'sodium_floor_exempt_pattern without a floor'
+from {{ ref('categories') }}
+where sodium_floor_exempt_pattern is not null and min_sodium_mg_100g is null
+union all
 select category, 'max_fat_100g and fat_cap_category must be set together'
 from {{ ref('categories') }}
 where (max_fat_100g is null) <> (fat_cap_category is null)

@@ -128,6 +128,8 @@ def test_web_roles_have_exactly_select_on_serving_tables(fresh_db: str, role: st
         ("dq_results", "SELECT"),
         ("etl_runs", "SELECT"),
         ("products", "SELECT"),
+        ("reject_reason_counts", "SELECT"),  # M6 Data Health: counts only, never payloads
+        ("shelf_health", "SELECT"),  # M6 Data Health
     ]
 
 

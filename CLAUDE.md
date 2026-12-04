@@ -51,7 +51,7 @@ PackCheck/
 ├── sql/schema.sql             # serving schema, source of truth
 ├── docs/                      # DESIGN.md, QUALITY_BAR.md, spikes/
 ├── pyproject.toml + uv.lock   # pinned Python deps (Python 3.12)
-└── web/                       # M6
+└── web/                       # M6: Vite + vanilla JS (src/views/*), tests/{unit,e2e}, public/_headers (CSP)
 ```
 
 ## Commands
@@ -69,7 +69,10 @@ Keep these current as modules land.
 - Production (M5): Actions → etl → Run workflow (inputs: `snapshot` for a backfill, `allow_older`, `accept_row_delta`, `force`). One-time setup: repository secret `PACKCHECK_DB_URL` = Supabase **Session pooler** URI (port 5432; the direct URL is IPv6-only)
 - Full run (M4): `PACKCHECK_DB_URL=<postgres url> uv run python -m pipeline.run` (extract → dbt → Write-Audit-Publish; `--init-schema` applies `sql/schema.sql` first; exit 1 unless published). Backfill: `--snapshot data/bronze/<file>`; replaying an older snapshot than live needs `--allow-older`; a genuine >20% row change needs `--accept-row-delta`. Local DB: `eval "$(scripts/test_db.sh start)"`, create a database, then load `tests/sql/supabase_roles.sql` into it once
 - M0 spike: `uv run spike/profile_off.py`
-- Web dev server: TBD (M6)
+- Web (M6, Node 24 from `web/.nvmrc`; on this Mac use `PATH=/opt/homebrew/opt/node@24/bin:$PATH`): `cd web && npm ci`
+  - Dev server: `VITE_SUPABASE_URL=https://<ref>.supabase.co VITE_SUPABASE_KEY=<anon/publishable key> npm run dev`
+  - Tests: `npm test` (Vitest) · `npm run e2e` (Playwright, phone width, mocked Supabase, axe, production CSP) · `npm run build && npm run lhci` (Lighthouse ≥ 90)
+  - Read API it calls (in `sql/schema.sql`): `search_products`, `leaderboard`, views `shelf_health`, `reject_reason_counts`; tests: `tests/test_api.py`
 
 ## Data gotchas (details in DESIGN.md §6)
 - OFF `sodium_100g` is in **grams**. Store `sodium_mg_100g` (× 1000, or `salt_100g × 400`).

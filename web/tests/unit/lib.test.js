@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import {
+  NA,
+  doubtful,
+  esc,
+  fingerprint,
+  formatValue,
+  looksLikeBarcode,
+  normalizeBarcode,
+  perServing,
+  winners,
+} from '../../src/lib.js';
+
+describe('formatValue: missing is N/A, never 0', () => {
+  it.each([null, undefined, '', 'abc', Number.NaN])('%s -> N/A', (v) => {
+    expect(formatValue(v, 'g')).toBe(NA);
+  });
+  it('keeps a real zero', () => expect(formatValue(0, 'g')).toBe('0 g'));
+  it('rounds by size', () => {
+    expect(formatValue(28.11, 'g')).toBe('28.1 g');
+    expect(formatValue(0.058825, 'g')).toBe('0.06 g');
+    expect(formatValue(122.4, 'mg')).toBe('122 mg');
+    expect(formatValue(1027.4, 'mg')).toBe('1,027 mg');
+  });
+});
+
+describe('perServing', () => {
+  it('scales per-100 g values', () => expect(perServing(28, 50)).toBe(14));
+  it('is unknown when the serving size is unknown', () => expect(perServing(28, null)).toBeNull());
+  it('is unknown when the value is unknown', () => expect(perServing(null, 50)).toBeNull());
+});
+
+describe('barcodes', () => {
+  it.each([
+    ['8901234567890', '8901234567890'],
+    ['012345678905', '012345678905'],
+    ['8901-2345 6789 0', '8901234567890'],
+    ['12345678', '12345678'],
+  ])('%s -> %s', (input, out) => expect(normalizeBarcode(input)).toBe(out));
+  it.each(['123', '12345678901', 'abc'])('rejects %s', (input) => {
+    expect(normalizeBarcode(input)).toBeNull();
+  });
+  it('tells barcodes from words', () => {
+    expect(looksLikeBarcode('8901234567890')).toBe(true);
+    expect(looksLikeBarcode('paneer')).toBe(false);
+    expect(looksLikeBarcode('7up')).toBe(false);
+    expect(looksLikeBarcode('1234567')).toBe(true); // a mistyped barcode, not words
+  });
+});
+
+describe('esc: OFF names are untrusted', () => {
+  it('escapes markup', () => {
+    expect(esc('<img src=x onerror="alert(1)">')).toBe(
+      '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;',
+    );
+  });
+  it('handles null', () => expect(esc(null)).toBe(''));
+});
+
+describe('winners', () => {
+  const a = { protein_100g: 28, sugars_100g: 0, sodium_mg_100g: 122, fiber_100g: null };
+  const b = { protein_100g: 18, sugars_100g: 1, sodium_mg_100g: 20, fiber_100g: 1 };
+  it('higher protein, lower sodium win; unknowns never win', () => {
+    const w = winners([a, b]);
+    expect(w.protein_100g).toBe(0);
+    expect(w.sodium_mg_100g).toBe(1);
+    expect(w.fiber_100g).toBe(1);
+  });
+  it('a tie crowns nobody', () => {
+    expect(winners([a, { ...b, protein_100g: 28 }]).protein_100g).toBe(-1);
+  });
+  it('a value flagged implausible never wins (0 mg sodium noodles)', () => {
+    const bogus = { sodium_mg_100g: 0, dq_warnings: ['implausible_low_sodium'] };
+    expect(winners([bogus, { sodium_mg_100g: 900 }]).sodium_mg_100g).toBe(1);
+    expect(doubtful(bogus, 'sodium_mg_100g')).toBe(true);
+    expect(doubtful(bogus, 'sugars_100g')).toBe(false);
+  });
+  it('all unknown crowns nobody', () => {
+    expect(winners([{}, {}]).protein_100g).toBe(-1);
+  });
+});
+
+describe('fingerprint', () => {
+  it('scales known values and caps at the rim', () => {
+    const fp = fingerprint({ protein_100g: 80, sugars_100g: 0, sodium_mg_100g: 600 });
+    const byField = Object.fromEntries(fp.spokes.map((s) => [s.field, s]));
+    expect(byField.protein_100g.share).toBe(1);
+    expect(byField.sodium_mg_100g.share).toBe(0.5);
+    expect(byField.sugars_100g.known).toBe(true);
+  });
+  it('marks unknown spokes instead of drawing them as zero', () => {
+    const fp = fingerprint({ protein_100g: 20 });
+    expect(fp.spokes.find((s) => s.field === 'fiber_100g').known).toBe(false);
+    expect(fp.spokes.find((s) => s.field === 'fiber_100g').value).toBeNull();
+  });
+  it('halves red-flag scales for liquids (per 100 ml)', () => {
+    const solid = fingerprint({ sugars_100g: 11.25 });
+    const liquid = fingerprint({ sugars_100g: 11.25 }, { liquid: true });
+    const share = (fp) => fp.spokes.find((s) => s.field === 'sugars_100g').share;
+    expect(share(liquid)).toBe(2 * share(solid));
+  });
+  it('draws a doubtful value as unknown, not as a real 0', () => {
+    const fp = fingerprint({ sodium_mg_100g: 0, dq_warnings: ['implausible_low_sodium'] });
+    expect(fp.spokes.find((s) => s.field === 'sodium_mg_100g').known).toBe(false);
+  });
+  it('always yields five points', () => {
+    expect(fingerprint({}).points.split(' ')).toHaveLength(5);
+  });
+});

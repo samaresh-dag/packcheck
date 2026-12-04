@@ -535,7 +535,6 @@ code,expected_category,label_set,note
 9909415470174,Ghee,holdout,
 8904004416602,Lassi,holdout,
 8908013172887,Ready-to-Drink Shakes,holdout,
-0908449459154,Breads,holdout,
 8906010090739,Cheese,holdout,
 8906020580565,Curd,holdout,
 8906032019206,Noodles,holdout,ambiguous: no name; OFF tags noodles + pastas

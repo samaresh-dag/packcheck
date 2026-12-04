@@ -54,7 +54,12 @@ normalised as (
         round(coalesce(sodium_g_100g * 1000, salt_100g * 400), 3) as sodium_mg_100g,  -- round: 0.35*1000 = 350.00000000000006
         -- Postgres has CHECK (nova_group between 1 and 4); out-of-range becomes unknown + warning
         case when nova_raw between 1 and 4 then nova_raw end as nova_group,
-        to_timestamp(modified_epoch) as source_modified_at
+        to_timestamp(modified_epoch) as source_modified_at,
+        -- fibre that can't fit next to the protein and fat (e.g. 65 g protein + 63 g fibre, or an
+        -- oil with 100 g fat + 21 g fibre). Labels list carbs with or without fibre, so fibre may
+        -- legitimately exceed carbs; it may not push the total past 105 g.
+        coalesce(round(coalesce(protein_100g, 0) + coalesce(fat_100g, 0) + fiber_100g, 6) > 105, false)
+            as fibre_breaks_balance
     from typed
 ),
 
@@ -71,6 +76,12 @@ ruled as (
                 least(protein_100g, carbs_100g, fat_100g, fiber_100g, sugars_100g, sat_fat_100g, trans_fat_100g, sodium_g_100g, salt_100g) < 0
                 or greatest(protein_100g, carbs_100g, fat_100g, fiber_100g, sugars_100g, sat_fat_100g, trans_fat_100g, sodium_g_100g, salt_100g) > 100
                 then 'macro_out_of_range'
+            -- mass balance (M6): 100 g of food can't hold more than ~100 g of protein + fat + carbs
+            -- (+5 g for rounding). Only the core macros decide: when they fit and the fibre alone
+            -- breaks the balance, the fibre is the wrong number, so it becomes unknown below and the
+            -- product stays (M6 review: oils with a bogus fibre value were being hidden).
+            when round(coalesce(protein_100g, 0) + coalesce(fat_100g, 0) + coalesce(carbs_100g, 0), 6) > 105
+                then 'macro_sum_exceeds_100'
             -- +10 absolute slack: 0-kcal tea with 0.1 g protein is fine (CLAUDE.md gotcha)
             -- rounded: in floating point 1.15 * 100 + 10 = 124.99999999999999, so a label exactly
             -- on the boundary (31.25 g protein, 100 kcal) would be rejected
@@ -103,7 +114,7 @@ select
     protein_100g,
     carbs_100g,
     fat_100g,
-    fiber_100g,
+    case when fibre_breaks_balance then null else fiber_100g end as fiber_100g,  -- unknown, never kept wrong
     sugars_100g,
     sodium_mg_100g,
     sat_fat_100g,
@@ -122,7 +133,8 @@ select
         case when sugars_100g > carbs_100g + 1 then 'sugars_exceed_carbs' end,
         case when sat_fat_100g > fat_100g + 0.5 then 'sat_fat_exceeds_fat' end,
         -- labels may list carbs excluding fibre, so this is only a warning (DESIGN §6.4)
-        case when fiber_100g > carbs_100g + 1 then 'fiber_exceeds_carbs' end
+        case when fiber_100g > carbs_100g + 1 then 'fiber_exceeds_carbs' end,
+        case when fibre_breaks_balance then 'fibre_breaks_mass_balance' end
     ], w -> w is not null) as dq_warnings,
     case
         when rule_violation = 'missing_barcode' then rule_violation

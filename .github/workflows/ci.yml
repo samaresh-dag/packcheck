@@ -58,3 +58,41 @@ jobs:
           PACKCHECK_DATA_DIR: ${{ runner.temp }}/data
           PACKCHECK_DUCKDB_PATH: ${{ runner.temp }}/packcheck.duckdb
         run: scripts/dbt.sh build
+
+  # M6: the web app. Unit tests, the real production build in phone-sized Chromium against a
+  # mocked Supabase (incl. an axe accessibility scan), then Lighthouse enforcing QUALITY_BAR M6:
+  # Performance and Accessibility >= 90 on mobile.
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install (locked)
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Browser tests (phone width, axe)
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+
+      - name: Lighthouse (Performance and Accessibility >= 90)
+        env:
+          VITE_SUPABASE_URL: http://mock.supabase.test
+          VITE_SUPABASE_KEY: ci-placeholder
+        # `npm run build` also runs scripts/check-bundle.mjs: no service-role JWT, secret key or
+        # credentialed DB URL may reach dist/ (the same check runs in the Cloudflare build)
+        run: npm run build && npm run lhci
+

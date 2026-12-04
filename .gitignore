@@ -33,3 +33,8 @@ web/dist/
 
 # dbt anonymous-usage id (per machine)
 transform/.user.yml
+
+# Web test artefacts
+web/.lighthouseci/
+web/test-results/
+web/playwright-report/

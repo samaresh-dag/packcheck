@@ -14,7 +14,9 @@ with products as (
         c.aisle,
         c.is_liquid,
         c.min_sugars_100g,
-        c.sugar_floor_exempt_pattern
+        c.sugar_floor_exempt_pattern,
+        c.min_sodium_mg_100g,
+        c.sodium_floor_exempt_pattern
     from {{ ref('silver_products') }} as s
     inner join {{ ref('gold_product_categories') }} as g on s.code = g.code
     inner join {{ ref('categories') }} as c on g.category = c.category
@@ -39,7 +41,15 @@ thresholds as (
             sugars_100g < min_sugars_100g
             and not coalesce(regexp_matches(name_text, sugar_floor_exempt_pattern), false),
             false
-        ) as sugar_implausible
+        ) as sugar_implausible,
+        -- Same idea for salt (M6): Wai Wai noodles, Haldiram bhujia and Heinz ketchup labelled
+        -- 0 mg sodium would top a lowest-sodium sort. Exempt by name what is genuinely unsalted
+        -- (idiyappam, vinegar, unsalted butter); plain makhana's shelf has no floor at all.
+        coalesce(
+            sodium_mg_100g < min_sodium_mg_100g
+            and not coalesce(regexp_matches(name_text, sodium_floor_exempt_pattern), false),
+            false
+        ) as sodium_implausible
     from products
 ),
 
@@ -49,7 +59,7 @@ flagged as (
         -- fixed order in every list, so row_hash is stable
         list_filter([
             case when sugars_100g > sugar_high_g and not sugar_implausible then 'high_sugar' end,
-            case when sodium_mg_100g > sodium_high_mg then 'high_sodium' end,
+            case when sodium_mg_100g > sodium_high_mg and not sodium_implausible then 'high_sodium' end,
             case when sat_fat_100g > sat_fat_high_g then 'high_sat_fat' end,
             case when nova_group = 4 then 'ultra_processed' end,
             case when has_palm_tag then 'contains_palm_oil' end,
@@ -58,7 +68,7 @@ flagged as (
         ], f -> f is not null) as red_flags,
         list_filter([
             case when sugars_100g is null or sugar_implausible then 'high_sugar' end,
-            case when sodium_mg_100g is null then 'high_sodium' end,
+            case when sodium_mg_100g is null or sodium_implausible then 'high_sodium' end,
             case when sat_fat_100g is null then 'high_sat_fat' end,
             case when nova_group is null then 'ultra_processed' end,
             -- 'may contain', 'content unknown' and no tag at all are all unknown, never clean
@@ -75,7 +85,8 @@ flagged as (
         list_concat(
             dq_warnings,
             case when rerouted_above_liquid_cap then ['liquid_kcal_above_cap'] else [] end,
-            case when sugar_implausible then ['implausible_low_sugar'] else [] end
+            case when sugar_implausible then ['implausible_low_sugar'] else [] end,
+            case when sodium_implausible then ['implausible_low_sodium'] else [] end
         ) as all_dq_warnings
     from thresholds
 ),

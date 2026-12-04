@@ -1,0 +1,26 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+
+describe('Cloudflare _headers', () => {
+  const headers = read('../../public/_headers');
+  const csp = headers.match(/Content-Security-Policy: (.*)/)[1];
+
+  it("allows index.html's inline script by its exact hash (edit one, update the other)", () => {
+    const script = read('../../index.html').match(/<script>([\s\S]*?)<\/script>/)[1];
+    const hash = createHash('sha256').update(script).digest('base64');
+    expect(csp).toContain(`'sha256-${hash}'`);
+  });
+
+  it('only talks to our own origin and Supabase', () => {
+    expect(csp).toMatch(/connect-src 'self' https:\/\/\*\.supabase\.co;/);
+    expect(csp).not.toContain("'unsafe-eval'");
+    expect(csp).toContain("frame-ancestors 'none'");
+  });
+
+  it('lets only this site use the camera (barcode scanning)', () => {
+    expect(headers).toContain('Permissions-Policy: camera=(self)');
+  });
+});

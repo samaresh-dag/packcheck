@@ -1,0 +1,124 @@
+// One product: fingerprint (tap a spoke), rank sticker (tap: peels back to show the shelf's #1),
+// per-100 g / per-serving facts with N/A for anything missing, and the "help fill it in" link.
+import { addToCompare } from '../main.js';
+import { leaderboard, product as getProduct, productRank } from '../api.js';
+import { NA, NUTRIENTS, SORTS, doubtful, esc, formatValue, perServing } from '../lib.js';
+import {
+  errorBox, fingerprintSvg, flagBadges, loading, notFoundText, productHref, shelfHref, wireFlips,
+} from '../ui.js';
+
+const OFF = (code) => `https://in.openfoodfacts.org/product/${encodeURIComponent(code)}`;
+
+export async function render(main, { segment: code, query }) {
+  main.innerHTML = `<div class="wrap">${loading('the product')}</div>`;
+  let p;
+  try {
+    p = await getProduct(code);
+  } catch (err) {
+    main.innerHTML = `<div class="wrap">${errorBox(err)}</div>`;
+    return;
+  }
+  if (!p) {
+    main.innerHTML = `<div class="wrap"><h1 class="sr-only">Product not found</h1>
+      <div class="empty">${notFoundText(code)}</div></div>`;
+    return;
+  }
+  const perServingMode = Boolean(query.get('per') === 'serving' && p.serving_quantity_g);
+  main.innerHTML = `<div class="wrap">
+    ${header(p)}
+    <section class="print-card" aria-labelledby="fp-h">
+      <h2 id="fp-h" class="sr-only">Nutrient fingerprint</h2>
+      ${fingerprintSvg(p)}
+      <p class="fp-readout" aria-live="polite" id="readout">Tap a point to read it</p>
+      <div id="rank-slot"></div>
+    </section>
+    <div id="peel-slot"></div>
+    ${facts(p, perServingMode)}
+    <div class="actions">
+      <button type="button" class="btn primary" id="add-compare">+ Compare</button>
+      <a class="btn" href="${OFF(p.code)}" rel="noopener">On Open Food Facts ↗</a>
+    </div>
+  </div>`;
+  wireFlips(main);
+  wireSpokes(main);
+  main.querySelector('#add-compare').addEventListener('click', (e) => {
+    addToCompare(p.code, p.name);
+    e.currentTarget.textContent = 'Added ✓';
+  });
+  if (!p.is_incomplete && p.category !== 'Other') await showRank(main, p);
+}
+
+function header(p) {
+  return `<p class="crumbs"><a href="#/">Home</a> <span aria-hidden="true">→</span>
+      ${p.category === 'Other' ? '<span>Unranked</span>' : `<a href="${shelfHref(p.category)}">${esc(p.category)}</a>`}
+      ${p.category_source === 'name_rule' ? '<span class="badge warn" title="Shelf picked from the product name">auto-shelved</span>' : ''}</p>
+    <p class="brand">${esc(p.brand ?? 'Unknown brand')}</p>
+    <h1 class="product-title">${esc(p.name)}</h1>
+    ${flagBadges(p)}
+    ${p.is_incomplete ? `<div class="incomplete-box"><strong>This label is missing protein or calories</strong>, so it isn't ranked.
+      Anyone can add the numbers from the pack on Open Food Facts; they reach PackCheck the next day.
+      <p style="margin:10px 0 0"><a class="btn primary" href="${OFF(p.code)}" rel="noopener">Help fill this in on OFF ↗</a></p></div>` : ''}`;
+}
+
+/** Per-100 g (or ml) / per-serving facts. Missing is N/A; a doubtful value says so in place. */
+function facts(p, perServingMode) {
+  const per = p.is_liquid ? '100 ml' : '100 g';
+  const href = productHref(p.code);
+  const servingToggle = p.serving_quantity_g
+    ? `<a class="pill ${perServingMode ? 'dark' : ''}" href="${href}?per=serving" aria-current="${perServingMode}">Per serving (${esc(formatValue(p.serving_quantity_g, p.is_liquid ? 'ml' : 'g'))})</a>`
+    : '<span class="pill" aria-disabled="true">Per serving: N/A</span>';
+  const cells = NUTRIENTS.map((n) => {
+    const raw = perServingMode ? perServing(p[n.field], p.serving_quantity_g) : p[n.field];
+    const shown = formatValue(raw, n.unit);
+    const doubt = doubtful(p, n.field) ? '<small class="doubt">doubtful: label value looks wrong</small>' : '';
+    return `<div><dt>${esc(n.label)}</dt><dd class="${shown === NA || doubt ? 'na' : ''}">${esc(shown)}${doubt}</dd></div>`;
+  }).join('');
+  const notes = p.dq_warnings?.length ? ` · data notes: ${esc(p.dq_warnings.join(', ').replaceAll('_', ' '))}` : '';
+  return `<div class="unit-toggle" role="group" aria-label="Show values">
+      <a class="pill ${perServingMode ? '' : 'dark'}" href="${href}" aria-current="${!perServingMode}">Per ${per}</a>
+      ${servingToggle}
+    </div>
+    <dl class="facts">${cells}</dl>
+    <p class="note">${perServingMode ? `Per serving: ${esc(p.serving_size ?? '')}` : `Per ${per}`} · Source: Open Food Facts${notes}</p>`;
+}
+
+function wireSpokes(main) {
+  const readout = main.querySelector('#readout');
+  main.querySelectorAll('.fp-spoke').forEach((g) => {
+    const show = () => { readout.textContent = g.getAttribute('aria-label'); };
+    g.addEventListener('click', show);
+    g.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); }
+    });
+  });
+}
+
+async function showRank(main, p) {
+  let rank;
+  try {
+    rank = await productRank(p.code);
+  } catch {
+    return; // the rank is a bonus; the page is complete without it
+  }
+  if (!rank) return; // a shelf with no default sort (Ghee): no rank to show
+  const s = SORTS[rank.sort];
+  const label = s.label.toLowerCase();
+  const slot = main.querySelector('#rank-slot');
+  slot.innerHTML = `<button type="button" class="rank-sticker" aria-expanded="false" aria-controls="peel-slot">
+    #${rank.rank}<small>of ${Number(rank.ranked).toLocaleString('en-IN')} · ${esc(label)}</small></button>`;
+  slot.querySelector('button').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', String(open));
+    const peel = main.querySelector('#peel-slot');
+    if (!open) { peel.innerHTML = ''; return; }
+    if (Number(rank.rank) === 1) { peel.innerHTML = '<div class="peel">This is the #1 on the shelf.</div>'; return; }
+    try {
+      const [best] = await leaderboard(p.category, rank.sort, { maxRows: 1 });
+      peel.innerHTML = `<div class="peel">#1 on ${esc(p.category)} by ${esc(label)}:
+        <a href="${productHref(best.code)}">${esc(best.name)}</a> (${esc(formatValue(best[s.field], s.unit))})</div>`;
+    } catch (err) {
+      peel.innerHTML = errorBox(err);
+    }
+  });
+}
