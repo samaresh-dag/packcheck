@@ -1,0 +1,106 @@
+name: etl
+
+# The production pipeline (DESIGN §10): OFF export -> Bronze -> Silver/Gold -> Write-Audit-Publish.
+# A red run means status failed_audit or error; GitHub emails on failed scheduled runs.
+
+on:
+  schedule:
+    # OFF regenerates the export ~10:00 UTC. :17 avoids the top-of-hour queue for cron jobs.
+    - cron: "17 12 * * *"
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: "Backfill: a Bronze snapshot file name, e.g. india_raw_2026-11-29.parquet (empty = normal daily run)"
+        type: string
+        default: ""
+      allow_older:
+        description: "Allow publishing a snapshot older than live data (rollback)"
+        type: boolean
+        default: false
+      accept_row_delta:
+        description: "OFF really changed >20% of rows: record row_count_delta as warn"
+        type: boolean
+        default: false
+      force:
+        description: "Download even if the export is unchanged since the last publish"
+        type: boolean
+        default: false
+
+concurrency:
+  group: etl
+  cancel-in-progress: false  # never kill a run mid-publish; a second run waits its turn
+
+permissions:
+  contents: write  # Bronze snapshots go to GitHub Releases
+  actions: write   # keepalive: re-enable this workflow so GitHub doesn't pause the cron
+
+jobs:
+  etl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PACKCHECK_DATA_DIR: ${{ github.workspace }}/data
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install (locked, no dev tools)
+        run: uv sync --locked --no-dev
+
+      # Inputs reach the shell only through env vars, never ${{ }} inside run: (no injection).
+      - name: Fetch backfill snapshot
+        if: inputs.snapshot
+        env:
+          SNAPSHOT: ${{ inputs.snapshot }}
+        run: scripts/bronze_release.sh download "$SNAPSHOT"
+
+      # Daily runs: put recently archived snapshots back on disk, so extract's immutability
+      # guard can refuse a different dump that claims an already-archived date.
+      - name: Prefetch recent Bronze snapshots
+        if: ${{ !inputs.snapshot }}
+        run: scripts/bronze_release.sh prefetch 3
+
+      - name: Run pipeline
+        env:
+          PACKCHECK_DB_URL: ${{ secrets.PACKCHECK_DB_URL }}
+          SNAPSHOT: ${{ inputs.snapshot }}
+          ALLOW_OLDER: ${{ inputs.allow_older }}
+          ACCEPT_ROW_DELTA: ${{ inputs.accept_row_delta }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [[ -z "$PACKCHECK_DB_URL" ]]; then
+            echo "::error::Repository secret PACKCHECK_DB_URL is not set (CLAUDE.md, M5 setup)"
+            exit 1
+          fi
+          args=(--init-schema)
+          if [[ -n "$SNAPSHOT" ]]; then
+            args+=(--snapshot "$PACKCHECK_DATA_DIR/bronze/$SNAPSHOT")
+          else
+            args+=(--download)
+          fi
+          if [[ "$ALLOW_OLDER" == "true" ]]; then args+=(--allow-older); fi
+          if [[ "$ACCEPT_ROW_DELTA" == "true" ]]; then args+=(--accept-row-delta); fi
+          if [[ "$FORCE" == "true" ]]; then args+=(--force); fi
+          code=0
+          uv run python -m pipeline.run "${args[@]}" > "$RUNNER_TEMP/result.json" || code=$?
+          {
+            echo "### PackCheck run"
+            echo '```json'
+            cat "$RUNNER_TEMP/result.json" 2>/dev/null || echo "(no result: the run raised, see log)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+
+      # Also after a failed audit: the snapshot is the evidence. Never on a backfill (it came
+      # from a release already).
+      - name: Archive Bronze snapshot
+        if: always() && !inputs.snapshot
+        run: scripts/bronze_release.sh upload
+
+      - name: Keep the schedule alive
+        if: always() && github.event_name == 'schedule'
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/etl.yml/enable"

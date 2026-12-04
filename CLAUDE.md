@@ -5,7 +5,7 @@ Compares Indian packaged foods **only within the same category** (milk vs. milk,
 **Full design (architecture, data rules, schema, DQ gates, decision log): [docs/DESIGN.md](docs/DESIGN.md).** Read it before changing the pipeline or the schema. After Milestone 1, `sql/schema.sql` is the schema source of truth.
 
 ## Why this project exists (this shapes every tradeoff)
-1. **Primary:** a public portfolio piece for **Data Engineer roles at big tech**. Favour visible data-engineering rigour (correctness, idempotency, DQ gates, observability, tests, documented tradeoffs) over UI polish.
+1. **Primary:** a public portfolio piece for **Data Engineer roles at big tech**. Favour visible data-engineering rigour (correctness, idempotency, DQ gates, observability, tests, documented tradeoffs) in the pipeline (M0–M5). The **website (M6) is the public face** and must match the look and feel of [Awwwards food & drink sites](https://www.awwwards.com/inspiration_search/food-drink/), while staying fast on phones, accessible and free to host.
 2. **Secondary:** daily use for me and a few friends. It may go public later (v2), so keep the schema clean, but build **no auth or user accounts** in v1.
 
 ## Non-negotiable product rules
@@ -42,11 +42,11 @@ OFF export ─► Extract (India filter) ─► BRONZE parquet (dated, immutable
 ## Repo layout
 ```text
 PackCheck/
-├── .github/workflows/ci.yml   # lint + pytest (with postgres:17) + dbt build on every PR/push
-├── pipeline/                  # Python package: config.py, extract.py (Bronze), load.py (WAP gates + publish), run.py (orchestrator)
+├── .github/workflows/         # ci.yml (lint, pytest + postgres:17, dbt build on every PR/push); etl.yml (daily production run, M5)
+├── pipeline/                  # Python package: config.py, download.py, extract.py (Bronze), load.py (WAP gates + publish), run.py (orchestrator)
 ├── transform/                 # dbt project: seeds/ (taxonomy + golden labels), models/{silver,gold}, macros/, tests/
 ├── tests/                     # pytest; fixtures/off_sample.tsv (763 real OFF rows: edge cases + golden set), sql/ (role shim)
-├── scripts/                   # make_fixture.py, test_db.sh
+├── scripts/                   # make_fixture.py, test_db.sh, dbt.sh, bronze_release.sh
 ├── spike/                     # M0 profiling (kept as evidence)
 ├── sql/schema.sql             # serving schema, source of truth
 ├── docs/                      # DESIGN.md, QUALITY_BAR.md, spikes/
@@ -64,6 +64,9 @@ Keep these current as modules land.
 - dbt: `scripts/dbt.sh build` (Silver/Gold read the newest `data/bronze/*.parquet`, so run the extract first; backfill: `PACKCHECK_BRONZE_PATH=data/bronze/<file> scripts/dbt.sh build`). After adding a column to a seed CSV: `scripts/dbt.sh seed --full-refresh --select <seed>` (dbt otherwise reloads into the old table shape)
 - Extract Bronze (M2): `uv run python -m pipeline.extract` → `data/bronze/india_raw_<date>.parquet` (~45 s, < 1 GB RAM; `--force` replaces a same-date snapshot from a different dump)
 - Rebuild fixture: `uv run python -m scripts.make_fixture`
+- Daily run as CI does it (M5): `PACKCHECK_DB_URL=... uv run python -m pipeline.run --init-schema --download` (HEAD first: `skipped_unchanged` if the export is the last published one; `--force` downloads anyway)
+- Bronze archive (M5): `scripts/bronze_release.sh upload` / `scripts/bronze_release.sh download india_raw_<date>.parquet` (GitHub Releases `bronze-YYYY-MM`; needs `gh` auth)
+- Production (M5): Actions → etl → Run workflow (inputs: `snapshot` for a backfill, `allow_older`, `accept_row_delta`, `force`). One-time setup: repository secret `PACKCHECK_DB_URL` = Supabase **Session pooler** URI (port 5432; the direct URL is IPv6-only)
 - Full run (M4): `PACKCHECK_DB_URL=<postgres url> uv run python -m pipeline.run` (extract → dbt → Write-Audit-Publish; `--init-schema` applies `sql/schema.sql` first; exit 1 unless published). Backfill: `--snapshot data/bronze/<file>`; replaying an older snapshot than live needs `--allow-older`; a genuine >20% row change needs `--accept-row-delta`. Local DB: `eval "$(scripts/test_db.sh start)"`, create a database, then load `tests/sql/supabase_roles.sql` into it once
 - M0 spike: `uv run spike/profile_off.py`
 - Web dev server: TBD (M6)
@@ -84,7 +87,7 @@ Keep these current as modules land.
 - [x] **M3 Transform:** dbt Silver/Gold models, quarantine, flags, plus dbt tests and pytest unit tests (kJ salvage, sodium g→mg, liquid vs. solid thresholds, unknown flags, taxonomy priority).
 - [x] **M4 Load:** WAP: staging → audit gates → atomic publish, soft deletes, `etl_runs` / `dq_results`. Idempotent re-runs.
 - [ ] **M5 Schedule:** `etl.yml` with secrets, cron, and a backfill input.
-- [ ] **M6 Web:** search/scan, leaderboard, comparator, **Data Health page**, "help fill this in on OFF" link on incomplete products, OFF attribution plus disclaimer. Deploy to Cloudflare Pages.
+- [ ] **M6 Web:** search/scan, leaderboard, comparator, **Data Health page**, "help fill this in on OFF" link on incomplete products, OFF attribution plus disclaimer. Design bar: Awwwards food & drink level (study the references, propose a visual direction for approval before building; ask before adding any animation/UI library). Deploy to Cloudflare Pages.
 - [ ] **M7 Stretch:** SCD2 reformulation tracker → publish the Gold dataset → LLM category labels (reviewed seed, see DESIGN.md §12) → read OFF nutrition-label photos and contribute values back to OFF. OFF delta incremental loads are deferred (decision log).
 
 ## Working rules for Claude

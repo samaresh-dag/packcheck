@@ -7,6 +7,7 @@ fault it needs: a duplicate barcode, a missing shelf, a dropped product, a newer
 
 from __future__ import annotations
 
+import gzip
 import shutil
 from collections.abc import Iterator
 from datetime import timedelta
@@ -17,7 +18,7 @@ import duckdb
 import psycopg
 import pytest
 
-from pipeline import load, run
+from pipeline import download, load, run
 from pipeline.config import Settings
 from pipeline.extract import extract
 from tests.conftest import FIXTURE_TSV, ROOT
@@ -598,3 +599,148 @@ def test_crash_mid_publish_rolls_everything_back(
 def test_dbt_check_refuses_a_build_without_tests() -> None:
     with pytest.raises(run.DbtBuildError, match="no data tests"):
         run.dbt_check(_results(("model.packcheck.gold_products", "success")))
+
+
+# --------------------------------------------------------------------------- M5: skip unchanged
+
+
+class FakeOFF:
+    """Stands in for the OFF server: HEAD returns `version`; GET writes the gzipped fixture."""
+
+    def __init__(self, version: str) -> None:
+        self.version, self.gets = version, 0
+
+    def head(self, _url: str) -> download.Remote:
+        return download.Remote(self.version, 123)
+
+    def download(self, _url: str, dest: Path, **_: Any) -> download.Download:
+        self.gets += 1
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(gzip.compress(FIXTURE_TSV.read_bytes(), mtime=0))  # same bytes each GET
+        return download.Download(dest, self.version, dest.stat().st_size, 1.5)
+
+
+@pytest.fixture
+def off(monkeypatch: pytest.MonkeyPatch) -> FakeOFF:
+    fake = FakeOFF('"v1"')
+    monkeypatch.setattr(download, "head", fake.head)
+    monkeypatch.setattr(download, "download", fake.download)
+    return fake
+
+
+def test_unchanged_export_is_skipped_without_downloading(
+    db: str, settings: Settings, off: FakeOFF, built: tuple[Path, Path]
+) -> None:
+    today = snapshot_day(built[1])
+    _, first = run.run(settings, db, fetch=True, today=today)
+    assert first.status == "published" and off.gets == 1
+    live = physical(db)
+    run_id, second = run.run(settings, db, fetch=True, today=today)
+    assert second.status == "skipped_unchanged" and off.gets == 1  # no second download
+    assert physical(db) == live
+    r = run_row(db, run_id)
+    assert (r["status"], r["source_etag"], r["finished_at"] is not None) == (
+        "skipped_unchanged",
+        '"v1"',
+        True,
+    )
+    assert checks(db, run_id) == {"source_freshness": "pass"}  # only the stall check ran
+
+
+def test_download_is_measured(db: str, settings: Settings, off: FakeOFF) -> None:
+    run_id, _ = run.run(settings, db, fetch=True, today=None)
+    r = run_row(db, run_id)
+    assert r["source_etag"] == '"v1"' and r["source_bytes"] > 0 and r["download_seconds"] == 1.5
+
+
+@pytest.mark.parametrize(
+    ("history", "force", "downloads"),
+    [
+        ([], False, True),  # first run ever
+        ([("published", '"v0"')], False, True),  # OFF published a new export
+        ([("published", '"v1"')], True, True),  # forced
+        # last attempt at v1 failed: retry it (the fix may be in our code)
+        ([("published", '"v0"'), ("failed_audit", '"v1"')], False, True),
+        ([("published", '"v1"'), ("error", '"v2"')], False, False),  # v1 is still live
+    ],
+)
+def test_skip_compares_with_the_last_published_export(
+    db: str,
+    settings: Settings,
+    off: FakeOFF,
+    monkeypatch: pytest.MonkeyPatch,
+    history: list[tuple[str, str]],
+    force: bool,
+    downloads: bool,
+) -> None:
+    for i, (status, etag) in enumerate(history):
+        q_exec(
+            db,
+            "insert into etl_runs (run_id, started_at, finished_at, status, source_etag) values"
+            f" (gen_random_uuid(), now() - interval '{10 - i} hours',"
+            f" now() - interval '{10 - i} hours', '{status}', '{etag}')",
+        )
+
+    def stop(*_: Any, **__: Any) -> None:
+        raise RuntimeError("download started")
+
+    monkeypatch.setattr(download, "download", stop)
+    if downloads:
+        with pytest.raises(RuntimeError, match="download started"):
+            run.run(settings, db, fetch=True, force=force)
+    else:
+        assert run.run(settings, db, fetch=True)[1].status == "skipped_unchanged"
+
+
+def test_a_stalled_export_turns_the_skip_red(
+    db: str, settings: Settings, off: FakeOFF, built: tuple[Path, Path]
+) -> None:
+    """OFF stops publishing: day 1-3 are quiet skips, day 4 must email someone."""
+    day0 = snapshot_day(built[1])
+    run.run(settings, db, fetch=True, today=day0)
+    _, quiet = run.run(settings, db, fetch=True, today=day0 + timedelta(days=run.STALL_DAYS))
+    assert quiet.status == "skipped_unchanged" and run.exit_code(quiet) == 0
+    run_id, stalled = run.run(
+        settings, db, fetch=True, today=day0 + timedelta(days=run.STALL_DAYS + 1)
+    )
+    assert stalled.status == "skipped_unchanged" and run.exit_code(stalled) == 1
+    assert checks(db, run_id) == {"source_freshness": "fail"}
+
+
+def test_a_rollback_is_not_undone_by_the_next_daily_run(
+    db: str, settings: Settings, off: FakeOFF, built: tuple[Path, Path], tmp_path: Path
+) -> None:
+    bronze, wh_path = built
+    day0 = snapshot_day(wh_path)
+    _, first = run.run(settings, db, fetch=True, today=day0)  # today's (bad) export, v1
+    assert first.status == "published"
+    # roll back to the same Bronze (stands in for an older good one): pins v1 as handled
+    rb_id, rollback = run.run(settings, db, snapshot=bronze, allow_older=True, today=day0)
+    assert rollback.status == "published" and run_row(db, rb_id)["source_etag"] == '"v1"'
+    _, next_day = run.run(settings, db, fetch=True, today=day0)
+    assert next_day.status == "skipped_unchanged" and off.gets == 1  # v1 not reloaded
+    off.version = '"v2"'  # OFF publishes a new export: loaded as usual
+    _, later = run.run(settings, db, fetch=True, today=day0)
+    assert later.status == "published" and off.gets == 2
+
+
+@pytest.mark.parametrize(
+    ("status", "check_status", "code"),
+    [
+        ("published", "pass", 0),
+        ("published", "warn", 0),
+        ("skipped_unchanged", "pass", 0),
+        ("skipped_unchanged", "fail", 1),
+        ("failed_audit", "fail", 1),
+    ],
+)
+def test_exit_code_is_the_red_green_contract(status: str, check_status: str, code: int) -> None:
+    outcome = load.LoadOutcome(status, (load.Check("x", check_status),), None)
+    assert run.exit_code(outcome) == code
+
+
+def test_db_connection_survives_idle_stages() -> None:
+    """Azure NAT drops idle TCP after ~4 min; download + extract + dbt idle the connection."""
+    opts = run.CONNECT_OPTIONS
+    assert opts["keepalives"] == 1 and opts["keepalives_idle"] < 240
+    assert opts["connect_timeout"] > 0

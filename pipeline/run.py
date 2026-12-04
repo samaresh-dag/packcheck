@@ -1,12 +1,14 @@
 """One pipeline run: extract -> dbt build -> Write-Audit-Publish, recorded in etl_runs.
 
-    uv run python -m pipeline.run                                   # daily: data/raw -> live
+    uv run python -m pipeline.run --download                        # daily (etl.yml)
+    uv run python -m pipeline.run                                   # local: data/raw -> live
     uv run python -m pipeline.run --snapshot data/bronze/<file>     # backfill: skip extract
 
 The etl_runs row opens before the first stage, so a failure anywhere (download, extract, dbt,
-load) leaves a row: 'published', 'failed_audit' (a gate or dbt data test said no) or 'error'.
+load) leaves a row: 'published', 'skipped_unchanged' (OFF hasn't published a new export),
+'failed_audit' (a gate or dbt data test said no) or 'error'.
 Env: PACKCHECK_DB_URL, a direct or session-mode Postgres URL (a secret: never logged).
-Exit code: 0 published, 1 otherwise.
+Exit code: 0 published or skipped, 1 otherwise (a red workflow run, and GitHub emails).
 """
 
 from __future__ import annotations
@@ -20,18 +22,30 @@ import sys
 import tempfile
 import uuid
 from dataclasses import asdict
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
 import psycopg
 
-from pipeline import load
+from pipeline import download, load
 from pipeline.config import ROOT, Settings, load_settings
 from pipeline.extract import extract, peak_rss_mib
 
 log = logging.getLogger(__name__)
 DBT = ROOT / "scripts" / "dbt.sh"
+STALL_DAYS = 3  # export unchanged this long => OFF stopped publishing: a red run, not a green skip
+# The connection idles for minutes during download/extract/dbt. Azure (GitHub runners) NAT drops
+# idle TCP flows after ~4 min without telling either side; keepalives every 30 s keep it open,
+# and with it the session's advisory lock.
+CONNECT_OPTIONS = {
+    "autocommit": True,
+    "connect_timeout": 30,
+    "keepalives": 1,
+    "keepalives_idle": 30,
+    "keepalives_interval": 10,
+    "keepalives_count": 5,
+}
 
 
 class DbtBuildError(load.LoadError):
@@ -98,6 +112,63 @@ def dbt_build(bronze: Path, warehouse: Path) -> load.Check:
     return check
 
 
+def last_published_version(conn: psycopg.Connection) -> str | None:
+    row = conn.execute(
+        "select source_etag from public.etl_runs where status = 'published'"
+        " order by finished_at desc limit 1"
+    ).fetchone()
+    return row[0] if row else None
+
+
+def fetch_export(
+    conn: psycopg.Connection, run_id: str, settings: Settings, *, force_download: bool
+) -> Path | None:
+    """HEAD first: if OFF's export is the one last published, skip the 1.5 GB download.
+
+    Compared with the last *published* run only: after a failed audit or an error the same
+    export is retried, because the fix may have been in our code.
+    """
+    remote = download.head(settings.source_url)
+    if not force_download and remote.version and remote.version == last_published_version(conn):
+        log.info("export unchanged (%s): skipping", remote.version)
+        load.update_run(conn, run_id, source_etag=remote.version)
+        return None
+    got = download.download(settings.source_url, settings.raw_csv)
+    load.update_run(
+        conn,
+        run_id,
+        source_etag=got.version,
+        source_bytes=got.bytes,
+        download_seconds=got.seconds,
+    )
+    log.info("downloaded %.0f MiB in %.0f s", got.bytes / (1 << 20), got.seconds)
+    return got.path
+
+
+def check_stalled_export(conn: psycopg.Connection, today: date) -> load.Check:
+    """On a skip: a quiet day is fine, but an export frozen for days means OFF stopped publishing.
+
+    Without this, every skipped day is a green run and nobody hears the data going stale.
+    """
+    live = conn.execute("select max(last_seen_at) from public.products").fetchone()[0]
+    age = (today - live.astimezone(UTC).date()).days if live else None
+    status = "fail" if age is not None and age > STALL_DAYS else "pass"
+    detail = f"export unchanged; live snapshot {live and live.astimezone(UTC).date()}"
+    return load.Check("source_freshness", status, age, STALL_DAYS, detail)
+
+
+def pin_current_export(conn: psycopg.Connection, run_id: str, settings: Settings) -> None:
+    """A rollback records OFF's *current* export version as handled.
+
+    Otherwise tomorrow's run would see a "new" export (the rollback has no ETag) and republish
+    the very data that was just rolled back. The next export OFF publishes is loaded as usual.
+    """
+    try:
+        load.update_run(conn, run_id, source_etag=download.head(settings.source_url).version)
+    except (OSError, download.DownloadError) as e:  # a rollback must not depend on OFF
+        log.warning("could not pin the current export (%s): tomorrow's run will reload it", e)
+
+
 def _stages(
     conn: psycopg.Connection,
     run_id: str,
@@ -105,14 +176,24 @@ def _stages(
     *,
     source: Path | None,
     snapshot: Path | None,
+    fetch: bool,
     force: bool,
     today: date | None,
     **gate_options: bool,
 ) -> load.LoadOutcome:
+    if snapshot is not None and not snapshot.exists():
+        raise FileNotFoundError(snapshot)
+    if snapshot is not None and gate_options.get("allow_older"):
+        pin_current_export(conn, run_id, settings)
+    if snapshot is None and fetch:
+        source = fetch_export(conn, run_id, settings, force_download=force)
+        if source is None:
+            stalled = check_stalled_export(conn, today or datetime.now(UTC).date())
+            load.record_checks(conn, run_id, [stalled])
+            load.finish_run(conn, run_id, "skipped_unchanged")
+            return load.LoadOutcome("skipped_unchanged", (stalled,), None)
     if snapshot is None:
         snapshot = extract(settings, source, force=force).snapshot
-    elif not snapshot.exists():
-        raise FileNotFoundError(snapshot)
     load.update_run(conn, run_id, source_snapshot=snapshot.stem)
     check = dbt_build(snapshot.resolve(), settings.warehouse)
     if check.status == "fail":  # Gold failed its own tests: never stage it
@@ -136,6 +217,7 @@ def run(
     *,
     source: Path | None = None,
     snapshot: Path | None = None,
+    fetch: bool = False,
     force: bool = False,
     allow_older: bool = False,
     accept_row_delta: bool = False,
@@ -144,7 +226,7 @@ def run(
 ) -> tuple[str, load.LoadOutcome]:
     """Returns (run_id, outcome). Any exception marks the run 'error' and is re-raised."""
     run_id = str(uuid.uuid4())
-    with psycopg.connect(db_url, autocommit=True) as conn:
+    with psycopg.connect(db_url, **CONNECT_OPTIONS) as conn:
         load.acquire_lock(conn)  # before any DDL: two runs must never alter tables at once
         if init_schema:
             load.apply_schema(conn)
@@ -156,6 +238,7 @@ def run(
                 settings,
                 source=source,
                 snapshot=snapshot,
+                fetch=fetch,
                 force=force,
                 today=today,
                 allow_older=allow_older,
@@ -177,7 +260,12 @@ def main(argv: list[str] | None = None) -> int:
         "--snapshot", type=Path, help="backfill: load this Bronze file, skip extract"
     )
     parser.add_argument(
-        "--force", action="store_true", help="extract: replace a same-date snapshot"
+        "--download", action="store_true", help="fetch the OFF export first (skip if unchanged)"
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="download even if unchanged, and let extract replace a same-date snapshot",
     )
     parser.add_argument(
         "--allow-older", action="store_true", help="publish a snapshot older than live (rollback)"
@@ -198,6 +286,7 @@ def main(argv: list[str] | None = None) -> int:
         db_url,
         source=args.source,
         snapshot=args.snapshot,
+        fetch=args.download,
         force=args.force,
         allow_older=args.allow_older,
         accept_row_delta=args.accept_row_delta,
@@ -214,7 +303,13 @@ def main(argv: list[str] | None = None) -> int:
             }
         )
     )
-    return 0 if outcome.status == "published" else 1
+    return exit_code(outcome)
+
+
+def exit_code(outcome: load.LoadOutcome) -> int:
+    """0 = green run. Red (1) on failed_audit, and on a skip whose export has stalled."""
+    ok = outcome.status in ("published", "skipped_unchanged")
+    return 0 if ok and all(c.status != "fail" for c in outcome.checks) else 1
 
 
 if __name__ == "__main__":

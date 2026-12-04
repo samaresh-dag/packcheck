@@ -109,9 +109,13 @@ create table if not exists public.etl_runs (
   started_at        timestamptz not null,
   finished_at       timestamptz,
   status            text not null
-                    check (status in ('running', 'published', 'failed_audit', 'error')),
+                    check (status in ('running', 'published', 'failed_audit', 'error',
+                                      'skipped_unchanged')),
   source_snapshot   text,          -- bronze snapshot name
   source_sha256     text,
+  source_etag       text,          -- OFF export's ETag; equal to the last published run's => skip
+  source_bytes      bigint,        -- downloaded export size
+  download_seconds  numeric,       -- revisit trigger for delta loads (DESIGN §12)
   countries         text[] not null default '{}',
   git_sha           text,
   rows_scanned      bigint,
@@ -127,6 +131,23 @@ create table if not exists public.etl_runs (
 -- M4 columns, for databases created before M4 (create table if not exists won't add them)
 alter table public.etl_runs add column if not exists rows_inserted integer;
 alter table public.etl_runs add column if not exists rows_updated  integer;
+-- M5: skip unchanged exports, measure the download
+alter table public.etl_runs add column if not exists source_etag      text;
+alter table public.etl_runs add column if not exists source_bytes     bigint;
+alter table public.etl_runs add column if not exists download_seconds numeric;
+-- Re-create the status CHECK only when it lacks the new value: the schema is applied on every
+-- run (M5), and an unconditional drop/add would take an exclusive lock on etl_runs each day.
+do $$
+begin
+  if not exists (select 1 from pg_constraint
+                 where conname = 'etl_runs_status_check'
+                   and pg_get_constraintdef(oid) like '%skipped_unchanged%') then
+    alter table public.etl_runs drop constraint if exists etl_runs_status_check;
+    alter table public.etl_runs add constraint etl_runs_status_check
+      check (status in ('running', 'published', 'failed_audit', 'error', 'skipped_unchanged'));
+  end if;
+end
+$$;
 
 create table if not exists public.dq_results (
   run_id     uuid not null references public.etl_runs (run_id) on delete cascade,
