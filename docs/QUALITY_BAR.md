@@ -10,6 +10,7 @@ The definition of "great" for every module. The reviewer AI grades each module a
 | Python package | Standard `src`-less package + `pyproject.toml` + `uv.lock` | Pinned, reproducible installs; `uv run` for every command |
 | Module walkthrough | The format below (§4) | Same sections every time, so modules read consistently |
 | Design decisions | `docs/DESIGN.md` §14 decision log | One row per non-obvious choice: Chosen / Over / Why |
+| Web look & feel (M6) | **[Awwwards food & drink](https://www.awwwards.com/inspiration_search/food-drink/)** sites | Bold typography, generous whitespace, purposeful motion and micro-interactions, strong food imagery; the polish must not cost speed or accessibility |
 
 ## 2. Global criteria (every module)
 
@@ -36,7 +37,7 @@ The definition of "great" for every module. The reviewer AI grades each module a
 | **M3 Transform** | Silver and Gold dbt models. Every DESIGN §6 rule is implemented and tested (dbt tests + unit tests). Reject reasons are enumerated. Tri-state flags are proven by tests with NULL inputs. **Classification precision ≥ 85% on a blind-labelled *held-out* golden set** of ≥ 100 products (checked in, enforced in CI; target 90%, lowered for v1 with evidence, see the decision log), and 0 liquid-category products above their kcal cap. |
 | **M4 Load** | WAP: a staging load, audit gates from DESIGN §9, publish in one transaction. A failing gate leaves `products` untouched (tested). A re-run of the same snapshot is a no-op. `etl_runs` / `dq_results` written. |
 | **M5 Schedule** | `etl.yml` runs green end-to-end on GitHub with secrets. The backfill input works. Failure produces a red run plus email. |
-| **M6 Web** | Search (text, barcode, camera), leaderboard, comparator, Data Health page work on mobile width. "N/A" for missing values. Attribution and disclaimer present. Only the anon key is used. Deployed URL works. |
+| **M6 Web** | Search (text, barcode, camera), leaderboard, comparator, Data Health page work on mobile width. "N/A" for missing values. Attribution and disclaimer present. Only the anon key is used. Deployed URL works. **Design:** a visual direction, benchmarked against 3+ Awwwards food & drink sites, approved by the user before the build. The finished UI holds up side-by-side with them, including products with a poor or missing photo. Mobile Lighthouse Performance ≥ 90 and Accessibility ≥ 90. Motion respects `prefers-reduced-motion`. |
 | **M7 Stretch** | Each stretch item is a separate module with its own criteria row added here first. |
 
 ## 4. Walkthrough format (delivered after every module)
