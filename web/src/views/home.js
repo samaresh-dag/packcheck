@@ -39,8 +39,7 @@ function fillShelves(main, cats) {
   const toggle = main.querySelector('.marquee-toggle');
   toggle.addEventListener('click', () => {
     const paused = marquee.classList.toggle('paused');
-    toggle.setAttribute('aria-pressed', String(paused));
-    toggle.textContent = paused ? 'Play' : 'Pause';
+    toggle.setAttribute('aria-pressed', String(paused)); // the icon follows via CSS
   });
   const byAisle = new Map();
   for (const c of ranked) byAisle.set(c.aisle, [...(byAisle.get(c.aisle) ?? []), c]);
@@ -52,9 +51,8 @@ function fillShelves(main, cats) {
 
 const markup = () => `<div class="wrap">
     <section class="hero">
-      <h1>Kya hai is <mark>packet</mark> mein?</h1>
+      <h1>Kya hai is <mark>packet</mark> mein? <span class="sticker" aria-hidden="true">Ranked<br>daily</span></h1>
       <p>What's really inside, ranked against everything else on the same shelf.</p>
-      <span class="sticker" aria-hidden="true">Ranked<br>daily</span>
       <form class="searchbar" role="search" action="#/search">
         <label>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
@@ -67,7 +65,10 @@ const markup = () => `<div class="wrap">
       </form>
     </section>
     <div class="marquee-wrap"><div class="marquee" id="marquee"></div>
-      <button type="button" class="marquee-toggle" aria-pressed="false">Pause</button></div>
+      <button type="button" class="marquee-toggle" aria-pressed="false" aria-label="Pause the moving shelf names">
+        <svg class="i-pause" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.5" height="12" rx="1"></rect><rect x="8.5" y="1" width="3.5" height="12" rx="1"></rect></svg>
+        <svg class="i-play" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z"></path></svg>
+      </button></div>
     <section aria-labelledby="featured-h">
       <div class="section-head"><h2 id="featured-h">${FEATURED} shelf</h2><span>most protein first</span></div>
       <ol class="rows" id="featured">${listLoading('the shelf')}</ol>

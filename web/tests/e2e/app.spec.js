@@ -28,6 +28,11 @@ test.describe('every page', () => {
       await noHorizontalScroll(page);
       await expect(page.getByText('Not medical or nutrition advice.')).toBeVisible();
       await expect(page.getByRole('link', { name: 'Open Food Facts' }).first()).toBeVisible();
+      // judge the finished page, not a fade-in halfway through (entrances, About chapters);
+      // the marquee loops forever, so only finite animations are awaited
+      await page.evaluate(() => Promise.all(document.getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => null))));
       const axe = await new AxeBuilder({ page }).analyze();
       const serious = axe.violations.filter((v) => ['serious', 'critical'].includes(v.impact));
       expect(serious.map((v) => `${v.id}: ${v.nodes[0]?.target}`)).toEqual([]);
@@ -222,13 +227,53 @@ test('a shelf with no meaningful ranking says so instead of inventing one', asyn
 test('the marquee can be paused (WCAG 2.2.2)', async ({ page }) => {
   await mockApi(page);
   await page.goto('/#/');
-  await page.getByRole('button', { name: 'Pause' }).click();
+  const toggle = page.getByRole('button', { name: /pause the moving shelf names/i });
+  await toggle.click();
   await expect(page.locator('#marquee')).toHaveClass(/paused/);
-  await expect(page.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  // it sits below the band, not on top of it
+  const band = await page.locator('#marquee').boundingBox();
+  expect((await toggle.boundingBox()).y).toBeGreaterThan(band.y + band.height - 1);
 });
 
 test('a broken link shows an error, not a blank page', async ({ page }) => {
   await mockApi(page);
   await page.goto('/#/shelf/%E0%A4');
   await expect(page.getByRole('alert')).toContainText('broken');
+});
+
+test.describe('laptop', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+
+  test('About: one colour per screen, snapping, chapter dots; Home untouched', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/#/about');
+    await expect(page.locator('html')).toHaveClass(/about-mode/);
+    const heights = await page.locator('.chapter').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+    for (const h of heights) expect(h).toBeGreaterThanOrEqual(900); // each chapter fills the screen
+    await page.getByRole('button', { name: 'Go to: Red flags' }).click();
+    await expect(page.locator('#chapter-4')).toHaveClass(/in/);
+    await expect(page.getByRole('button', { name: 'Go to: Red flags' })).toHaveAttribute('aria-current', 'true');
+    // the headline follows the live share (the mock has 17% missing), never a stale claim
+    await expect(page.locator('[data-missing-headline]')).toHaveText('17% of labels skip a number.');
+    await page.getByRole('link', { name: 'About us' }).first().evaluate((a) => { location.hash = '#/'; });
+    await expect(page.locator('html')).not.toHaveClass(/about-mode/); // snapping only on About
+  });
+
+  test('no stray focus line around the page after navigation', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/#/shelf/Paneer');
+    await expect(page.locator('.row').first()).toBeVisible();
+    expect(await page.locator('#main').evaluate((m) => getComputedStyle(m).outlineStyle)).toBe('none');
+  });
+
+  test('the "Ranked daily" sticker never covers the headline words', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/#/');
+    const sticker = await page.locator('.hero .sticker').boundingBox();
+    const mark = await page.locator('.hero mark').boundingBox();
+    const overlaps = !(sticker.x > mark.x + mark.width || sticker.x + sticker.width < mark.x
+      || sticker.y > mark.y + mark.height || sticker.y + sticker.height < mark.y);
+    expect(overlaps).toBe(false);
+  });
 });
