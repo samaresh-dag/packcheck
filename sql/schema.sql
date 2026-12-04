@@ -50,6 +50,9 @@ create table if not exists public.products (
   data_source          text not null default 'openfoodfacts',
   source_modified_at   timestamptz,                   -- OFF last_modified_t
   row_hash             text not null,                 -- hash of business columns: change detection / SCD2
+  family_id            text,                          -- pack sizes of one product share it (smallest barcode)
+  family_size          smallint not null default 1,
+  is_family_rep        boolean not null default true, -- the one member leaderboards rank
   first_seen_at        timestamptz not null default now(),
   last_seen_at         timestamptz not null default now(),
   is_active            boolean not null default true, -- false = gone from source (soft delete)
@@ -128,6 +131,14 @@ create table if not exists public.etl_runs (
   rows_deactivated  integer,
   duration_s        integer
 );
+-- M6 product families, for databases created before M6 (staging was created LIKE products then)
+alter table public.products add column if not exists family_id text;
+alter table public.products add column if not exists family_size smallint not null default 1;
+alter table public.products add column if not exists is_family_rep boolean not null default true;
+alter table public.products_staging add column if not exists family_id text;
+alter table public.products_staging add column if not exists family_size smallint;
+alter table public.products_staging add column if not exists is_family_rep boolean;
+
 -- M4 columns, for databases created before M4 (create table if not exists won't add them)
 alter table public.etl_runs add column if not exists rows_inserted integer;
 alter table public.etl_runs add column if not exists rows_updated  integer;
@@ -221,7 +232,7 @@ as $$
     and length(i.q) between 2 and 100
     and (
       (i.is_code and p.code in (i.q, '0' || i.q, ltrim(i.q, '0'), lpad(ltrim(i.q, '0'), 13, '0')))
-      or (not i.is_code and (p.search_vector @@ i.tsq or p.name % i.q))
+      or (not i.is_code and p.is_family_rep and (p.search_vector @@ i.tsq or p.name % i.q))  -- words: one row per family
     )
   order by
     i.is_code and p.code = i.q desc,        -- exact barcode first
@@ -261,7 +272,8 @@ begin
            p.name, p.code),
          count(*) over ()
   from public.products p
-  where p.is_active and not p.is_incomplete and p.category = shelf;
+  where p.is_active and not p.is_incomplete and p.category = shelf
+    and p.is_family_rep; -- one row per product family (pack sizes), M6
 end
 $$;
 
@@ -294,9 +306,12 @@ set search_path = public, extensions, pg_temp
 as $$
   select r.rank, r.ranked, c.default_sort
   from public.products p
+  join public.products rep          -- any pack size gets its family's rank
+    on rep.is_family_rep and rep.is_active
+   and (rep.family_id = p.family_id or (p.family_id is null and rep.code = p.code))
   join public.categories c on c.category = p.category and c.default_sort is not null
   cross join lateral public.shelf_ranking(p.category, c.default_sort) r
-  where p.code = product_code and r.code = p.code;
+  where p.code = product_code and r.code = rep.code;
 $$;
 
 -- Data Health page: per-shelf coverage of what is live now.

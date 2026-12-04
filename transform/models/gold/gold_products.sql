@@ -22,6 +22,12 @@ with products as (
     inner join {{ ref('categories') }} as c on g.category = c.category
 ),
 
+with_family as (
+    select p.*, f.family_id, f.family_size, f.is_family_rep
+    from products as p
+    inner join {{ ref('gold_product_families') }} as f on p.code = f.code
+),
+
 thresholds as (
     -- UK FSA front-of-pack "high" per 100 g; drinks use the per-100 ml values (half).
     -- Trans fat and additives use project thresholds (DESIGN §6.3).
@@ -50,7 +56,7 @@ thresholds as (
             and not coalesce(regexp_matches(name_text, sodium_floor_exempt_pattern), false),
             false
         ) as sodium_implausible
-    from products
+    from with_family
 ),
 
 flagged as (
@@ -123,7 +129,11 @@ final as (
         -- DESIGN §6.2: searchable, but never ranked and shown as N/A
         (protein_100g is null or kcal_100g is null) as is_incomplete,
         'openfoodfacts' as data_source,
-        source_modified_at
+        source_modified_at,
+        -- pack sizes of one product share a family; only the representative is ranked (M6)
+        family_id,
+        family_size,
+        is_family_rep
     from flagged
 ),
 

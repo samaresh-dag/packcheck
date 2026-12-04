@@ -1,0 +1,88 @@
+-- Same product, several barcodes (pack sizes): Khetika Makhana 100 g and 200 g, Parle-G 800 g
+-- and 250 g. Without this, one product takes three podium spots. A family needs ALL of:
+--   1. the same shelf and the same brand (first of OFF's comma-separated brands)
+--   2. identical nutrition per 100 g on every core value, with at least 5 of 7 known
+--      (a reformulated recipe is a different product; sparse labels match too easily)
+--   3. near-identical names once pack sizes and packaging words are stripped: >= 75% word overlap
+--      ("parle g" vs "parle g gold" is 67%: Gold is a different biscuit, so it stays apart)
+--      (M6 data: identical nutrition alone merged "almonds" with "roasted cashews" and
+--      "chocolate milk" with "cold coffee": copied labels on OFF, different products)
+-- Families are connected groups of such pairs. family_id = smallest barcode, and one member,
+-- the most complete label then the newest edit, represents the family on leaderboards.
+
+with recursive base as (
+    select
+        s.code,
+        g.category,
+        lower(trim(split_part(coalesce(s.brand, ''), ',', 1))) as brand_key,
+        -- pack sizes, packaging words and punctuation out: "Horlicks Malt 500g Pet" -> "horlicks malt"
+        trim(regexp_replace(regexp_replace(regexp_replace(lower(s.name),
+            '\b\d+(\.\d+)?\s*(g|gm|gms|gram|grams|kg|ml|l|ltr|litre|litres|pcs|pc|pieces|x)\b|\bpack of \d+\b|[^a-z0-9 ]+',
+            ' ', 'g'), '\b(pet|jar|pouch|box|pack|tin|bottle|refill|bag|carton|can|combo)\b', ' ', 'g'),
+            '\s+', ' ', 'g')) as name_key,
+        s.protein_100g, s.kcal_100g, s.sugars_100g, s.sodium_mg_100g, s.fat_100g, s.carbs_100g, s.sat_fat_100g,
+        (s.protein_100g is not null)::int + (s.kcal_100g is not null)::int + (s.sugars_100g is not null)::int
+            + (s.sodium_mg_100g is not null)::int + (s.fat_100g is not null)::int
+            + (s.carbs_100g is not null)::int + (s.sat_fat_100g is not null)::int as known,
+        (s.fiber_100g is not null)::int + (s.trans_fat_100g is not null)::int + (s.nova_group is not null)::int
+            + (s.additives_n is not null)::int + (s.ingredients_text is not null)::int as extra_known,
+        s.source_modified_at
+    from {{ ref('silver_products') }} as s
+    inner join {{ ref('gold_product_categories') }} as g on s.code = g.code
+),
+
+candidates as (
+    select * from base
+    where brand_key <> '' and known >= 5 and category <> 'Other' and name_key <> ''
+),
+
+edges as (
+    select a.code as a, b.code as b
+    from candidates as a
+    inner join candidates as b
+        on a.code < b.code
+        and a.category = b.category
+        and a.brand_key = b.brand_key
+        and a.protein_100g is not distinct from b.protein_100g
+        and a.kcal_100g is not distinct from b.kcal_100g
+        and a.sugars_100g is not distinct from b.sugars_100g
+        and a.sodium_mg_100g is not distinct from b.sodium_mg_100g
+        and a.fat_100g is not distinct from b.fat_100g
+        and a.carbs_100g is not distinct from b.carbs_100g
+        and a.sat_fat_100g is not distinct from b.sat_fat_100g
+    where len(list_intersect(list_distinct(string_split(a.name_key, ' ')), list_distinct(string_split(b.name_key, ' '))))
+        >= 0.75 * len(list_distinct(list_concat(string_split(a.name_key, ' '), string_split(b.name_key, ' '))))
+),
+
+undirected as (
+    select a, b from edges
+    union all
+    select b, a from edges
+),
+
+-- connected components: every member reaches its family's smallest barcode (UNION, not
+-- UNION ALL, so the walk stops once nothing new is reached)
+walk (code, root) as (
+    select a, a from undirected
+    union
+    select w.code, u.b from walk as w inner join undirected as u on w.root = u.a
+),
+
+families as (
+    select code, min(root) as family_id from walk group by code
+),
+
+ranked as (
+    select
+        b.code,
+        coalesce(f.family_id, b.code) as family_id,
+        count(*) over (partition by coalesce(f.family_id, b.code)) as family_size,
+        row_number() over (
+            partition by coalesce(f.family_id, b.code)
+            order by b.known + b.extra_known desc, b.source_modified_at desc nulls last, b.code
+        ) = 1 as is_family_rep
+    from base as b
+    left join families as f on b.code = f.code
+)
+
+select code, family_id, family_size::integer as family_size, is_family_rep from ranked

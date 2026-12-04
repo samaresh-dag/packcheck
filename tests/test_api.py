@@ -95,6 +95,16 @@ def api(fresh_db: str) -> Iterator[psycopg.Connection]:
                 " %s, 'Dairy', 'h')",
                 p,
             )
+        # M6 family: a 500 g pack of the iD paneer (same label); the 100 g one represents it
+        admin.execute(
+            f"insert into products ({COLS}, family_id, family_size, is_family_rep)"
+            " select '8901000000011', 'Low Fat Paneer 500g', brand, category, protein_100g,"
+            " sugars_100g, sodium_mg_100g, is_incomplete, is_active, red_flags, unknown_flags,"
+            " dq_warnings, aisle, row_hash, code, 2, false from products where code = '8901000000003'"
+        )
+        admin.execute(
+            "update products set family_id = code, family_size = 2 where code = '8901000000003'"
+        )
         # fibre for the fibre_desc case; one implausible sugar for the sugar_asc case
         admin.execute("update products set fiber_100g = 1.0 where code = '8901000000002'")
         admin.execute("update products set fiber_100g = 0.5 where code = '8901000000005'")
@@ -192,6 +202,20 @@ def test_product_rank_is_empty_for_inactive_incomplete_or_unknown(
     assert api.execute("select * from product_rank(%s)", [code]).fetchall() == []
 
 
+def test_a_product_family_takes_one_leaderboard_row(api: psycopg.Connection) -> None:
+    """Pack sizes of one product (M6): one row, ranked by the representative."""
+    board_codes = board(api, "Paneer", "protein_desc")
+    assert "8901000000003" in board_codes and "8901000000011" not in board_codes
+    rank_rep = api.execute("select * from product_rank('8901000000003')").fetchone()
+    assert api.execute("select * from product_rank('8901000000011')").fetchone() == rank_rep
+
+
+def test_search_shows_a_family_once_but_finds_every_barcode(api: psycopg.Connection) -> None:
+    found = codes(api, "select code from search_products('low fat paneer', 50)")
+    assert "8901000000003" in found and "8901000000011" not in found
+    assert codes(api, "select code from search_products('8901000000011')") == ["8901000000011"]
+
+
 def test_unknown_sort_is_an_error_not_an_empty_list(api: psycopg.Connection) -> None:
     with pytest.raises(psycopg.errors.InvalidParameterValue):
         board(api, "Paneer", "price_asc")
@@ -238,12 +262,9 @@ def test_shelf_health_counts_live_products(api: psycopg.Connection) -> None:
         "select products, incomplete, incomplete_pct, unverified from shelf_health"
         " where category = 'Paneer'"
     ).fetchone()
-    assert row == (
-        6,
-        1,
-        Decimal("16.7"),
-        1,
-    )  # 6 active; 1 incomplete; 1 complete with an unknown input
+    assert (
+        row == (7, 1, Decimal("14.3"), 1)
+    )  # 7 live packs incl. the 500 g one  # 6 active; 1 incomplete; 1 complete with an unknown input
 
 
 def test_anon_sees_reject_counts_but_never_payloads(api: psycopg.Connection) -> None:

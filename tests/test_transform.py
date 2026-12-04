@@ -33,6 +33,11 @@ def code(n: int) -> str:
 
 # (scenario id, bronze fields). Unset columns are NULL, like an empty OFF cell.
 COMPLETE = {"energy-kcal_100g": "100", "proteins_100g": "5"}
+# A full butter label (7 of 7 core values known), for the product-family scenarios
+BUTTER_LABEL = {
+    "energy-kcal_100g": "722", "proteins_100g": "0.5", "fat_100g": "80", "carbohydrates_100g": "0.6",
+    "sugars_100g": "0.6", "saturated-fat_100g": "51", "sodium_100g": "0.7", "categories_tags": "en:butters",
+}  # fmt: skip
 SCENARIOS: dict[str, dict[str, str]] = {
     # --- DESIGN §6.1 normalisation
     "kj_only": {"energy-kj_100g": "418.4", "proteins_100g": "5"},
@@ -247,6 +252,38 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "sodium_100g": "0",
         "product_name": "Unsalted Butter",
         "categories_tags": "en:butters",
+    },
+    # --- M6: product families (pack sizes of one product)
+    "pack_100g": {
+        **BUTTER_LABEL,
+        "brands": "Khetika",
+        "product_name": "Premium Table Butter - 100g",
+    },
+    "pack_500g": {
+        **BUTTER_LABEL,
+        "brands": "Khetika, Khetika Foods",
+        "product_name": "Premium Table Butter 500 g Pouch",
+    },
+    "pack_new_recipe": {
+        **BUTTER_LABEL,
+        "brands": "Khetika",
+        "product_name": "Premium Table Butter",
+        "proteins_100g": "0.9",
+    },  # same name, different label: a reformulation
+    "pack_lookalike": {**BUTTER_LABEL, "brands": "Khetika", "product_name": "Garlic Herb Spread"},
+    "pack_sparse_a": {
+        **COMPLETE,
+        "brands": "Khetika",
+        "product_name": "Plain Butter 100g",
+        "categories_tags": "en:butters",
+        "sodium_100g": "0.7",
+    },
+    "pack_sparse_b": {
+        **COMPLETE,
+        "brands": "Khetika",
+        "product_name": "Plain Butter 200g",
+        "categories_tags": "en:butters",
+        "sodium_100g": "0.7",
     },
     # --- M3 review: regressions and per-shelf floor exemptions
     "classic_dahi": {**COMPLETE, "product_name": "Classic Dahi", "categories_tags": "en:yogurts"},
@@ -631,6 +668,26 @@ def test_sodium_floor_makes_implausible_sodium_unknown(
     assert row["sodium_mg_100g"] is not None  # the label value is still published as-is
     if scenario == "noodles_salty":
         assert "high_sodium" in row["red_flags"]
+
+
+def test_pack_sizes_of_one_product_share_a_family(warehouse) -> None:
+    small, large = gold(warehouse, "pack_100g"), gold(warehouse, "pack_500g")
+    assert small["family_id"] == large["family_id"] == min(small["code"], large["code"])
+    assert small["family_size"] == large["family_size"] == 2
+    assert small["is_family_rep"] != large["is_family_rep"]  # exactly one is ranked
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "pack_new_recipe",  # same name, different nutrition: a different product
+        "pack_lookalike",  # same brand and nutrition, different name: copied label
+        "pack_sparse_a",  # only 3 values known: too little to call it the same product
+    ],
+)
+def test_lookalikes_never_join_a_family(warehouse, scenario: str) -> None:
+    row = gold(warehouse, scenario)
+    assert (row["family_id"], row["family_size"], row["is_family_rep"]) == (row["code"], 1, True)
 
 
 def test_fat_cap_reroute_is_recorded(warehouse) -> None:

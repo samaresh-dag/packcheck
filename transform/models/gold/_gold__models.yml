@@ -51,3 +51,15 @@ models:
       - name: row_hash
         description: md5 of every published column; change detection (M4) and SCD2 (M7).
         data_tests: [unique, not_null]
+
+  - name: gold_product_families
+    description: >
+      Pack sizes of one product (Khetika Makhana 100 g / 200 g): same shelf, same brand,
+      identical nutrition per 100 g (>= 5 of 7 core values known) and >= 75% name-word overlap
+      once pack sizes and packaging words are stripped. family_id = smallest barcode; the most
+      complete, newest member represents the family on leaderboards (DESIGN §7).
+    columns:
+      - name: code
+        data_tests: [unique, not_null]
+      - name: family_id
+        data_tests: [not_null]
