@@ -76,7 +76,11 @@ function header(p) {
     ${flagBadges(p)}
     ${p.is_incomplete ? `<div class="incomplete-box"><strong>This label is missing protein or calories</strong>, so it isn't ranked.
       Anyone can add the numbers from the pack on Open Food Facts; they reach PackCheck the next day.
-      <p style="margin:10px 0 0"><a class="btn primary" href="${OFF(p.code)}" rel="noopener">Help fill this in on OFF ↗</a></p></div>` : ''}`;
+      <p style="margin:10px 0 0"><a class="btn primary" href="${OFF(p.code)}" rel="noopener">Help fill this in on OFF ↗</a></p></div>` : ''}
+    ${!p.is_incomplete && p.dq_warnings?.includes('implausible_energy_density') ? `<div class="incomplete-box"><strong>These numbers don't fit a ${esc(p.category.toLowerCase())} product per 100 ${p.is_liquid ? 'ml' : 'g'}</strong>:
+      ${formatValue(p.kcal_100g, 'kcal')} is too little energy. They were most likely copied from the pack's per-serving column,
+      or the product sits on the wrong shelf. So it isn't ranked, and every value below is marked doubtful.
+      <p style="margin:10px 0 0"><a class="btn primary" href="${OFF(p.code)}" rel="noopener">Fix it on OFF ↗</a></p></div>` : ''}`;
 }
 
 /** Per-100 g (or ml) / per-serving facts. Missing is N/A; a doubtful value says so in place. */

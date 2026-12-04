@@ -24,6 +24,8 @@ seeds:
         min_sodium_mg_100g: double
         sodium_floor_exempt_pattern: varchar
         max_sodium_mg_100g: double
+        min_kcal_100g: double
+        kcal_floor_exempt_pattern: varchar
     columns:
       - name: category
         description: Leaderboards rank only within one category (apples-to-apples).
@@ -94,6 +96,16 @@ seeds:
           mixes 10,000: soup powders ~8,800; Papad 4,000; Namkeen 3,500; Noodles 3,000; Oats 2,500:
           Saffola Masala Oats really is ~2,450). None on
           Health Drink Mixes (jaljeera powder is mostly black salt) or Other.
+      - name: min_kcal_100g
+        description: >
+          Energy-density floor (kcal per 100 g; user report, M6). Below it the label looks PER
+          SERVING (ghee at 5 g fat / 45 kcal "per 100 g"): not ranked, every nutrient check
+          unverified, dq_warning implausible_energy_density. Also tripped by the energy the macros imply
+          (4 protein + 4 carbs + 9 fat), which catches labels mixing per-100 g kcal with
+          per-serving fat. Only on shelves where a low value is physically impossible (ghee 700,
+          chips 300, oats 250 ...); never on drinks, sauces, ready meals or ice cream.
+      - name: kcal_floor_exempt_pattern
+        description: Names that really are low-energy on a floored shelf (konjac / shirataki noodles).
       - name: max_protein_100g
         description: >
           Protein cap on shelves named after a flavour (Biscuits, Chocolates, Cakes, Ice Cream,

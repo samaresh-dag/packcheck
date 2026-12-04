@@ -221,3 +221,15 @@ describe('sodium ceiling (user report: a 24,110 mg appalam)', () => {
     expect(sortRows(rows, ['sodium_asc']).map((r) => r.name)).toEqual(['real', 'slip']);
   });
 });
+
+describe('energy-density floor (user report: ghee at 5 g fat "per 100 g")', () => {
+  it('a label with too little energy is doubtful on every nutrient and sorts last', () => {
+    const rows = [
+      { name: 'per-serving ghee', fat_100g: 5, protein_100g: 0, dq_warnings: ['implausible_energy_density'] },
+      { name: 'real ghee', fat_100g: 99.7, protein_100g: 0, dq_warnings: [] },
+    ];
+    expect(sortRows(rows, ['fat_asc']).map((r) => r.name)).toEqual(['real ghee', 'per-serving ghee']);
+    expect(doubtful(rows[0], 'protein_100g')).toBe(true);
+    expect(doubtful(rows[1], 'fat_100g')).toBe(false);
+  });
+});

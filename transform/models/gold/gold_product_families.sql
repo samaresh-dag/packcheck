@@ -35,9 +35,18 @@ with recursive base as (
             + (s.carbs_100g is not null)::int + (s.sat_fat_100g is not null)::int as known,
         (s.fiber_100g is not null)::int + (s.trans_fat_100g is not null)::int + (s.nova_group is not null)::int
             + (s.additives_n is not null)::int + (s.ingredients_text is not null)::int as extra_known,
-        s.source_modified_at
+        s.source_modified_at,
+        -- same test as gold_products.looks_per_serving: such a label must not stand for the family
+        coalesce(
+            (s.kcal_100g < c.min_kcal_100g
+             or (4 * s.protein_100g + 4 * s.carbs_100g + 9 * s.fat_100g < c.min_kcal_100g
+                 and 4 * s.protein_100g + 4 * s.carbs_100g + 9 * s.fat_100g < 0.6 * s.kcal_100g))
+            and not coalesce(regexp_matches(s.name_text, c.kcal_floor_exempt_pattern), false),
+            false
+        ) as looks_per_serving
     from {{ ref('silver_products') }} as s
     inner join {{ ref('gold_product_categories') }} as g on s.code = g.code
+    inner join {{ ref('categories') }} as c on g.category = c.category
 ),
 
 candidates as (
@@ -120,7 +129,7 @@ ranked as (
         count(*) over (partition by family_id) as family_size,
         row_number() over (
             partition by family_id
-            order by core_complete desc, label_modified_at desc nulls last,
+            order by core_complete desc, not looks_per_serving desc, label_modified_at desc nulls last,
                 known + extra_known desc, source_modified_at desc nulls last, code
         ) = 1 as is_family_rep
     from members

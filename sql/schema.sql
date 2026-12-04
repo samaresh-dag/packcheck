@@ -315,7 +315,8 @@ begin
          count(*) over ()
   from public.products p
   where p.is_active and not p.is_incomplete and p.category = shelf
-    and p.is_family_rep; -- one row per product family (pack sizes), M6
+    and p.is_family_rep -- one row per product family (pack sizes and label versions), M6
+    and not 'implausible_energy_density' = any(p.dq_warnings); -- per-serving numbers can't rank (M6)
 end
 $$;
 

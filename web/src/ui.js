@@ -27,6 +27,7 @@ export const shelfHref = (shelf, sort) =>
 /** "7 unverified" etc.: the one-line health summary under a product name. */
 export function verdict(p) {
   if (p.is_incomplete) return 'label incomplete';
+  if (p.dq_warnings?.includes('implausible_energy_density')) return 'numbers look per serving · not ranked';
   const red = p.red_flags?.length ?? 0;
   const unknown = p.unknown_flags?.length ?? 0;
   if (!red && !unknown) return 'all 7 checks clean';

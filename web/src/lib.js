@@ -60,8 +60,14 @@ const DOUBT = {
   sodium_mg_100g: ['implausible_low_sodium', 'implausible_high_sodium'], // 0 mg noodles; 50,000 mg curd
 };
 
+/** The whole label has too little energy for its shelf (per-serving numbers typed as per
+ *  100 g, or the wrong shelf): every value on it is doubtful, and it is never ranked. */
+export const LOW_ENERGY = 'implausible_energy_density';
+
 /** True when the pipeline flagged this product's value for `field` as implausible. */
-export const doubtful = (product, field) => Boolean(DOUBT[field]?.some((w) => product?.dq_warnings?.includes(w)));
+export const doubtful = (product, field) => Boolean(
+  product?.dq_warnings?.includes(LOW_ENERGY) || DOUBT[field]?.some((w) => product?.dq_warnings?.includes(w)),
+);
 
 /**
  * One sort key as a number where SMALLER is better; null = unknown (missing, or doubtful when

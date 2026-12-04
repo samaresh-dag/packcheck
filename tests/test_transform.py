@@ -33,6 +33,10 @@ def code(n: int) -> str:
 
 # (scenario id, bronze fields). Unset columns are NULL, like an empty OFF cell.
 COMPLETE = {"energy-kcal_100g": "100", "proteins_100g": "5"}
+# a dry shelf (noodles, oats, biscuits) can't be 100 kcal per 100 g: that is a per-serving label
+# (energy-density floor, M6), so scenarios about OTHER rules on such shelves use realistic energy
+DENSE = {"energy-kcal_100g": "400", "proteins_100g": "5"}
+BUTTERY = {"energy-kcal_100g": "720", "proteins_100g": "0.5"}
 # A full butter label (7 of 7 core values known), for the product-family scenarios
 BUTTER_LABEL = {
     "energy-kcal_100g": "722", "proteins_100g": "0.5", "fat_100g": "80", "carbohydrates_100g": "0.6",
@@ -97,7 +101,7 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "fat_100g": "3.5",
     },
     "solid_biscuit_under": {
-        **COMPLETE,
+        **DENSE,
         "categories_tags": "en:biscuits",
         "sugars_100g": "12",
         "carbohydrates_100g": "60",
@@ -218,37 +222,37 @@ SCENARIOS: dict[str, dict[str, str]] = {
     },
     # --- M6: shelf sodium floor (Noodles 100 mg, exempt plain rice noodles; Makhana: no floor)
     "noodles_zero_sodium": {
-        **COMPLETE,
+        **DENSE,
         "sodium_100g": "0",
         "product_name": "Masala Instant Noodles",
         "categories_tags": "en:instant-noodles",
     },
     "noodles_idiyappam": {
-        **COMPLETE,
+        **DENSE,
         "sodium_100g": "0",
         "product_name": "Idiyappam",
         "categories_tags": "en:noodles",
     },
     "noodles_at_floor": {
-        **COMPLETE,
+        **DENSE,
         "sodium_100g": "0.1",
         "product_name": "Hakka Noodles",
         "categories_tags": "en:noodles",
     },
     "noodles_salty": {
-        **COMPLETE,
+        **DENSE,
         "sodium_100g": "1.2",
         "product_name": "Chicken Noodles",
         "categories_tags": "en:instant-noodles",
     },
     "butter_salted_zero": {
-        **COMPLETE,
+        **BUTTERY,
         "sodium_100g": "0",
         "product_name": "Table Butter",
         "categories_tags": "en:butters",
     },
     "butter_unsalted_zero": {
-        **COMPLETE,
+        **BUTTERY,
         "sodium_100g": "0",
         "product_name": "Unsalted Butter",
         "categories_tags": "en:butters",
@@ -412,6 +416,41 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "product_name": "Chocolate Vanilla Crunch",
         "categories_tags": "en:chocolates",
     },
+    # energy-density floor (M6, user report): per-serving numbers typed as per 100 g
+    "ghee_per_serving": {
+        "energy-kcal_100g": "45",
+        "proteins_100g": "0",
+        "carbohydrates_100g": "0",
+        "fat_100g": "5",
+        "sugars_100g": "0",
+        "sodium_100g": "0",
+        "saturated-fat_100g": "3",
+        "product_name": "Gowardhan Ghee",
+        "categories_tags": "en:ghee",
+    },
+    "biscuit_mixed_label": {  # kcal per 100 g, macros per serving: 4p+4c+9f = 133 << 452
+        "energy-kcal_100g": "452",
+        "proteins_100g": "2",
+        "carbohydrates_100g": "20",
+        "fat_100g": "5",
+        "product_name": "Marie lite biscuit",
+        "categories_tags": "en:biscuits",
+    },
+    "basil_seeds_real": {  # macros explain 87% of the kcal (fibre): a real label
+        "energy-kcal_100g": "345",
+        "proteins_100g": "17.5",
+        "carbohydrates_100g": "48",
+        "fat_100g": "4.1",
+        "product_name": "Basil seeds",
+        "categories_tags": "en:chia",
+    },
+    "shirataki_noodles": {
+        "energy-kcal_100g": "6",
+        "proteins_100g": "0",
+        "carbohydrates_100g": "3",
+        "product_name": "Udon Shirataki Noodles",
+        "categories_tags": "en:noodles",
+    },
     # sodium ceiling (M6, user report): a unit slip (50 mg typed as 50 g) is not "high sodium"
     "curd_unit_slip": {
         **COMPLETE,
@@ -420,7 +459,7 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "sodium_100g": "50",
     },
     "masala_oats_real": {
-        **COMPLETE,
+        **DENSE,
         "product_name": "Masala Oats",
         "categories_tags": "en:rolled-oats",
         "sodium_100g": "2.4",
@@ -882,6 +921,20 @@ def test_manual_override_is_final_and_labelled(warehouse) -> None:
         "SELECT category, category_source FROM gold.gold_products WHERE code = ?", params=[override]
     ).fetchall()
     assert row == [("Soft Drinks", "manual")]
+
+
+def test_too_little_energy_for_the_shelf_makes_the_whole_label_untrusted(warehouse) -> None:
+    """User report: ghee at 5 g fat / 45 kcal "per 100 g" is a per-serving label. Nothing is
+    rescaled; the label is flagged and every nutrient check becomes unverified."""
+    ghee = gold(warehouse, "ghee_per_serving")
+    assert ghee["category"] == "Ghee"
+    assert "implausible_energy_density" in ghee["dq_warnings"]
+    assert ghee["fat_100g"] == 5  # published as labelled, never rescaled
+    for flag in ("high_sugar", "high_sodium", "high_sat_fat", "contains_trans_fat"):
+        assert flag in ghee["unknown_flags"] and flag not in ghee["red_flags"]
+    assert "implausible_energy_density" in gold(warehouse, "biscuit_mixed_label")["dq_warnings"]
+    assert "implausible_energy_density" not in gold(warehouse, "basil_seeds_real")["dq_warnings"]
+    assert "implausible_energy_density" not in gold(warehouse, "shirataki_noodles")["dq_warnings"]
 
 
 def test_sodium_above_the_shelf_ceiling_is_unknown_not_high(warehouse) -> None:

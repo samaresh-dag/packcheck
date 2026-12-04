@@ -17,7 +17,9 @@ with products as (
         c.sugar_floor_exempt_pattern,
         c.min_sodium_mg_100g,
         c.sodium_floor_exempt_pattern,
-        c.max_sodium_mg_100g
+        c.max_sodium_mg_100g,
+        c.min_kcal_100g,
+        c.kcal_floor_exempt_pattern
     from {{ ref('silver_products') }} as s
     inner join {{ ref('gold_product_categories') }} as g on s.code = g.code
     inner join {{ ref('categories') }} as c on g.category = c.category
@@ -59,12 +61,32 @@ thresholds as (
         ) as sodium_too_low,
         -- ...and a CEILING (user report, M6): a unit slip on OFF (50 mg typed as 50 g) turns curd
         -- into 50,000 mg. Above the shelf's ceiling the value is untrusted, never "high sodium".
-        coalesce(sodium_mg_100g > max_sodium_mg_100g, false) as sodium_too_high
+        coalesce(sodium_mg_100g > max_sodium_mg_100g, false) as sodium_too_high,
+        -- Per-serving values typed into OFF's per-100 g fields (user report, M6): ghee at 5 g fat
+        -- and 45 kcal "per 100 g". Every value is scaled down by the same factor, so the label is
+        -- internally consistent; what gives it away is ENERGY DENSITY below what the shelf can
+        -- physically be (categories.min_kcal_100g: ghee 700, chips 300, oats 250 ...). The kcal
+        -- figure OR the energy implied by the macros (4 protein + 4 carbs + 9 fat) can trip it:
+        -- some labels mix a per-100 g kcal with per-serving fat (macros explain < 60% of the
+        -- stated energy: below that it isn't missing fibre). Nothing is rescaled (the
+        -- serving size is often wrong too); the label is simply not trusted.
+        coalesce(
+            (kcal_100g < min_kcal_100g
+             or (4 * protein_100g + 4 * carbs_100g + 9 * fat_100g < min_kcal_100g
+                 and 4 * protein_100g + 4 * carbs_100g + 9 * fat_100g < 0.6 * kcal_100g))
+            and not coalesce(regexp_matches(name_text, kcal_floor_exempt_pattern), false),
+            false
+        ) as looks_per_serving
     from with_family
 ),
 
+-- a value is untrusted when its own sanity check fails OR the whole label looks per serving
 untrusted as (
-    select *, sodium_too_low or sodium_too_high as sodium_implausible from thresholds
+    select
+        *,
+        sugar_implausible or looks_per_serving as sugar_untrusted,
+        sodium_too_low or sodium_too_high or looks_per_serving as sodium_implausible
+    from thresholds
 ),
 
 flagged as (
@@ -72,22 +94,22 @@ flagged as (
         *,
         -- fixed order in every list, so row_hash is stable
         list_filter([
-            case when sugars_100g > sugar_high_g and not sugar_implausible then 'high_sugar' end,
+            case when sugars_100g > sugar_high_g and not sugar_untrusted then 'high_sugar' end,
             case when sodium_mg_100g > sodium_high_mg and not sodium_implausible then 'high_sodium' end,
-            case when sat_fat_100g > sat_fat_high_g then 'high_sat_fat' end,
+            case when sat_fat_100g > sat_fat_high_g and not looks_per_serving then 'high_sat_fat' end,
             case when nova_group = 4 then 'ultra_processed' end,
             case when has_palm_tag then 'contains_palm_oil' end,
-            case when trans_fat_100g > 0.2 then 'contains_trans_fat' end,
+            case when trans_fat_100g > 0.2 and not looks_per_serving then 'contains_trans_fat' end,
             case when additives_n >= 5 and ingredients_text is not null then 'high_additives' end
         ], f -> f is not null) as red_flags,
         list_filter([
-            case when sugars_100g is null or sugar_implausible then 'high_sugar' end,
+            case when sugars_100g is null or sugar_untrusted then 'high_sugar' end,
             case when sodium_mg_100g is null or sodium_implausible then 'high_sodium' end,
-            case when sat_fat_100g is null then 'high_sat_fat' end,
+            case when sat_fat_100g is null or looks_per_serving then 'high_sat_fat' end,
             case when nova_group is null then 'ultra_processed' end,
             -- 'may contain', 'content unknown' and no tag at all are all unknown, never clean
             case when not has_palm_tag and not has_palm_free_tag then 'contains_palm_oil' end,
-            case when trans_fat_100g is null then 'contains_trans_fat' end,
+            case when trans_fat_100g is null or looks_per_serving then 'contains_trans_fat' end,
             -- an additive count without an ingredient list is a count of nothing
             case when additives_n is null or ingredients_text is null then 'high_additives' end
         ], f -> f is not null) as unknown_flags,
@@ -101,7 +123,8 @@ flagged as (
             case when rerouted_above_liquid_cap then ['liquid_kcal_above_cap'] else [] end,
             case when sugar_implausible then ['implausible_low_sugar'] else [] end,
             case when sodium_too_low then ['implausible_low_sodium'] else [] end,
-            case when sodium_too_high then ['implausible_high_sodium'] else [] end
+            case when sodium_too_high then ['implausible_high_sodium'] else [] end,
+            case when looks_per_serving then ['implausible_energy_density'] else [] end
         ) as all_dq_warnings
     from untrusted
 ),
