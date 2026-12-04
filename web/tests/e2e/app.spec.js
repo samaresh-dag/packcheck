@@ -350,12 +350,26 @@ test.describe('compare, improved', () => {
   });
 });
 
-test('the shelf band moves at a calm, constant speed', async ({ page }) => {
+test('the shelf band drifts slowly, can be swiped, and the pause button stops it', async ({ page }) => {
   await mockApi(page);
   await page.goto('/#/');
-  const speed = await page.locator('.marquee-track').evaluate((t) =>
-    (t.scrollWidth / 2) / parseFloat(getComputedStyle(t).animationDuration));
-  expect(speed).toBeLessThanOrEqual(46); // px per second
+  const band = page.locator('#marquee');
+  await expect(band.locator('a').first()).toBeVisible();
+  const at = () => band.evaluate((b) => b.scrollLeft);
+  const a = await at();
+  await page.waitForTimeout(1000);
+  const drift = (await at()) - a;
+  expect(drift).toBeGreaterThan(10); // it moves on its own...
+  expect(drift).toBeLessThan(80); // ...at a calm ~45 px/s
+  await band.evaluate((b) => { b.dispatchEvent(new Event('touchstart')); b.scrollLeft += 60; }); // a swipe
+  const swiped = await at();
+  await page.waitForTimeout(800);
+  expect(Math.abs((await at()) - swiped)).toBeLessThan(3); // holds still while you read
+  await page.getByRole('button', { name: /pause the moving shelf names/i }).click();
+  await page.waitForTimeout(3000); // past the resume delay
+  const p1 = await at();
+  await page.waitForTimeout(700);
+  expect(Math.abs((await at()) - p1)).toBeLessThan(2); // paused stays paused
 });
 
 test('brand first: rows lead with the brand people remember, product name underneath', async ({ page }) => {
@@ -384,4 +398,16 @@ test('searching a shelf word opens that shelf, ranked; product search is one tap
   await expect(page.locator('.row')).toHaveCount(5); // plain product results, not redirected again
   await page.goto('/#/search?q=wai%20wai');
   await expect(page.getByText(/result/)).toBeVisible(); // not a shelf word: product search
+});
+
+test('contact: LinkedIn in every footer and on About us, opening a new tab safely', async ({ page }) => {
+  await mockApi(page);
+  for (const path of ['/#/', '/#/shelf/Paneer']) {
+    await page.goto(path);
+    const link = page.locator('.site-footer').getByRole('link', { name: /Samaresh M S · LinkedIn/ });
+    await expect(link).toHaveAttribute('href', 'https://www.linkedin.com/in/samaresh-m-s-882b931a0/');
+    await expect(link).toHaveAttribute('rel', /noopener/);
+  }
+  await page.goto('/#/about');
+  await expect(page.getByRole('link', { name: /Say hi on LinkedIn/ })).toHaveAttribute('target', '_blank');
 });

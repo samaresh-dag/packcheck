@@ -2,10 +2,11 @@
 // no story in the way (the story lives on About us).
 import { leaderboard, shelves } from '../api.js';
 import { esc } from '../lib.js';
-import { errorBox, listLoading, productRow, shelfHref } from '../ui.js';
+import { errorBox, listLoading, productRow, reducedMotion, shelfHref } from '../ui.js';
 
 const FEATURED = 'Paneer';
 const MARQUEE_PX_PER_S = 45;
+const RESUME_AFTER_MS = 2500; // after a swipe, let people read before drifting again
 
 export async function render(main) {
   main.innerHTML = markup();
@@ -17,12 +18,13 @@ export async function render(main) {
   });
 
   const [cats, top] = await Promise.allSettled([shelves(), leaderboard(FEATURED, 'protein_desc')]);
-  fillShelves(main, cats);
+  const stopBand = fillShelves(main, cats);
   const list = main.querySelector('#featured');
   list.innerHTML = top.status === 'fulfilled'
     ? top.value.slice(0, 3).map((p, i) => productRow(p, { rank: i + 1, sort: 'protein_desc' })).join('')
       || '<li class="empty">No ranked products on this shelf yet.</li>'
     : `<li>${errorBox(top.reason)}</li>`;
+  return () => stopBand?.();
 }
 
 function fillShelves(main, cats) {
@@ -37,20 +39,55 @@ function fillShelves(main, cats) {
   const links = ranked.map((c) => `<a href="${shelfHref(c.category)}">${esc(c.category)}</a>`).join('');
   // the track is doubled so the loop is seamless; the copy is hidden from screen readers
   marquee.innerHTML = `<nav aria-label="Shelves"><div class="marquee-track">${links}<span class="marquee-copy" aria-hidden="true" style="display:inline-flex;gap:22px">${links.replaceAll('<a ', '<a tabindex="-1" ')}</span></div></nav>`;
-  // a calm, constant reading speed, whatever the number of shelves (the track is doubled)
-  const track = marquee.querySelector('.marquee-track');
-  track.style.animationDuration = `${Math.max(20, Math.round(track.scrollWidth / 2 / MARQUEE_PX_PER_S))}s`;
-  const toggle = main.querySelector('.marquee-toggle');
-  toggle.addEventListener('click', () => {
-    const paused = marquee.classList.toggle('paused');
-    toggle.setAttribute('aria-pressed', String(paused)); // the icon follows via CSS
-  });
+  const stopBand = driftBand(marquee, main.querySelector('.marquee-toggle'));
   const byAisle = new Map();
   for (const c of ranked) byAisle.set(c.aisle, [...(byAisle.get(c.aisle) ?? []), c]);
   aisles.innerHTML = [...byAisle].map(([aisle, list]) => `<div class="aisle">
       <h3>${esc(aisle)}</h3>
       <div class="chips">${list.map((c) => `<a class="chip" href="${shelfHref(c.category)}">${esc(c.category)}</a>`).join('')}</div>
     </div>`).join('');
+  return stopBand;
+}
+
+/**
+ * The shelf band: swipe, drag or wheel it any time; on its own it drifts at a calm, constant
+ * speed, pauses while you touch it and resumes shortly after. The track is doubled, so wrapping
+ * by half its width loops seamlessly both ways. Returns a stop function (route cleanup).
+ */
+function driftBand(band, toggle) {
+  if (reducedMotion()) return null; // the band is a plain wrapped list then (CSS)
+  const half = () => band.scrollWidth / 2;
+  let pos = 0; // a float of our own: scrollLeft rounds, which would stall a slow drift
+  let paused = false;
+  let quietUntil = 0;
+  let last = performance.now();
+  let raf = 0;
+  const wrap = () => {
+    if (band.scrollLeft >= half()) band.scrollLeft -= half();
+    else if (band.scrollLeft <= 0) band.scrollLeft += half();
+    pos = band.scrollLeft;
+  };
+  const step = (now) => {
+    const dt = Math.min((now - last) / 1000, 0.1);
+    last = now;
+    if (!paused && now > quietUntil) {
+      pos += MARQUEE_PX_PER_S * dt;
+      if (pos >= half()) pos -= half();
+      band.scrollLeft = pos;
+    }
+    raf = requestAnimationFrame(step);
+  };
+  const touched = () => { quietUntil = performance.now() + RESUME_AFTER_MS; };
+  ['pointerdown', 'wheel', 'touchstart', 'focusin'].forEach((e) => band.addEventListener(e, touched, { passive: true }));
+  band.addEventListener('scroll', () => { if (performance.now() <= quietUntil) wrap(); }, { passive: true });
+  dragToScroll(band, touched);
+  toggle.addEventListener('click', () => {
+    paused = !paused;
+    band.classList.toggle('paused', paused);
+    toggle.setAttribute('aria-pressed', String(paused)); // the icon follows via CSS
+  });
+  raf = requestAnimationFrame(step);
+  return () => cancelAnimationFrame(raf);
 }
 
 const markup = () => `<div class="wrap">
@@ -83,3 +120,25 @@ const markup = () => `<div class="wrap">
       <div class="aisles" id="aisles"><p class="loading" role="status">Loading shelves</p></div>
     </section>
   </div>`;
+
+/** Mouse drag scrolls the band (touch and trackpads scroll it natively); a drag is not a click. */
+function dragToScroll(band, touched) {
+  let startX = null;
+  let startLeft = 0;
+  let moved = 0;
+  band.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    startX = e.clientX;
+    startLeft = band.scrollLeft;
+    moved = 0;
+  });
+  band.addEventListener('pointermove', (e) => {
+    if (startX === null) return;
+    moved = Math.abs(e.clientX - startX);
+    band.scrollLeft = startLeft - (e.clientX - startX);
+    touched();
+  });
+  window.addEventListener('pointerup', () => { startX = null; });
+  band.addEventListener('click', (e) => { if (moved > 5) e.preventDefault(); }, true);
+  band.addEventListener('dragstart', (e) => e.preventDefault()); // links would start a native drag
+}
