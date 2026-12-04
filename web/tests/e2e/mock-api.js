@@ -94,10 +94,11 @@ function productRank({ product_code: code }) {
   return [{ rank: board.findIndex((x) => x.code === code) + 1, ranked: board.length, sort }];
 }
 
-function leaderboard({ shelf, sort, strict, exclude_red: excludeRed, max_rows: maxRows }) {
+function leaderboard({ shelf, sort, strict, exclude_red: excludeRed, low_fat: lowFat, max_rows: maxRows }) {
   return ranking(shelf, sort)
     .filter((p) => !strict || p.unknown_flags.length === 0)
     .filter((p) => !excludeRed || p.red_flags.length === 0)
+    .filter((p) => !lowFat || (p.fat_100g != null && p.fat_100g <= (p.is_liquid ? 1.5 : 3)))
     .slice(0, maxRows ?? 100);
 }
 

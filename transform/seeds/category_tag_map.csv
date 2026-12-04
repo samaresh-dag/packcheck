@@ -90,18 +90,18 @@ en:meals,Ready-to-Eat & Instant Mixes
 en:microwave-meals,Ready-to-Eat & Instant Mixes
 en:dried-meals,Ready-to-Eat & Instant Mixes
 en:pasta-dishes,Ready-to-Eat & Instant Mixes
-en:juices-and-nectars,Juices & Drinks
-en:fruit-juices,Juices & Drinks
-en:juice,Juices & Drinks
-en:orange-juices,Juices & Drinks
-en:apple-juices,Juices & Drinks
-en:multifruit-juices,Juices & Drinks
-en:fruit-juices-from-concentrate,Juices & Drinks
-en:carbonated-drinks,Juices & Drinks
-en:soft-drinks,Juices & Drinks
-en:sodas,Juices & Drinks
-en:fruit-sodas,Juices & Drinks
-en:energy-drinks,Juices & Drinks
+en:juices-and-nectars,Juices
+en:fruit-juices,Juices
+en:juice,Juices
+en:orange-juices,Juices
+en:apple-juices,Juices
+en:multifruit-juices,Juices
+en:fruit-juices-from-concentrate,Juices
+en:carbonated-drinks,Soft Drinks
+en:soft-drinks,Soft Drinks
+en:sodas,Soft Drinks
+en:fruit-sodas,Soft Drinks
+en:energy-drinks,Soft Drinks
 en:flavoured-milks,Flavoured Milk
 en:chocolate-milks,Flavoured Milk
 en:milkshakes,Flavoured Milk
@@ -176,3 +176,20 @@ en:wheat-flours,Flours & Atta
 en:whole-wheat-flours,Flours & Atta
 en:vegetable-oils,Other
 en:mustard-oils,Other
+en:cooking-oil,Other
+en:edible-oil,Other
+en:papadum,Papad
+en:frozen-fried-potatoes,Other
+en:fried-mung-dal,Namkeen & Chips
+en:fried-mung-beans,Namkeen & Chips
+en:cocoa-powders,Other
+en:colas,Soft Drinks
+en:diet-sodas,Soft Drinks
+en:carbonated-fruit-soft-drink,Soft Drinks
+en:flavoured-soft-drinks,Soft Drinks
+en:energy-drink-with-sugar,Soft Drinks
+en:fruit-nectars,Juices
+en:mango-juice,Juices
+en:mineral-waters,Other
+en:natural-mineral-waters,Other
+en:spring-waters,Other

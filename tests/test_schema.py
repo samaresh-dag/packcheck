@@ -68,6 +68,20 @@ def test_category_source_rejects_unknown_value(fresh_db: str) -> None:
         )
 
 
+def test_category_source_accepts_manual_on_an_old_database(fresh_db: str) -> None:
+    """A database created before category_overrides gets 'manual' added on the next apply."""
+    old = SCHEMA.replace("'name_rule', 'manual', 'none'", "'name_rule', 'none'")
+    with psycopg.connect(fresh_db, autocommit=True) as conn:
+        conn.execute(ROLES_SHIM)
+        conn.execute(old)
+    apply(fresh_db)
+    with psycopg.connect(fresh_db) as conn:
+        conn.execute(
+            "insert into public.products (code, name, aisle, category, row_hash, category_source)"
+            " values ('1', 'x', 'Dairy', 'Milk', 'h', 'manual')"
+        )
+
+
 def test_full_text_and_typo_tolerant_search(fresh_db: str) -> None:
     apply(fresh_db)
     with psycopg.connect(fresh_db) as conn:

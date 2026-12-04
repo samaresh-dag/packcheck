@@ -71,6 +71,10 @@ test('shelf: default sort comes from the shelf; filters reach the API', async ({
   expect(body()).toMatchObject({ shelf: 'Noodles', sort: 'sodium_asc', strict: false });
   await page.getByRole('link', { name: /strict/i }).click();
   await expect.poll(() => body().strict).toBe(true);
+  await page.getByRole('link', { name: /^low fat ·/i }).click();
+  await expect.poll(() => body().low_fat).toBe(true);
+  await expect.poll(() => body().strict).toBe(true); // filters combine, none is dropped
+  await expect(page.getByText(/no product here has a known fat value/i)).toBeVisible();
 });
 
 test('shelf: a doubtful 0 mg sodium is labelled, and unknown is N/A, never 0', async ({ page }) => {

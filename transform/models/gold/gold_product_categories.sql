@@ -1,4 +1,7 @@
 -- Exactly one category per product (DESIGN §7). Precedence:
+--   0. category_overrides seed: a reviewed, per-barcode correction for products whose OFF data
+--      is wrong in a way no rule can safely catch (Mountain Dew tagged 'cheeses'). Final: no
+--      cap or redirect applies after it. category_source = 'manual'.
 --   1. override name rules (applies_to = 'all'): brand/safety knowledge beats OFF tags
 --   2. OFF tag map: highest match_priority wins (unique, so no ties)
 --   3. fallback name rules (applies_to = 'untagged'): only when no tag matched
@@ -10,9 +13,11 @@
 -- Finally, a FAT cap ("form beats category" for solids): fried dal namkeen carries the same OFF
 -- tags as raw dal (en:pulses) but has ~30 g fat vs ~1 g, so ranking it against raw lentils
 -- breaks apples-to-apples. Above categories.max_fat_100g it moves to fat_cap_category.
+-- And a PROTEIN cap on flavour-named shelves: a whey powder called "Cookies & Cream" matches the
+-- biscuit rule, but no biscuit has ~70 g protein. Above max_protein_100g -> protein_cap_category.
 
 with products as (
-    select code, name_text, category_tags, kcal_100g, fat_100g from {{ ref('silver_products') }}
+    select code, name_text, category_tags, kcal_100g, fat_100g, protein_100g from {{ ref('silver_products') }}
 ),
 
 categories as (
@@ -64,6 +69,7 @@ first_pick as (
         p.code,
         p.kcal_100g,
         p.fat_100g,
+        p.protein_100g,
         coalesce(o.category, t.category, f.category, 'Other') as category,
         case
             when o.category is not null then 'name_rule'
@@ -81,6 +87,7 @@ after_liquid as (
 select
     fp.code,
     fp.fat_100g,
+    fp.protein_100g,
     case
         when c.is_liquid and r.category is not null then r.category
         when c.is_liquid and fp.kcal_100g > c.max_kcal_100g then coalesce(s.category, 'Other')
@@ -98,16 +105,33 @@ from first_pick as fp
 inner join categories as c on fp.category = c.category
 left join form_redirect as r on fp.code = r.code
 left join best_solid_rule as s on fp.code = s.code
+),
+
+after_fat as (
+select
+    a.code,
+    case
+        when a.fat_100g > c.max_fat_100g then c.fat_cap_category
+        when a.protein_100g > c.max_protein_100g then c.protein_cap_category
+        else a.category
+    end as category,
+    case
+        when a.fat_100g > c.max_fat_100g or a.protein_100g > c.max_protein_100g then 'name_rule'
+        else a.category_source
+    end as category_source,
+    a.rerouted_above_liquid_cap,
+    coalesce(a.fat_100g > c.max_fat_100g, false) as rerouted_above_fat_cap,
+    coalesce(a.protein_100g > c.max_protein_100g, false) as rerouted_above_protein_cap
+from after_liquid as a
+inner join categories as c on a.category = c.category
 )
 
 select
-    a.code,
-    case when c.max_fat_100g is not null and a.fat_100g > c.max_fat_100g
-        then c.fat_cap_category else a.category end as category,
-    case when c.max_fat_100g is not null and a.fat_100g > c.max_fat_100g
-        then 'name_rule' else a.category_source end as category_source,
-    a.rerouted_above_liquid_cap,
-    coalesce(c.max_fat_100g is not null and a.fat_100g > c.max_fat_100g, false)
-        as rerouted_above_fat_cap
-from after_liquid as a
-inner join categories as c on a.category = c.category
+    f.code,
+    coalesce(o.category, f.category) as category,
+    case when o.category is not null then 'manual' else f.category_source end as category_source,
+    f.rerouted_above_liquid_cap and o.category is null as rerouted_above_liquid_cap,
+    f.rerouted_above_fat_cap and o.category is null as rerouted_above_fat_cap,
+    f.rerouted_above_protein_cap and o.category is null as rerouted_above_protein_cap
+from after_fat as f
+left join {{ ref('category_overrides') }} as o on f.code = o.code

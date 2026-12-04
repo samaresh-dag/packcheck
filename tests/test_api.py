@@ -102,6 +102,13 @@ def api(fresh_db: str) -> Iterator[psycopg.Connection]:
             "update products set dq_warnings = '{implausible_low_sugar}'"
             " where code = '8901000000002'"
         )
+        # fat for the low_fat filter: 3.0 g solid passes (<=), 25 g fails, 2 g in a DRINK fails
+        # (the per-100 ml limit is 1.5 g), and 001 keeps fat NULL: unknown never passes
+        admin.execute("update products set fat_100g = 25 where code = '8901000000002'")
+        admin.execute(
+            "update products set fat_100g = 2, is_liquid = true where code = '8901000000003'"
+        )
+        admin.execute("update products set fat_100g = 3.0 where code = '8901000000005'")
         admin.execute(
             "insert into categories values ('Paneer', 'Dairy', false, 40, 'protein_desc'),"
             " ('Noodles', 'Breakfast & Staples', false, 170, 'sodium_asc')"
@@ -153,6 +160,14 @@ def test_implausible_value_never_wins_an_ascending_sort(api: psycopg.Connection)
 def test_strict_and_exclude_red_filters(api: psycopg.Connection) -> None:
     assert "8901000000001" not in board(api, "Paneer", "protein_desc", strict=True)
     assert "8901000000005" not in board(api, "Paneer", "protein_desc", exclude_red=True)
+
+
+def test_low_fat_filter_uses_the_eu_claim_and_unknown_never_passes(
+    api: psycopg.Connection,
+) -> None:
+    """<= 3 g per 100 g (<= 1.5 g per 100 ml for drinks); a missing fat value is hidden."""
+    assert board(api, "Paneer", "protein_desc", low_fat=True) == ["8901000000005"]
+    assert len(board(api, "Paneer", "protein_desc", low_fat=None)) == 5  # NULL = filter off
 
 
 def test_fibre_leaderboard_puts_unknown_fibre_last(api: psycopg.Connection) -> None:
