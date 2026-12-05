@@ -15,7 +15,9 @@ describe('Cloudflare _headers', () => {
   });
 
   it('only talks to our own origin and Supabase', () => {
-    expect(csp).toMatch(/connect-src 'self' https:\/\/\*\.supabase\.co;/);
+    // pinned to the one live project; check-bundle fails a deploy build pointed elsewhere
+    expect(csp).toMatch(/connect-src 'self' https:\/\/[a-z0-9]{20}\.supabase\.co;/);
+    expect(csp).not.toContain('*');
     expect(csp).not.toContain("'unsafe-eval'");
     expect(csp).toContain("frame-ancestors 'none'");
   });

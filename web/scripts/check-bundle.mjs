@@ -34,10 +34,34 @@ export function problems(text) {
   return out;
 }
 
+/**
+ * A deploy build (one pointed at a real *.supabase.co project) must be allowed to call that
+ * project by the CSP in _headers, which is pinned to one exact host. Without this check a new
+ * Supabase project would deploy a site whose every request the browser blocks. Builds against
+ * other hosts (CI's mock API) are not deploys, so they pass. Exported for the unit test.
+ */
+export function cspProblems(headersText, apiUrl) {
+  let origin;
+  try {
+    origin = new URL(apiUrl ?? '').origin;
+  } catch {
+    return [];
+  }
+  if (!origin.endsWith('.supabase.co')) return [];
+  const connect = headersText.match(/connect-src ([^;]*)/)?.[1].split(/\s+/) ?? [];
+  return connect.includes(origin)
+    ? []
+    : [`CSP connect-src does not allow ${origin}: update public/_headers`];
+}
+
 // run as a script (not when imported by the unit test); paths may contain spaces
 if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
   const dir = process.argv[2] ?? 'dist';
   let bad = 0;
+  for (const p of cspProblems(readFileSync(join(dir, '_headers'), 'utf8'), process.env.VITE_SUPABASE_URL)) {
+    console.error(`::error file=public/_headers::${p}`);
+    bad += 1;
+  }
   for (const path of files(dir)) {
     for (const p of problems(readFileSync(path, 'utf8'))) {
       console.error(`::error file=${path}::${p}`);
