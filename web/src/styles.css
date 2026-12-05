@@ -180,6 +180,9 @@ button.badge { cursor: pointer; font-family: var(--font); color: var(--ink); }
 .fp-shape { stroke-dasharray: 900; stroke-dashoffset: 0; animation: draw 900ms ease-out; }
 @keyframes draw { from { stroke-dashoffset: 900; fill-opacity: 0; } }
 .fp-spoke { cursor: pointer; }
+/* No box around a tapped spoke (user report: the browser's blue focus ring). Keyboard focus
+   still shows, on the spoke's own dot below, so the chart stays accessible. */
+.fp-spoke:focus, .fp-spoke:focus-visible { outline: none; }
 .print-card svg line, .print-card svg polygon { pointer-events: none; } /* never steal a tap from a point */
 .fp-spoke text { font: 800 12px var(--font); fill: var(--ink); }
 .fp-spoke:focus-visible circle { stroke: var(--magenta); stroke-width: 4; }
