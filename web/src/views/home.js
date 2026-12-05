@@ -93,7 +93,7 @@ function driftBand(band, toggle) {
 const markup = () => `<div class="wrap">
     <section class="hero">
       <h1>Kya hai is <mark>packet</mark> mein? <span class="sticker" aria-hidden="true">Ranked<br>daily</span></h1>
-      <p>Scan any packet or search its name. Sugar, salt, protein, red flags, and its rank among similar foods, in one look.</p>
+      <p>Scan or search any packet. Compare its protein, sugar and fat with similar foods, and pick the healthier one.</p>
       <form class="searchbar" role="search" action="#/search">
         <label>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
