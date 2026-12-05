@@ -472,6 +472,25 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "energy-kcal_100g": "65",
         "product_name": "Malai Kulfi Protein Shake",
     },
+    # user report: Budweiser "Magnum" (a beer) landed on Ice Cream via the word "magnum"
+    "beer_named_magnum": {
+        **COMPLETE,
+        "energy-kcal_100g": "60",
+        "product_name": "Magnum",
+        "categories_tags": "en:alcoholic-beverages,en:beers",
+    },
+    "magnum_ice_cream": {
+        **COMPLETE,
+        "energy-kcal_100g": "290",
+        "product_name": "Magnum Chocolate Truffle",
+        "categories_tags": "en:chocolates",
+    },
+    "strong_beer": {
+        **COMPLETE,
+        "energy-kcal_100g": "60",
+        "product_name": "Kingfisher Strong Beer",
+        "categories_tags": "en:beverages",
+    },
     # energy-density floor (M6, user report): per-serving numbers typed as per 100 g
     "ghee_per_serving": {
         "energy-kcal_100g": "45",
@@ -868,6 +887,9 @@ def test_warnings_keep_the_row(warehouse) -> None:
         ("chocolate_milk_drink", "Flavoured Milk", "name_rule"),
         ("soy_chocolate_drink", "Other", "name_rule"),  # a plant-based drink
         ("kulfi_flavour_shake", "Ready-to-Drink Shakes", "name_rule"),  # kulfi is the flavour
+        ("beer_named_magnum", "Other", "none"),  # "magnum" alone is a brand word, not ice cream
+        ("magnum_ice_cream", "Ice Cream & Frozen Desserts", "name_rule"),
+        ("strong_beer", "Other", "name_rule"),  # alcohol is never ranked
         ("fizzy_apple_tagged_juice", "Soft Drinks", "off_tag"),  # carbonated beats juice
         ("fruit_juice", "Juices", "off_tag"),
         ("herbal_tonic", "Other", "name_rule"),  # a herbal dose, not a fruit juice

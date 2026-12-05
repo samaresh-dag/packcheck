@@ -1,4 +1,5 @@
 rule_id,category,applies_to,pattern,exclude_pattern,rule_priority
+alcohol,Other,all,\b(beers?|lager|stout|whisk(e)?y|vodka|wines?|gin|brandy|alcohol(ic)?|breezer)\b,ginger beer|root beer|apple beer|non[- ]?alcoholic|alcohol[- ]free|0\.0|vinegar|chips|crisps|flavou?r|chocolate|cake|ginger,102
 milk_drink,Flavoured Milk,all,\b(chocolate|choco|kesar badam|badam|kesar)\s+(milk\s+)?drink\b|\bchoco\s+(latte|mocha)\b|\bsmoothies?\b,powder|\bmix\b|premix|soya?|\boat|almond|coconut|plant|vegan|protein|health drink|fruit|juice|plast|fit and slim|slim,101
 syrup_topping,Other,all,\bsyrups?\b|\bchocolate dressing\b|\bsundae topping\b,cough|sharbat|squash|rooh|\bjam\b|pancake|ice\s*cream|kulfi,100
 infant_food,Other,all,\b(infant|baby food|lactogen|nan pro|cerelac|dexolac|amulspray infant|follow.?up formula|with milk cereal)\b,,99
@@ -20,7 +21,7 @@ papad,Papad,all,\b(papad|papads|papadum|papadam|pappadam|pappad|appalam|happala)
 edible_oil,Other,all,\b(mustard|sunflower|soyabean|soya bean|soybean|groundnut|coconut|olive|rice bran|sesame|gingelly|palm|cottonseed|canola|vegetable|cooking|edible|refined)\s+oil\b,\bin\b|with|chips|fried|roasted|tuna|sardine|pickle|spray|free,83
 noodle_pasta_seasoning,Other,all,\bmasala\W*a?e?\W*magic\b|\bmeri masala\b|\bgravy magic\b|\bmagic cubes?\b|\b(hakka|chowmein|chow mein)\s+noodles?\s+masala\b|\bpasta\s+masala\b,yippee,82
 aam_papad,Sweets,all,\baam\s*papa?d\b|\baampapad\b|\bmango (leather|papad)\b,,81
-ice_cream,Ice Cream & Frozen Desserts,all,\b(ice\s*-?\s*creams?|icecream|kulfi|frozen dess?e?rts?|sundae|chocobar|cassata|tricone|cornetto|magnum|gelato|funwich|cone)\b,(ice\s*-?\s*cream|kulfi)\s+(flavou?re?d?|essence|mix|premix|powder)|milk\s*shake|milkshake|protein powder|whey|\bmix\b|premix|essence|\boats\b|\bcone\s+(wafer|biscuit)s?|waffle cone|syrup|topping|\bshakes?\b,80
+ice_cream,Ice Cream & Frozen Desserts,all,\b(ice\s*-?\s*creams?|icecream|kulfi|frozen dess?e?rts?|sundae|chocobar|cassata|tricone|cornetto|magnum\s+(chocolate|truffle|almond|classic|brownie|mini|double|pistachio|vanilla|white|cookie|mango|choco|bar|pint)|gelato|funwich|cone)\b,(ice\s*-?\s*cream|kulfi)\s+(flavou?re?d?|essence|mix|premix|powder)|milk\s*shake|milkshake|protein powder|whey|\bmix\b|premix|essence|\boats\b|\bcone\s+(wafer|biscuit)s?|waffle cone|syrup|topping|\bshakes?\b,80
 lassi,Lassi,all,\blassis?\b,powder|premix|\bmix\b|candy|toffee|ice cream|kulfi,79
 paneer,Paneer,untagged,\bpaneer\b,masala|tikka|butter paneer|curry|ready|gravy|frozen meal|soy|tofu|\bmix\b|momo|paratha|\brice\b|darbar|pulao|biryani|\broll\b|wrap|pizza|sandwich|kulcha|bhurji|makhani|tikki|pakora|samosa|chilli,78
 buttermilk,Buttermilk,all,\b(butter\s*milk|chaa?s|chaa?ch|chhaa?ch|chhas|mattha|majjiga|neer\s*mor)\b,toffee|candy|biscuit|cookie|bread|pancake|powder|premix|\bmix\b|(chaa?s|chaa?ch|chhaa?ch|chhas|butter\s*milk)\s+masala\s*($|\d|powder),77
