@@ -40,10 +40,12 @@ export const leaderboard = (shelf, sorts, { strict = false, excludeRed = false, 
   );
 
 /** A shelf's products A–Z, unranked: for a shelf with no default sort (Ghee) until the user
- *  picks one. Same rows a leaderboard would hold: active, complete, one per product family. */
+ *  picks one. Same rows a leaderboard would hold: active, complete, one per product family, and
+ *  no per-serving label (shelf_ranking drops those too: ghee at 45 kcal is not ghee per 100 g). */
 export const shelfProducts = (shelf) =>
   call(db?.from('products').select(LIST).eq('category', shelf).eq('is_active', true)
-    .eq('is_family_rep', true).eq('is_incomplete', false).order('name').limit(PAGE));
+    .eq('is_family_rep', true).eq('is_incomplete', false)
+    .not('dq_warnings', 'cs', '{implausible_energy_density}').order('name').limit(PAGE));
 
 /** { rank, ranked, sort } on the shelf's default sort, however far down; null if not ranked. */
 export async function productRank(code) {

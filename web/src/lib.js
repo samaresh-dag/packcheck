@@ -65,6 +65,13 @@ const DOUBT = {
  *  100 g, or the wrong shelf): every value on it is doubtful, and it is never ranked. */
 export const LOW_ENERGY = 'implausible_energy_density';
 
+/** Why a product holds no rank of its own, or null if it's ranked. A per-serving label in a
+ *  family would otherwise show the family's rank next to "isn't ranked" (M6 review). */
+export const notRankedReason = (p) =>
+  p.is_incomplete ? 'label incomplete'
+    : p.dq_warnings?.includes(LOW_ENERGY) ? 'numbers look per serving'
+      : null;
+
 /** True when the pipeline flagged this product's value for `field` as implausible. */
 export const doubtful = (product, field) => Boolean(
   product?.dq_warnings?.includes(LOW_ENERGY) || DOUBT[field]?.some((w) => product?.dq_warnings?.includes(w)),
@@ -73,6 +80,8 @@ export const doubtful = (product, field) => Boolean(
 /**
  * One sort key as a number where SMALLER is better; null = unknown (missing, or doubtful when
  * `trusted`). Mirrors sort_value() in sql/schema.sql, so search sorts like the leaderboards.
+ * One difference: a per-serving label (LOW_ENERGY) is doubtful on every field here, while SQL
+ * never needs that because shelf_ranking drops such rows before sorting.
  */
 export function sortValue(product, key, trusted = true) {
   const s = SORTS[key];

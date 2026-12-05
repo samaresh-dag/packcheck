@@ -26,6 +26,7 @@ seeds:
         max_sodium_mg_100g: double
         min_kcal_100g: double
         kcal_floor_exempt_pattern: varchar
+        min_sugar_share_of_carbs: double
     columns:
       - name: category
         description: Leaderboards rank only within one category (apples-to-apples).
@@ -73,8 +74,17 @@ seeds:
       - name: sugar_floor_exempt_pattern
         description: >
           Regex over the product name that explains a below-floor sugar value ON THIS SHELF
-          (Jams: sugar-free claims; Dry Fruits: nuts / trail mix / panchmeva). Per shelf on
-          purpose: "sugar free" can't explain a 0 g honey. Only where a floor is set (tested).
+          (Jams: sugar-free claims; Dry Fruits: nuts / trail mix / panchmeva; Soft Drinks: energy
+          gels, kombucha). Per shelf on purpose: "sugar free" can't explain a 0 g honey. Only
+          where a floor or a sugar share is set (tested).
+      - name: min_sugar_share_of_carbs
+        description: >
+          Sugar sanity check relative to carbs (M6 review), for shelves where a fixed floor can't
+          work because zero-sugar products are real (Soft Drinks: Diet Coke really is 0 g). In a
+          drink the carbs ARE the sugar, so with >= 3 g carbs, sugar below this share of them is a
+          label error (regular Coca-Cola at 0 g sugar, 10.6 g carbs, 42 kcal), not a sugar-free
+          cola: implausible_low_sugar, sugar UNKNOWN. Zero drinks have ~0 g carbs and pass. Only on
+          sugar_asc shelves (tested).
       - name: max_fat_100g
         description: >
           Solid-form cap ("form beats category"): Dal & Pulses above 10 g fat is fried dal

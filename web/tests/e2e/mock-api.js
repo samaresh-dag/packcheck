@@ -39,7 +39,12 @@ export const PRODUCTS = [
     unknown_flags: ['high_sodium'], dq_warnings: ['implausible_low_sodium'] },
   { ...base, code: '8901058000017', name: 'Atta Noodles', brand: 'Maggi', aisle: 'Breakfast & Staples',
     category: 'Noodles', protein_100g: 9, sugars_100g: 2, sodium_mg_100g: 900, kcal_100g: 400,
-    red_flags: ['high_sodium'] },
+    red_flags: ['high_sodium'], family_id: '8901058000017', family_size: 2 },
+  // an older label of the same noodles typed per serving: in the family, never ranked itself
+  { ...base, code: '8901058000024', name: 'Atta Noodles', brand: 'Maggi', aisle: 'Breakfast & Staples',
+    category: 'Noodles', protein_100g: 2.3, sugars_100g: 0.5, sodium_mg_100g: 230, kcal_100g: 100,
+    unknown_flags: ['high_sugar', 'high_sodium', 'high_sat_fat'], dq_warnings: ['implausible_energy_density'],
+    family_id: '8901058000017', family_size: 2, is_family_rep: false },
   { ...base, code: '8901000000099', name: 'Cow Ghee', brand: 'Amul', category: 'Ghee',
     protein_100g: 0, sugars_100g: 0, sodium_mg_100g: 0, sat_fat_100g: 60, kcal_100g: 897 },
 ];

@@ -50,6 +50,14 @@ GLUCO_LABEL = {
     "energy-kcal_100g": "454", "proteins_100g": "6.9", "carbohydrates_100g": "77", "sugars_100g": "25",
     "fat_100g": "13", "sodium_100g": "0.3", "categories_tags": "en:biscuits",
 }  # fmt: skip
+PANEER_LABEL = {
+    "energy-kcal_100g": "283", "proteins_100g": "16.1", "fat_100g": "22", "carbohydrates_100g": "2",
+    "sugars_100g": "1", "saturated-fat_100g": "14", "sodium_100g": "0.02", "categories_tags": "en:paneer",
+}  # fmt: skip
+KULFI_LABEL = {
+    "energy-kcal_100g": "200", "proteins_100g": "4", "fat_100g": "10", "carbohydrates_100g": "22",
+    "sugars_100g": "18", "saturated-fat_100g": "6", "sodium_100g": "0.05", "categories_tags": "en:ice-creams",
+}  # fmt: skip
 SCENARIOS: dict[str, dict[str, str]] = {
     # --- DESIGN §6.1 normalisation
     "kj_only": {"energy-kj_100g": "418.4", "proteins_100g": "5"},
@@ -570,6 +578,67 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "product_name": "99% Cacao Dark Chocolate",
         "categories_tags": "en:dark-chocolates",
     },
+    # --- M6 review: label versions need the same recipe, and a nameless row never links
+    "paneer_regular": {**PANEER_LABEL, "brands": "Milky Mist", "product_name": "Paneer"},
+    "paneer_high_protein": {
+        **PANEER_LABEL,
+        "brands": "Milky Mist",
+        "product_name": "Paneer",
+        "proteins_100g": "25",
+        "fat_100g": "7",
+        "carbohydrates_100g": "6.7",
+        "energy-kcal_100g": "190",
+        "last_modified_t": "1700000900",  # newest: under the old rule it hid the regular paneer
+    },
+    "kulfi_full": {**KULFI_LABEL, "brands": "Hocco", "product_name": "Malai Kulfi"},
+    "kulfi_per_serving": {  # the same label typed per 25 g serving, and newer
+        **KULFI_LABEL,
+        "brands": "Hocco",
+        "product_name": "Malai Kulfi 60ml",
+        "energy-kcal_100g": "50",
+        "proteins_100g": "1",
+        "fat_100g": "2.5",
+        "carbohydrates_100g": "5.5",
+        "sugars_100g": "4.5",
+        "saturated-fat_100g": "1.5",
+        "sodium_100g": "0.0125",
+        "last_modified_t": "1700000900",
+    },
+    "unnamed_biscuit_a": {**GLUCO_LABEL, "brands": "Britannia", "product_name": ""},
+    "unnamed_biscuit_b": {
+        **GLUCO_LABEL,
+        "brands": "Britannia",
+        "product_name": "",
+        "proteins_100g": "5",
+        "fat_100g": "20.3",
+        "sugars_100g": "37",
+        "energy-kcal_100g": "494",
+    },
+    # --- M6 review: Soft Drinks check sugar against carbs (a floor would hit Diet Coke)
+    "cola_regular_zero_sugar": {
+        "energy-kcal_100g": "42",
+        "proteins_100g": "0",
+        "carbohydrates_100g": "10.6",
+        "sugars_100g": "0",
+        "product_name": "Cola Original Taste",
+        "categories_tags": "en:carbonated-drinks",
+    },
+    "cola_diet": {
+        "energy-kcal_100g": "0.4",
+        "proteins_100g": "0",
+        "carbohydrates_100g": "0",
+        "sugars_100g": "0",
+        "product_name": "Diet Cola",
+        "categories_tags": "en:carbonated-drinks",
+    },
+    "energy_gel": {
+        "energy-kcal_100g": "100",
+        "proteins_100g": "0",
+        "carbohydrates_100g": "24",
+        "sugars_100g": "5",
+        "product_name": "Orange Energy Gel",
+        "categories_tags": "en:carbonated-drinks",
+    },
     "mustard_oil_tagged_condiment": {
         "energy-kcal_100g": "900",
         "proteins_100g": "0",
@@ -1011,6 +1080,44 @@ def test_sparse_labels_join_only_by_name(warehouse) -> None:
 def test_lookalikes_never_join_a_family(warehouse, scenario: str) -> None:
     row = gold(warehouse, scenario)
     assert (row["family_id"], row["family_size"], row["is_family_rep"]) == (row["code"], 1, True)
+
+
+def test_a_generic_name_never_merges_two_recipes(warehouse) -> None:
+    """Review finding: Milky Mist "Paneer" (16 g protein, 22 g fat) and Milky Mist "Paneer"
+    (25 g protein, 7 g fat) share a name, but the energy shares say two recipes: the newer
+    high-protein label must not stand for, and hide, the regular paneer."""
+    a, b = gold(warehouse, "paneer_regular"), gold(warehouse, "paneer_high_protein")
+    assert a["family_id"] != b["family_id"]
+    assert a["is_family_rep"] and b["is_family_rep"]
+
+
+def test_a_per_serving_copy_is_a_version_but_never_the_representative(warehouse) -> None:
+    """Same recipe typed per serving: every value shrinks alike, so it joins the family, but
+    at a quarter of the energy it can't represent it, even though it is the newest label."""
+    full, small = gold(warehouse, "kulfi_full"), gold(warehouse, "kulfi_per_serving")
+    assert full["family_id"] == small["family_id"]
+    assert full["is_family_rep"] and not small["is_family_rep"]
+
+
+def test_nameless_products_never_join_a_family(warehouse) -> None:
+    """Review finding: silver shows a missing name as 'Unnamed product', which linked every
+    nameless Britannia biscuit into one family and hid the others from search."""
+    for s in ("unnamed_biscuit_a", "unnamed_biscuit_b"):
+        row = gold(warehouse, s)
+        assert row["name"] == "Unnamed product"
+        assert (row["family_id"], row["family_size"]) == (row["code"], 1)
+
+
+def test_soft_drink_sugar_is_checked_against_its_carbs(warehouse) -> None:
+    """Regular cola labelled 0 g sugar with 10.6 g carbs is a label error (in a drink the carbs
+    are the sugar); a diet cola with no carbs, and a maltodextrin gel by name, are not."""
+    cola = gold(warehouse, "cola_regular_zero_sugar")
+    assert cola["category"] == "Soft Drinks"
+    assert "implausible_low_sugar" in cola["dq_warnings"] and "high_sugar" in cola["unknown_flags"]
+    for s in ("cola_diet", "energy_gel"):
+        row = gold(warehouse, s)
+        assert row["category"] == "Soft Drinks"
+        assert "implausible_low_sugar" not in row["dq_warnings"]
 
 
 def test_protein_cap_reroute_is_recorded(warehouse) -> None:

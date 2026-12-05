@@ -2,7 +2,7 @@
 // number) everywhere: verdict card, fingerprint shape, table column. Colour is never the only cue.
 import {
   FLAG_LABELS, NA, brandOf, relativeMaxes, shortLabel, NUTRIENTS, SORTS, doubtful, esc, fingerprint, formatValue,
-  missingEverywhere, perServing, winCounts, winners,
+  missingEverywhere, notRankedReason, perServing, winCounts, winners,
 } from '../lib.js';
 import { productHref } from '../ui.js';
 
@@ -26,7 +26,8 @@ export function verdictCards(list, values, ranks) {
   const counts = winCounts(values);
   const card = (p, i) => {
     const r = ranks[i];
-    const rankText = p.is_incomplete ? 'Not ranked: label incomplete'
+    const why = notRankedReason(p);
+    const rankText = why ? `Not ranked: ${why}`
       : r ? `#${Number(r.rank).toLocaleString('en-IN')} of ${Number(r.ranked).toLocaleString('en-IN')} on ${esc(p.category)} · ${esc(SORTS[r.sort].label.toLowerCase())}`
         : 'Not ranked on its shelf';
     const red = p.red_flags?.length ?? 0;

@@ -2,7 +2,7 @@
 // per-100 g / per-serving facts with N/A for anything missing, and the "help fill it in" link.
 import { addToCompare } from '../main.js';
 import { family, leaderboard, product as getProduct, productRank } from '../api.js';
-import { NA, NUTRIENTS, SORTS, brandOf, doubtful, esc, formatValue, perServing, shortLabel } from '../lib.js';
+import { NA, NUTRIENTS, SORTS, brandOf, doubtful, esc, formatValue, notRankedReason, perServing, shortLabel } from '../lib.js';
 import {
   errorBox, fingerprintSvg, flagBadges, loading, notFoundText, productHref, shelfHref, wireFlips,
 } from '../ui.js';
@@ -47,7 +47,7 @@ export async function render(main, { segment: code, query }) {
     e.currentTarget.textContent = 'Added ✓';
   });
   if (p.family_size > 1) showFamily(main, p); // no await: the rank shouldn't wait for it
-  if (!p.is_incomplete && p.category !== 'Other') await showRank(main, p);
+  if (!notRankedReason(p) && p.category !== 'Other') await showRank(main, p);
 }
 
 /** Pack sizes of this product (same label per 100 g): ranked together, each barcode its own page. */

@@ -15,6 +15,7 @@ with products as (
         c.is_liquid,
         c.min_sugars_100g,
         c.sugar_floor_exempt_pattern,
+        c.min_sugar_share_of_carbs,
         c.min_sodium_mg_100g,
         c.sodium_floor_exempt_pattern,
         c.max_sodium_mg_100g,
@@ -46,8 +47,12 @@ thresholds as (
         -- sugar flag becomes UNKNOWN and a lowest-sugar sort can't crown the error. Exemptions
         -- are per shelf (categories.sugar_floor_exempt_pattern): a sugar-free claim explains a
         -- low-sugar JAM but never a low-sugar honey; nuts explain a low-sugar dry-fruit MIX.
+        -- Soft Drinks can't have a floor (Diet Coke really is 0 g), so they check sugar against
+        -- carbs instead (M6 review): in a drink the carbs are the sugar, and regular Coca-Cola
+        -- labelled 0 g sugar with 10.6 g carbs tied Diet Coke at the top of "least sugar".
         coalesce(
-            sugars_100g < min_sugars_100g
+            (sugars_100g < min_sugars_100g
+             or (carbs_100g >= 3 and sugars_100g < min_sugar_share_of_carbs * carbs_100g))
             and not coalesce(regexp_matches(name_text, sugar_floor_exempt_pattern), false),
             false
         ) as sugar_implausible,

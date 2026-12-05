@@ -7,17 +7,20 @@
 --      ("parle g" vs "parle g gold" is 67%: Gold is a different biscuit, so it stays apart)
 --      (M6 data: identical nutrition alone merged "almonds" with "roasted cashews" and
 --      "chocolate milk" with "cold coffee": copied labels on OFF, different products)
--- LABEL VERSIONS join a family too (M6, user call "newest label wins"): same shelf, same brand and
--- the SAME name once pack sizes are stripped, whatever the nutrition. OFF keeps old barcodes and
--- old labels alive (Milky Mist High Protein Paneer: 7 g fat on the 2026 label, 9 g on a 2025
--- one), and two rows of one product on a leaderboard read as a bug. Exact name equality is the
--- guard: flavours and variants differ in name ("Parle G" vs "Parle G Gold" stay apart), and a
--- name that is only the brand never links.
+-- LABEL VERSIONS join a family too (M6, user call "newest label wins"): same shelf, same brand, the
+-- SAME name once pack sizes are stripped, and the same RECIPE. OFF keeps old barcodes and old
+-- labels alive (Milky Mist High Protein Paneer: 7 g fat on the 2026 label, 9 g on a 2025 one), and
+-- two rows of one product on a leaderboard read as a bug. Same recipe = the share of energy from
+-- protein, fat and carbs differs by <= 12 points each (M6 review): a label typed per serving
+-- shrinks every value alike, so its shares match, while a generic name hides real variants
+-- (Avvatar "Whey Protein" at 62.5 vs 77 g protein, Milky Mist "Paneer" regular vs high-protein)
+-- whose shares don't. A name that is only the brand, or no name at all, never links.
 -- Families are connected groups of such pairs. family_id = smallest barcode. The representative
 -- (the one row leaderboards rank) is chosen in this order:
 --   1. a complete label (protein and kcal known), so a family never drops off a leaderboard
---   2. the NEWEST label: the latest OFF edit among members sharing its nutrition
---   3. the most complete label among those packs, then the newest edit, then the barcode
+--   2. not a label typed per serving (energy floor, or under half the family's kcal)
+--   3. the NEWEST label: the latest OFF edit among members sharing its nutrition
+--   4. the most complete label among those packs, then the newest edit, then the barcode
 
 with recursive base as (
     select
@@ -46,6 +49,14 @@ with recursive base as (
         (s.fiber_100g is not null)::int + (s.trans_fat_100g is not null)::int + (s.nova_group is not null)::int
             + (s.additives_n is not null)::int + (s.ingredients_text is not null)::int as extra_known,
         s.source_modified_at,
+        s.name_text <> '' as has_name,  -- silver shows a nameless row as 'Unnamed product'
+        -- energy shares (4/9/4 kcal per g), comparable across per-100 g and per-serving labels
+        case when s.protein_100g is not null and s.fat_100g is not null and s.carbs_100g is not null
+                and 4 * s.protein_100g + 9 * s.fat_100g + 4 * s.carbs_100g > 0
+            then 4 * s.protein_100g / (4 * s.protein_100g + 9 * s.fat_100g + 4 * s.carbs_100g) end as protein_share,
+        case when s.protein_100g is not null and s.fat_100g is not null and s.carbs_100g is not null
+                and 4 * s.protein_100g + 9 * s.fat_100g + 4 * s.carbs_100g > 0
+            then 9 * s.fat_100g / (4 * s.protein_100g + 9 * s.fat_100g + 4 * s.carbs_100g) end as fat_share,
         -- same test as gold_products.looks_per_serving: such a label must not stand for the family
         coalesce(
             (s.kcal_100g < c.min_kcal_100g
@@ -61,7 +72,7 @@ with recursive base as (
 
 candidates as (
     select * from base
-    where brand_key <> '' and known >= 5 and category <> 'Other' and name_key <> ''
+    where brand_key <> '' and known >= 5 and category <> 'Other' and name_key <> '' and has_name
 ),
 
 -- same label (pack sizes, copies): same shelf and brand, and every core value known on BOTH
@@ -108,21 +119,63 @@ edges as (
         )
 ),
 
--- label versions: same shelf, brand and stripped name; nutrition may differ
+-- label versions: same shelf, brand and stripped name, and the same recipe (energy shares)
+named as (
+    select
+        *,
+        -- same words once pack sizes, multipack counts ("5*117g (4)") and brand words are out:
+        -- "Britannia Marie Gold" = "Marie gold 5*117g (4)" (user report)
+        list_sort(name_words) as name_sig,
+        protein_share is not null as comparable
+    from base
+    where brand_key <> '' and category <> 'Other' and has_name
+        -- a name that is only the brand ("Maggi", "Sprite") is empty here: it says nothing
+        -- about WHICH product, so it never links
+        and len(name_words) > 0
+),
+
 versions as (
     select a.code as a, b.code as b
-    from base as a
-    inner join base as b
+    from named as a
+    inner join named as b
         on a.code < b.code
         and a.category = b.category
         and a.brand_key = b.brand_key
-        -- same words once pack sizes, multipack counts ("5*117g (4)") and brand words are out:
-        -- "Britannia Marie Gold" = "Marie gold 5*117g (4)" (user report)
-        and list_sort(a.name_words) = list_sort(b.name_words)
-    where a.brand_key <> '' and a.category <> 'Other'
-        -- a name that is only the brand ("Maggi", "Sprite") is empty here: it says nothing
-        -- about WHICH product, so it never links
-        and len(a.name_words) > 0
+        and a.name_sig = b.name_sig
+    where a.comparable and b.comparable
+        and abs(a.protein_share - b.protein_share) <= 0.12
+        and abs(a.fat_share - b.fat_share) <= 0.12
+        -- the carb share is 1 - the other two, so it differs by at most their sum: check it too
+        and abs((1 - a.protein_share - a.fat_share) - (1 - b.protein_share - b.fat_share)) <= 0.12
+    union all
+    -- a label without fat or carbs can't be compared: it joins ONE same-name row (the smallest
+    -- comparable barcode, else the smallest barcode), so it can never bridge two recipes
+    select a.code, min(b.code) filter (where b.comparable) as b
+    from named as a
+    inner join named as b
+        on a.code <> b.code
+        and a.category = b.category
+        and a.brand_key = b.brand_key
+        and a.name_sig = b.name_sig
+    where not a.comparable
+    group by a.code
+    having count(*) filter (where b.comparable) > 0
+    union all
+    select a.code, min(b.code) as b
+    from named as a
+    inner join named as b
+        on a.code < b.code
+        and a.category = b.category
+        and a.brand_key = b.brand_key
+        and a.name_sig = b.name_sig
+    where not a.comparable and not b.comparable
+        -- only when the name has no comparable label at all (else the branch above applies)
+        and not exists (
+            select 1 from named as c
+            where c.comparable and c.category = a.category and c.brand_key = a.brand_key
+                and c.name_sig = a.name_sig
+        )
+    group by a.code
 ),
 
 undirected as (
@@ -152,6 +205,10 @@ members as (
         b.*,
         coalesce(f.family_id, b.code) as family_id,
         b.protein_100g is not null and b.kcal_100g is not null as core_complete,
+        -- under half the family's energy: a per-serving label on a shelf with no energy floor
+        -- (Eat Better laddoos at 49 kcal next to 499) must not stand for the family
+        coalesce(b.kcal_100g < 0.5 * max(b.kcal_100g) over (partition by coalesce(f.family_id, b.code)), false)
+            as scaled_down,
         -- one label = one nutrition signature; its recency is its newest member's OFF edit
         max(b.source_modified_at) over (
             partition by coalesce(f.family_id, b.code), b.protein_100g, b.kcal_100g, b.sugars_100g,
@@ -168,7 +225,8 @@ ranked as (
         count(*) over (partition by family_id) as family_size,
         row_number() over (
             partition by family_id
-            order by core_complete desc, not looks_per_serving desc, label_modified_at desc nulls last,
+            order by core_complete desc, not looks_per_serving desc, not scaled_down desc,
+                label_modified_at desc nulls last,
                 known + extra_known desc, source_modified_at desc nulls last, code
         ) = 1 as is_family_rep
     from members

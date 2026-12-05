@@ -157,6 +157,16 @@ test('incomplete product: badge + help-fill-it-in link to OFF, never a rank', as
   await expect(page.locator('.rank-sticker')).toHaveCount(0);
 });
 
+test('per-serving label in a ranked family: no inherited rank, here or in Compare', async ({ page }) => {
+  await mockApi(page); // review finding: it showed "#1 of 2" next to "so it isn't ranked"
+  await page.goto('/#/p/8901058000024');
+  await expect(page.getByText(/These numbers don't fit/)).toBeVisible();
+  await expect(page.locator('.rank-sticker')).toHaveCount(0);
+  await page.goto('/#/compare?c=8901058000024,8901058000017');
+  await expect(page.locator('.verdict').first()).toContainText('Not ranked: numbers look per serving');
+  await expect(page.locator('.verdict').nth(1)).toContainText('#1 of');
+});
+
 test('compare: tray, crowns for the best known value, N/A never wins', async ({ page }) => {
   await mockApi(page);
   await page.goto('/#/p/8906000000037');
