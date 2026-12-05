@@ -280,10 +280,11 @@ as $$
     when 'sodium_asc'   then case when trusted and p.dq_warnings && array['implausible_low_sodium', 'implausible_high_sodium'] then null
                                   else p.sodium_mg_100g end
     when 'fat_asc'      then p.fat_100g
+    when 'kcal_asc'     then p.kcal_100g
   end;
 $$;
 
--- One shelf ranked by up to five sort keys in priority order: the 2nd key only breaks ties on
+-- One shelf ranked by up to six sort keys in priority order: the 2nd key only breaks ties on
 -- the 1st, and so on (user-chosen, M6). Used by leaderboard() and product_rank(), so a product's
 -- rank can't disagree with the list it is in. Incomplete and inactive products are never ranked.
 -- The single-sort version is dropped first: functions are matched by argument types.
@@ -296,9 +297,9 @@ language plpgsql stable security invoker
 set search_path = public, extensions, pg_temp
 as $$
 begin
-  if sorts is null or cardinality(sorts) not between 1 and 5
+  if sorts is null or cardinality(sorts) not between 1 and 6
      or array_position(sorts, null) is not null
-     or not sorts <@ array['protein_desc', 'fibre_desc', 'sugar_asc', 'sodium_asc', 'fat_asc']
+     or not sorts <@ array['protein_desc', 'fibre_desc', 'sugar_asc', 'sodium_asc', 'fat_asc', 'kcal_asc']
      or (select count(distinct s) from unnest(sorts) s) <> cardinality(sorts) then
     raise exception 'unknown or repeated sort %', sorts using errcode = '22023';
   end if;
@@ -311,6 +312,7 @@ begin
            public.sort_value(p, sorts[3]) asc nulls last, public.sort_value(p, sorts[3], false) asc nulls last,
            public.sort_value(p, sorts[4]) asc nulls last, public.sort_value(p, sorts[4], false) asc nulls last,
            public.sort_value(p, sorts[5]) asc nulls last, public.sort_value(p, sorts[5], false) asc nulls last,
+           public.sort_value(p, sorts[6]) asc nulls last, public.sort_value(p, sorts[6], false) asc nulls last,
            p.name, p.code),
          count(*) over ()
   from public.products p

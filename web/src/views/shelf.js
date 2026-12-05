@@ -1,4 +1,4 @@
-// One shelf's leaderboard: five sorts, combinable in priority order (1st decides, 2nd breaks
+// One shelf's leaderboard: six sorts, combinable in priority order (1st decides, 2nd breaks
 // ties…), plus Strict (hide unverified) and Exclude red flags.
 // Long-press a row to fling it into the Compare tray (the product page has a plain button too).
 import { addToCompare } from '../main.js';

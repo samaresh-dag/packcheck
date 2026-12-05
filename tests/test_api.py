@@ -229,6 +229,20 @@ def test_fat_sort_least_first_and_unknown_fat_last(api: psycopg.Connection) -> N
     ]  # fmt: skip
 
 
+def test_energy_sort_least_kcal_first(api: psycopg.Connection) -> None:
+    api.execute("reset role")  # the fixture's owner, briefly: give the paneers distinct energy
+    api.execute(
+        "update products set kcal_100g = 300 + right(code, 1)::int * 10 where category = 'Paneer'"
+    )
+    api.execute("set role anon")
+    assert board(api, "Paneer", "kcal_asc")[:3] == [
+        "8901000000001",
+        "8901000000002",
+        "8901000000003",
+    ]
+    assert board(api, "Paneer", ["kcal_asc", "protein_desc"])  # combinable like every sort
+
+
 def test_second_sort_breaks_ties_on_the_first(api: psycopg.Connection) -> None:
     """004 and 005 both have 1 g sugar. Alone, the name decides ('Fresh…' < 'Paneer…');
     with fat as the 2nd key, 004 (1 g fat) beats 005 (3 g). The 1st key still rules: 003 (0 g
@@ -246,7 +260,7 @@ def test_second_sort_breaks_ties_on_the_first(api: psycopg.Connection) -> None:
 @pytest.mark.parametrize(
     "sorts",
     [[], ["fat_asc", "fat_asc"], ["protein_desc", None], ["protein_desc", "price_asc"],
-     ["protein_desc", "fibre_desc", "sugar_asc", "sodium_asc", "fat_asc", "protein_desc"]],
+     ["protein_desc", "fibre_desc", "sugar_asc", "sodium_asc", "fat_asc", "kcal_asc", "protein_desc"]],
 )  # fmt: skip
 def test_bad_sort_lists_are_errors_not_silent_defaults(
     api: psycopg.Connection, sorts: list[Any]

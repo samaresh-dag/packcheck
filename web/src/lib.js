@@ -10,10 +10,11 @@ export const SORTS = {
   sugar_asc: { field: 'sugars_100g', label: 'Sugar', unit: 'g', better: 'lower' },
   sodium_asc: { field: 'sodium_mg_100g', label: 'Sodium', unit: 'mg', better: 'lower' },
   fat_asc: { field: 'fat_100g', label: 'Fat', unit: 'g', better: 'lower' },
+  kcal_asc: { field: 'kcal_100g', label: 'Energy', unit: 'kcal', better: 'lower' },
 };
-export const MAX_SORTS = 5;
+export const MAX_SORTS = 6;
 
-/** "protein_desc,fat_asc" -> ['protein_desc', 'fat_asc']: known keys only, no repeats, at most 5. */
+/** "protein_desc,fat_asc" -> ['protein_desc', 'fat_asc']: known keys only, no repeats, at most 6. */
 export function parseSorts(text) {
   const keys = String(text ?? '').split(',').map((k) => k.trim()).filter((k) => Object.hasOwn(SORTS, k));
   return [...new Set(keys)].slice(0, MAX_SORTS);

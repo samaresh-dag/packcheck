@@ -42,6 +42,14 @@ BUTTER_LABEL = {
     "energy-kcal_100g": "722", "proteins_100g": "0.5", "fat_100g": "80", "carbohydrates_100g": "0.6",
     "sugars_100g": "0.6", "saturated-fat_100g": "51", "sodium_100g": "0.7", "categories_tags": "en:butters",
 }  # fmt: skip
+JAM_LABEL = {
+    "energy-kcal_100g": "285", "proteins_100g": "0.3", "carbohydrates_100g": "70", "sugars_100g": "68.1",
+    "fat_100g": "0.1", "sodium_100g": "0.051", "categories_tags": "en:jams",
+}  # fmt: skip
+GLUCO_LABEL = {
+    "energy-kcal_100g": "454", "proteins_100g": "6.9", "carbohydrates_100g": "77", "sugars_100g": "25",
+    "fat_100g": "13", "sodium_100g": "0.3", "categories_tags": "en:biscuits",
+}  # fmt: skip
 SCENARIOS: dict[str, dict[str, str]] = {
     # --- DESIGN §6.1 normalisation
     "kj_only": {"energy-kj_100g": "418.4", "proteins_100g": "5"},
@@ -416,6 +424,16 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "product_name": "Chocolate Vanilla Crunch",
         "categories_tags": "en:chocolates",
     },
+    # same label, slightly different name (user report: two Kissan jams on Compare)
+    "jam_short": {**JAM_LABEL, "brands": "Kissan", "product_name": "fruit jam"},  # sat fat N/A
+    "jam_long": {
+        **JAM_LABEL,
+        "brands": "Kissan",
+        "product_name": "kissan mixed fruit jam",
+        "saturated-fat_100g": "0",
+    },
+    "biscuit_g": {**GLUCO_LABEL, "brands": "Parle", "product_name": "Parle-G"},
+    "biscuit_g_gold": {**GLUCO_LABEL, "brands": "Parle", "product_name": "Parle-G Gold"},
     # energy-density floor (M6, user report): per-serving numbers typed as per 100 g
     "ghee_per_serving": {
         "energy-kcal_100g": "45",
@@ -886,6 +904,22 @@ def test_newest_label_version_is_the_one_ranked(warehouse) -> None:
     assert len({r["family_id"] for r in rows}) == 1
     assert {r["family_size"] for r in rows} == {3}
     assert [r["is_family_rep"] for r in rows] == [False, False, True]
+
+
+def test_same_label_slightly_different_name_is_one_product(warehouse) -> None:
+    """User report: Kissan "fruit jam" (sat fat N/A) and "kissan mixed fruit jam" (sat fat 0 g)
+    showed as two products. A value missing on one label is no conflict, the brand word in a
+    name doesn't count, and "fruit jam" sits inside "mixed fruit jam" with one word more."""
+    a, b = gold(warehouse, "jam_short"), gold(warehouse, "jam_long")
+    assert a["family_id"] == b["family_id"] and a["family_size"] == 2
+
+
+def test_one_word_name_never_absorbs_a_variant(warehouse) -> None:
+    """Brand stripped, "Parle-G" is just {g}: it must not swallow "Parle-G Gold", a different
+    biscuit, even with a copied label."""
+    assert (
+        gold(warehouse, "biscuit_g")["family_id"] != gold(warehouse, "biscuit_g_gold")["family_id"]
+    )
 
 
 def test_sparse_labels_join_only_by_name(warehouse) -> None:

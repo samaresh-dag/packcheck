@@ -76,7 +76,7 @@ export const REJECTS = [
 
 const ORDER = {
   protein_desc: ['protein_100g', -1], fibre_desc: ['fiber_100g', -1],
-  sugar_asc: ['sugars_100g', 1], sodium_asc: ['sodium_mg_100g', 1], fat_asc: ['fat_100g', 1],
+  sugar_asc: ['sugars_100g', 1], sodium_asc: ['sodium_mg_100g', 1], fat_asc: ['fat_100g', 1], kcal_asc: ['kcal_100g', 1],
 };
 const DOUBTFUL = { sugar_asc: 'implausible_low_sugar', sodium_asc: 'implausible_low_sodium' };
 

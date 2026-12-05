@@ -233,3 +233,11 @@ describe('energy-density floor (user report: ghee at 5 g fat "per 100 g")', () =
     expect(doubtful(rows[1], 'fat_100g')).toBe(false);
   });
 });
+
+describe('energy sort (user request)', () => {
+  it('ranks least kcal first and parses as a sort key', () => {
+    expect(parseSorts('kcal_asc,protein_desc')).toEqual(['kcal_asc', 'protein_desc']);
+    const rows = [{ name: 'a', kcal_100g: 500, dq_warnings: [] }, { name: 'b', kcal_100g: 120, dq_warnings: [] }];
+    expect(sortRows(rows, ['kcal_asc']).map((r) => r.name)).toEqual(['b', 'a']);
+  });
+});
