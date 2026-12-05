@@ -2,11 +2,12 @@
 // leaderboard; a barcode with exactly one match goes straight to the product. Results are
 // sorted like a leaderboard (same sort chips, combinable), but never numbered: they span
 // shelves, and PackCheck only ranks within one shelf (CLAUDE.md rule 1).
+import { addToCompare } from '../main.js';
 import { search, shelves } from '../api.js';
 import {
   esc, looksLikeBarcode, matchShelf, normalizeBarcode, parseSorts, searchDefaultSort, sortRows,
 } from '../lib.js';
-import { errorBox, loading, notFoundText, productRow, sortChips } from '../ui.js';
+import { errorBox, loading, notFoundText, productRow, sortChips, wireLongPress } from '../ui.js';
 
 export async function render(main, { query }) {
   const q = (query.get('q') ?? '').trim();
@@ -43,6 +44,7 @@ export async function render(main, { query }) {
       return;
     }
     out.innerHTML = await results(q, rows, query.get('sort'));
+    wireLongPress(out.querySelector('ol.rows'), addToCompare);
   } catch (err) {
     out.innerHTML = errorBox(err);
   }
@@ -64,6 +66,7 @@ async function results(q, rows, asked) {
   return `<p class="note" role="status">${rows.length} result${rows.length > 1 ? 's' : ''} for “${esc(q)}”${
       rows.length === 50 ? ' (the 50 best matches)' : ''}</p>
     ${sortChips(sorts, hrefFor, { implicit: !explicit.length, bestMatch: { href: hrefFor([]), active: best } })}
+    <p class="note">Tip: long-press a product to drop it in the Compare tray.</p>
     <ol class="rows" style="margin-top:10px">${shown.map((p) => productRow(p, best ? {} : { sorts })).join('')}</ol>`;
 }
 

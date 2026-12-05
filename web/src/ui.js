@@ -150,3 +150,18 @@ export function onLongPress(el, handler) {
   // only a finger's long-press is ours; a desktop right-click keeps "open in new tab"
   el.addEventListener('contextmenu', (e) => { if (touch) e.preventDefault(); });
 }
+
+/** Long-press a row to fling it into the Compare tray (shelves and search results). `add` is
+ *  main.js's addToCompare, passed in so ui.js never imports main.js (no import cycle). */
+export function wireLongPress(board, add) {
+  board.querySelectorAll('.row').forEach((row) => {
+    onLongPress(row, () => {
+      navigator.vibrate?.(20);
+      if (!reducedMotion()) row.classList.add('flying');
+      setTimeout(() => {
+        row.classList.remove('flying');
+        add(row.dataset.code, row.dataset.label);
+      }, reducedMotion() ? 0 : 420);
+    });
+  });
+}

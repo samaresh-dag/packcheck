@@ -5,7 +5,7 @@ import { addToCompare } from '../main.js';
 import { PAGE, leaderboard, shelfProducts, shelves } from '../api.js';
 import { esc, parseSorts } from '../lib.js';
 import {
-  errorBox, listLoading, loading, onLongPress, productRow, reducedMotion, shelfHref, sortChips,
+  errorBox, listLoading, loading, productRow, shelfHref, sortChips, wireLongPress,
 } from '../ui.js';
 
 export async function render(main, { segment: shelf, query }) {
@@ -38,7 +38,7 @@ export async function render(main, { segment: shelf, query }) {
   main.innerHTML = `<div class="wrap">${controls(meta, state)}${searchAll}
     <ol class="rows" id="board" style="margin-top:12px">${listLoading('the leaderboard')}</ol></div>`;
   const board = main.querySelector('#board');
-  if (await fillBoard(board, state)) wireLongPress(board);
+  if (await fillBoard(board, state)) wireLongPress(board, addToCompare);
 }
 
 function controls(meta, { shelf, sorts, implicit, strict, excludeRed }) {
@@ -91,15 +91,3 @@ async function fillBoard(board, { shelf, sorts, strict, excludeRed }) {
   }
 }
 
-function wireLongPress(board) {
-  board.querySelectorAll('.row').forEach((row) => {
-    onLongPress(row, () => {
-      navigator.vibrate?.(20);
-      if (!reducedMotion()) row.classList.add('flying');
-      setTimeout(() => {
-        row.classList.remove('flying');
-        addToCompare(row.dataset.code, row.dataset.label);
-      }, reducedMotion() ? 0 : 420);
-    });
-  });
-}

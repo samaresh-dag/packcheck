@@ -174,6 +174,19 @@ test('long-press on a shelf row adds it to the tray', async ({ page }) => {
   await expect(page).toHaveURL(/shelf\/Paneer/); // the long-press didn't navigate
 });
 
+test('long-press on a search result adds it to the tray too (user report)', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/search?q=paneer&all=1');
+  const row = page.locator('.row').first();
+  const box = await row.boundingBox();
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await expect(page.getByRole('region', { name: 'Compare tray' })).toContainText('1 to compare');
+  await expect(page).toHaveURL(/#\/search/); // still on the results
+});
+
 test('search: words list results; a barcode with one match opens the product', async ({ page }) => {
   await mockApi(page);
   await page.goto('/#/');

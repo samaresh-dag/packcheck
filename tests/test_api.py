@@ -210,11 +210,13 @@ def test_strict_and_exclude_red_filters(api: psycopg.Connection) -> None:
 def test_a_label_with_too_little_energy_is_never_ranked(api: psycopg.Connection) -> None:
     """User report: a per-serving ghee label at 5 g fat topped "least fat". It stays
     searchable, but no leaderboard and no rank."""
-    with psycopg.connect(api.info.dsn, autocommit=True) as owner:
-        owner.execute("reset role")
-        owner.execute(
-            "update products set dq_warnings = '{implausible_energy_density}' where code = '8901000000004'"
-        )
+    api.execute(
+        "reset role"
+    )  # the fixture's owner, briefly (a 2nd connection has no password in CI)
+    api.execute(
+        "update products set dq_warnings = '{implausible_energy_density}' where code = '8901000000004'"
+    )
+    api.execute("set role anon")
     assert "8901000000004" not in board(api, "Paneer", "fat_asc")
     assert api.execute("select * from product_rank('8901000000004')").fetchall() == []
     assert "8901000000004" in codes(api, "select code from search_products('paneer cubes')")
