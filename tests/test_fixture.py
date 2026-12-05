@@ -46,8 +46,9 @@ def test_every_row_has_header_field_count(lines: list[bytes]) -> None:
 def test_codes_unique_and_size_reasonable(rows: list[dict[str, str]]) -> None:
     codes = [r["code"] for r in rows]
     assert len(codes) == len(set(codes))
-    # ~210 edge-case rows + the ~560 golden-set products (M3); a cap keeps the repo small
-    assert 150 <= len(rows) <= 900
+    # ~200 edge-case rows + the ~780 golden-set products (dev sets + the v5 holdout); a cap
+    # keeps the repo small
+    assert 150 <= len(rows) <= 1200
 
 
 def test_contains_in_scope_and_out_of_scope_rows(rows: list[dict[str, str]]) -> None:

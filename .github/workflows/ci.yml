@@ -45,7 +45,7 @@ jobs:
       - name: Unit + schema tests
         run: uv run pytest
 
-      # The real pipeline on the 763-row fixture: extract -> Bronze -> Silver/Gold + every data
+      # The real pipeline on the 979-row fixture: extract -> Bronze -> Silver/Gold + every data
       # test, including the golden-set precision gate. CI never touches the real dump.
       - name: Extract fixture to Bronze (M2)
         env:

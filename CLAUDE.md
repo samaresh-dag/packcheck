@@ -45,7 +45,7 @@ PackCheck/
 ├── .github/workflows/         # ci.yml (lint, pytest + postgres:17, dbt build on every PR/push); etl.yml (daily production run, M5)
 ├── pipeline/                  # Python package: config.py, download.py, extract.py (Bronze), load.py (WAP gates + publish), run.py (orchestrator)
 ├── transform/                 # dbt project: seeds/ (taxonomy + golden labels), models/{silver,gold}, macros/, tests/
-├── tests/                     # pytest; fixtures/off_sample.tsv (763 real OFF rows: edge cases + golden set), sql/ (role shim)
+├── tests/                     # pytest; fixtures/off_sample.tsv (979 real OFF rows: edge cases + golden set), sql/ (role shim)
 ├── scripts/                   # make_fixture.py, test_db.sh, dbt.sh, bronze_release.sh
 ├── spike/                     # M0 profiling (kept as evidence)
 ├── sql/schema.sql             # serving schema, source of truth

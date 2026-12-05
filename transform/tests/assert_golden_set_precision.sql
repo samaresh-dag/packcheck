@@ -6,7 +6,7 @@
 --   * every holdout product must reach Gold (a dropped product would silently leave the sample)
 --   * at least 100 ranked holdout products must be scored
 --   * at most 5 holdout products may fall to 'Other' (pushing products to Other would
---     otherwise RAISE precision; all 207 v4 products were drawn from ranked predictions)
+--     otherwise RAISE precision; every v5 product was drawn from a ranked prediction)
 -- Runs only when golden products are present (CI fixture, real data); the synthetic pytest
 -- warehouse has none.
 with holdout as (
