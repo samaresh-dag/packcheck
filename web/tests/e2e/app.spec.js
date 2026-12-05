@@ -123,6 +123,15 @@ test('untrusted product names are rendered as text, not HTML', async ({ page }) 
   expect(dialog).toBe(false);
 });
 
+test('product: the name links to a Google search for brand + name (user request)', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/p/8906000000037');
+  const link = page.getByRole('heading', { level: 1 }).getByRole('link');
+  await expect(link).toHaveAttribute('href', /^https:\/\/www\.google\.com\/search\?q=iD%20High%20Protein%20Paneer/);
+  await expect(link).toHaveAttribute('target', '_blank');
+  await expect(link).toHaveAttribute('rel', /noopener/);
+});
+
 test('product: N/A for missing values; per-serving; spoke, rank sticker, unverified flip', async ({ page }) => {
   await mockApi(page);
   await page.goto('/#/p/8906000000020');

@@ -434,6 +434,44 @@ SCENARIOS: dict[str, dict[str, str]] = {
     },
     "biscuit_g": {**GLUCO_LABEL, "brands": "Parle", "product_name": "Parle-G"},
     "biscuit_g_gold": {**GLUCO_LABEL, "brands": "Parle", "product_name": "Parle-G Gold"},
+    # multipack junk in a name (user report: two Marie Gold rows): "5*117g (4)" is a pack count
+    "marie_plain": {**GLUCO_LABEL, "brands": "Britannia", "product_name": "Marie gold"},
+    "marie_multipack": {
+        **GLUCO_LABEL,
+        "brands": "Britannia",
+        "product_name": "Marie gold 5*117g (4)",
+        "proteins_100g": "7.9",  # a different (older or newer) label: a label version
+    },
+    # misshelved products the energy-density flag surfaced (M6): the kind decides the shelf
+    "ice_cream_sandwich": {
+        **COMPLETE,
+        "energy-kcal_100g": "250",
+        "product_name": "Cookie And Cream Ice Cream Sandwich",
+        "categories_tags": "en:biscuits",
+    },
+    "chocolate_syrup": {
+        **COMPLETE,
+        "energy-kcal_100g": "277",
+        "product_name": "Chocolate Syrup",
+        "categories_tags": "en:chocolates",
+    },
+    "chocolate_milk_drink": {
+        **COMPLETE,
+        "energy-kcal_100g": "112",
+        "product_name": "Rich Dark Chocolate Drink",
+        "categories_tags": "en:chocolates",
+    },
+    "soy_chocolate_drink": {
+        **COMPLETE,
+        "energy-kcal_100g": "77",
+        "product_name": "Chocolate Soy Beverage",
+        "categories_tags": "en:chocolates",
+    },
+    "kulfi_flavour_shake": {
+        **COMPLETE,
+        "energy-kcal_100g": "65",
+        "product_name": "Malai Kulfi Protein Shake",
+    },
     # energy-density floor (M6, user report): per-serving numbers typed as per 100 g
     "ghee_per_serving": {
         "energy-kcal_100g": "45",
@@ -825,6 +863,11 @@ def test_warnings_keep_the_row(warehouse) -> None:
         ("plant_curd", "Other", "name_rule"),  # a substitute, not dairy curd
         ("protein_snack_on_chocolates", "Other", "name_rule"),  # protein cap: 30 g > 20
         ("real_dark_chocolate", "Chocolates", "off_tag"),  # 14.7 g: under the cap
+        ("ice_cream_sandwich", "Ice Cream & Frozen Desserts", "name_rule"),  # cookie is the filling
+        ("chocolate_syrup", "Other", "name_rule"),  # a topping, not a chocolate
+        ("chocolate_milk_drink", "Flavoured Milk", "name_rule"),
+        ("soy_chocolate_drink", "Other", "name_rule"),  # a plant-based drink
+        ("kulfi_flavour_shake", "Ready-to-Drink Shakes", "name_rule"),  # kulfi is the flavour
         ("fizzy_apple_tagged_juice", "Soft Drinks", "off_tag"),  # carbonated beats juice
         ("fruit_juice", "Juices", "off_tag"),
         ("herbal_tonic", "Other", "name_rule"),  # a herbal dose, not a fruit juice
@@ -912,6 +955,14 @@ def test_same_label_slightly_different_name_is_one_product(warehouse) -> None:
     name doesn't count, and "fruit jam" sits inside "mixed fruit jam" with one word more."""
     a, b = gold(warehouse, "jam_short"), gold(warehouse, "jam_long")
     assert a["family_id"] == b["family_id"] and a["family_size"] == 2
+
+
+def test_multipack_count_in_a_name_is_not_part_of_the_name(warehouse) -> None:
+    """User report: "Marie gold" and "Marie gold 5*117g (4)" (another label) showed twice."""
+    assert (
+        gold(warehouse, "marie_plain")["family_id"]
+        == gold(warehouse, "marie_multipack")["family_id"]
+    )
 
 
 def test_one_word_name_never_absorbs_a_variant(warehouse) -> None:

@@ -171,6 +171,9 @@ button.badge { cursor: pointer; font-family: var(--font); color: var(--ink); }
 .brand-big { font-weight: 800; font-size: clamp(44px, 13vw, 72px); letter-spacing: -0.02em; text-transform: uppercase; margin: 18px 0 2px; line-height: 1; }
 .product-title.under-brand { font-size: clamp(22px, 6vw, 32px); letter-spacing: -0.01em; line-height: 1.1; margin-top: 6px; }
 .product-title { font-size: clamp(40px, 11vw, 64px); }
+.title-link { color: inherit; text-decoration: none; }
+.title-link:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 6px; }
+.title-link .ext { font-size: 0.55em; vertical-align: 0.35em; color: var(--magenta); }
 .print-card {
   position: relative; margin-top: 20px; background: var(--paper); border: var(--line);
   border-radius: 22px; box-shadow: 5px 5px 0 var(--ink); padding: 18px 10px 26px;

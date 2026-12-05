@@ -1,4 +1,6 @@
 rule_id,category,applies_to,pattern,exclude_pattern,rule_priority
+milk_drink,Flavoured Milk,all,\b(chocolate|choco|kesar badam|badam|kesar)\s+(milk\s+)?drink\b|\bchoco\s+(latte|mocha)\b|\bsmoothies?\b,powder|\bmix\b|premix|soya?|\boat|almond|coconut|plant|vegan|protein|health drink|fruit|juice|plast|fit and slim|slim,101
+syrup_topping,Other,all,\bsyrups?\b|\bchocolate dressing\b|\bsundae topping\b,cough|sharbat|squash|rooh|\bjam\b|pancake|ice\s*cream|kulfi,100
 infant_food,Other,all,\b(infant|baby food|lactogen|nan pro|cerelac|dexolac|amulspray infant|follow.?up formula|with milk cereal)\b,,99
 milk_powder,Milk Powder & Whiteners,all,\b(milk powder|dairy whitener|whitener|spray dried)\b,infant|coconut|\bsoy|soya|almond|\boat,98
 health_drink,Health Drink Mixes,all,\b(bournvita|horlicks|complan|boost|protinex|ensure|pedia\s*sure|malt(ed)? drink|health drink|hot chocolate|drinking chocolate)\b,ready to drink|\brtd\b|\bbar\b|biscuit|foodles|noodles|milkshake|burfi|fib(er|re)|fudge|whey|isolate|\biso\b,97
@@ -7,7 +9,7 @@ protein_shake,Ready-to-Drink Shakes,untagged,\bprotein\s+(milk\s*)?(shake|drink)
 protein_bar,Protein Bars,all,\bprotein\b.*\b(ba(r|rs|t)|wafers?)\b,,94
 protein_powder,Protein Powders,all,\b(whey|isolate|iso|isopure|iso[- ]?zero|mass gainer|(weight|mass|high calorie)\s+gainer|prot(ei|ie)n\s+powder|plant protein|casein)\b,\bbars?\b|ready to drink|\brtd\b|protein (cookies?|biscuits?|chips|pasta|oats|bread|muesli|granola|cereal)|\bwhey drink\b|milk\s*shake|milkshake,93
 namkeen_strong,Namkeen & Chips,all,\b(namkeen|bhujia|bhujiya|mixture|chivda|chiwda|chivada|chevdo|chevda|noodles?\s+(sticks|snacks?)|chiji|sev|chakli|khakhra|thattai|murukku|boondi|banana chips|banana wafers|potato chips|popcorn)\b,chocolate|lad+o+|lad+u+|raita|kernels?|\bmaize\b,92
-plant_based_substitute,Other,all,\bnon[- ]?dairy\b|\bvegan\b|\bplant[- ]based\b|\bsoy[- ]?coconut\b|\bcoconut\s+(curd|dahi|yog\w*)\b|\balmond\s+(curd|yog\w*)\b,protein|chocolate|cookies?|biscuits?|\bbar\b|butter|chips|crisps|namkeen|cracker,91
+plant_based_substitute,Other,all,\bnon[- ]?dairy\b|\bvegan\b|\bplant[- ]based\b|\bsoy[- ]?coconut\b|\bcoconut\s+(curd|dahi|yog\w*)\b|\balmond\s+(curd|yog\w*)\b|\b(almond|oats?|soya?|coconut)\s+(chocolate\s+)?(flavou?re?d?\s+)?(milk|drink|beverage)\b|\bplant based chocolate drink\b|\bsofit\b,protein|cookies?|biscuits?|\bbar\b|butter|chips|crisps|namkeen|cracker,91
 nut_butter,Peanut & Nut Butters,untagged,\b(peanut butter|almond butter|cashew butter|pecan butter|nut butter|seed butter)\b,cookie|biscuit|\bbar\b,90
 spreads,Spreads,untagged,\b(hazelnut|cocoa|chocolate|choco)\b.*\bspreads?\b|\bspreads?\b.*\b(hazelnut|cocoa|chocolate|choco)\b|\bnutella\b,peanut|almond butter|cheese|biscuit|cookie,89
 raw_poha,Other,all,\b(poha|aval|avalakki|atukulu|flattened rice|rice flakes|puffed rice|murmura|kurmura|mamra|muri)\b,chivda|chiwda|chivada|chevd|namkeen|mixture|instant|ready|quick|freeze|khatta|meetha|breakfast|\bmtr\b|\bmix\b|masala poha|kanda|\bcup\b|cooked|chips|masala|spicy|chatpata|bhel|chikki|ladd?o+|laddu|badam|almonds?|giri,88
@@ -18,7 +20,7 @@ papad,Papad,all,\b(papad|papads|papadum|papadam|pappadam|pappad|appalam|happala)
 edible_oil,Other,all,\b(mustard|sunflower|soyabean|soya bean|soybean|groundnut|coconut|olive|rice bran|sesame|gingelly|palm|cottonseed|canola|vegetable|cooking|edible|refined)\s+oil\b,\bin\b|with|chips|fried|roasted|tuna|sardine|pickle|spray|free,83
 noodle_pasta_seasoning,Other,all,\bmasala\W*a?e?\W*magic\b|\bmeri masala\b|\bgravy magic\b|\bmagic cubes?\b|\b(hakka|chowmein|chow mein)\s+noodles?\s+masala\b|\bpasta\s+masala\b,yippee,82
 aam_papad,Sweets,all,\baam\s*papa?d\b|\baampapad\b|\bmango (leather|papad)\b,,81
-ice_cream,Ice Cream & Frozen Desserts,untagged,\b(ice\s*-?\s*creams?|kulfi|frozen dessert|sundae|cone|chocobar)\b,,80
+ice_cream,Ice Cream & Frozen Desserts,all,\b(ice\s*-?\s*creams?|icecream|kulfi|frozen dess?e?rts?|sundae|chocobar|cassata|tricone|cornetto|magnum|gelato|funwich|cone)\b,(ice\s*-?\s*cream|kulfi)\s+(flavou?re?d?|essence|mix|premix|powder)|milk\s*shake|milkshake|protein powder|whey|\bmix\b|premix|essence|\boats\b|\bcone\s+(wafer|biscuit)s?|waffle cone|syrup|topping|\bshakes?\b,80
 lassi,Lassi,all,\blassis?\b,powder|premix|\bmix\b|candy|toffee|ice cream|kulfi,79
 paneer,Paneer,untagged,\bpaneer\b,masala|tikka|butter paneer|curry|ready|gravy|frozen meal|soy|tofu|\bmix\b|momo|paratha|\brice\b|darbar|pulao|biryani|\broll\b|wrap|pizza|sandwich|kulcha|bhurji|makhani|tikki|pakora|samosa|chilli,78
 buttermilk,Buttermilk,all,\b(butter\s*milk|chaa?s|chaa?ch|chhaa?ch|chhas|mattha|majjiga|neer\s*mor)\b,toffee|candy|biscuit|cookie|bread|pancake|powder|premix|\bmix\b|(chaa?s|chaa?ch|chhaa?ch|chhas|butter\s*milk)\s+masala\s*($|\d|powder),77

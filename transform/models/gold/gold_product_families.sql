@@ -26,14 +26,14 @@ with recursive base as (
         lower(trim(split_part(coalesce(s.brand, ''), ',', 1))) as brand_key,
         -- pack sizes, packaging words and punctuation out: "Horlicks Malt 500g Pet" -> "horlicks malt"
         trim(regexp_replace(regexp_replace(regexp_replace(lower(s.name),
-            '\b\d+(\.\d+)?\s*(g|gm|gms|gram|grams|kg|ml|l|ltr|litre|litres|pcs|pc|pieces|x)\b|\bpack of \d+\b|[^a-z0-9 ]+',
+            '\b\d+(\.\d+)?\s*(g|gm|gms|gram|grams|kg|ml|l|ltr|litre|litres|pcs|pc|pieces|x)\b|\bpack of \d+\b|\b\d+\s*[x*×]|[x*×]\s*\d+\b|\(\s*\d+\s*\)|[^a-z0-9 ]+',
             ' ', 'g'), '\b(pet|jar|pouch|box|pack|tin|bottle|refill|bag|carton|can|combo)\b', ' ', 'g'),
             '\s+', ' ', 'g')) as name_key,
         -- the name's words minus the brand's ("kissan mixed fruit jam", brand Kissan -> mixed, fruit,
         -- jam): a brand word in one name and not the other says nothing about the product
         list_filter(
             list_distinct(string_split(trim(regexp_replace(regexp_replace(regexp_replace(lower(s.name),
-                '\b\d+(\.\d+)?\s*(g|gm|gms|gram|grams|kg|ml|l|ltr|litre|litres|pcs|pc|pieces|x)\b|\bpack of \d+\b|[^a-z0-9 ]+',
+                '\b\d+(\.\d+)?\s*(g|gm|gms|gram|grams|kg|ml|l|ltr|litre|litres|pcs|pc|pieces|x)\b|\bpack of \d+\b|\b\d+\s*[x*×]|[x*×]\s*\d+\b|\(\s*\d+\s*\)|[^a-z0-9 ]+',
                 ' ', 'g'), '\b(pet|jar|pouch|box|pack|tin|bottle|refill|bag|carton|can|combo)\b', ' ', 'g'),
                 '\s+', ' ', 'g')), ' ')),
             w -> w <> '' and not list_contains(
@@ -116,10 +116,13 @@ versions as (
         on a.code < b.code
         and a.category = b.category
         and a.brand_key = b.brand_key
-        and a.name_key = b.name_key
-    where a.brand_key <> '' and a.name_key <> '' and a.category <> 'Other'
-        -- a name that is only the brand ("Maggi", "Sprite") says nothing about WHICH product
-        and a.name_key <> regexp_replace(a.brand_key, '[^a-z0-9 ]+', ' ', 'g')
+        -- same words once pack sizes, multipack counts ("5*117g (4)") and brand words are out:
+        -- "Britannia Marie Gold" = "Marie gold 5*117g (4)" (user report)
+        and list_sort(a.name_words) = list_sort(b.name_words)
+    where a.brand_key <> '' and a.category <> 'Other'
+        -- a name that is only the brand ("Maggi", "Sprite") is empty here: it says nothing
+        -- about WHICH product, so it never links
+        and len(a.name_words) > 0
 ),
 
 undirected as (

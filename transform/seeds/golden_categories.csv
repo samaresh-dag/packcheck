@@ -450,7 +450,7 @@ code,expected_category,label_set,note
 8901725121211,Flours & Atta,holdout,
 8901207045370,Honey,holdout,
 8904150208403,Dry Fruits,holdout,
-8906069403566,Nuts,holdout,
+8906069403566,Other,holdout,"relabelled (M6): 28 kcal/100 g with a 200 ml serving is almond milk, not almonds; the blind label read the name alone"
 8906151001021,Seeds,holdout,
 8906097402937,Makhana,holdout,
 8902901225020,Roasted Chana,holdout,
