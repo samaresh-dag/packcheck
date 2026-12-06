@@ -331,7 +331,8 @@ $$;
 
 -- The leaderboard page: one shelf, ranked by `sorts`, optionally filtered. `strict` hides products
 -- with any unknown red-flag input; `exclude_red` hides products with any red flag. NULL filters =
--- off. Ranks are the shelf's ranks (r.rank), so a filtered list keeps each product's real order.
+-- off. Rows come in the shelf's order (r.rank), so a filter never reorders anything; the web
+-- numbers the filtered list 1..n and says so, while a product page shows its full-shelf rank.
 -- load.apply_schema sends this file as ONE query, which Postgres runs as one implicit
 -- transaction, so the API never sees a moment with no leaderboard() during the swap above.
 create or replace function public.leaderboard(

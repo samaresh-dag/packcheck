@@ -40,7 +40,12 @@ export function problems(text) {
  * Supabase project would deploy a site whose every request the browser blocks. Builds against
  * other hosts (CI's mock API) are not deploys, so they pass. Exported for the unit test.
  */
-export function cspProblems(headersText, apiUrl) {
+export function cspProblems(headersText, apiUrl, isDeploy = false) {
+  // Cloudflare Pages sets CF_PAGES=1: a deploy build without a real project URL would ship a
+  // site that can't load any data (M6 review: it used to pass silently)
+  if (isDeploy && !/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(apiUrl ?? '')) {
+    return ['deploy build without a https://<project>.supabase.co VITE_SUPABASE_URL'];
+  }
   let origin;
   try {
     origin = new URL(apiUrl ?? '').origin;
@@ -58,7 +63,8 @@ export function cspProblems(headersText, apiUrl) {
 if (fileURLToPath(import.meta.url) === resolve(process.argv[1] ?? '')) {
   const dir = process.argv[2] ?? 'dist';
   let bad = 0;
-  for (const p of cspProblems(readFileSync(join(dir, '_headers'), 'utf8'), process.env.VITE_SUPABASE_URL)) {
+  const headers = readFileSync(join(dir, '_headers'), 'utf8');
+  for (const p of cspProblems(headers, process.env.VITE_SUPABASE_URL, Boolean(process.env.CF_PAGES))) {
     console.error(`::error file=public/_headers::${p}`);
     bad += 1;
   }

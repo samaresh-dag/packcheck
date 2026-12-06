@@ -90,6 +90,15 @@ test('shelf: sorts combine in tap order; the 1st tap replaces the default', asyn
   await expect(page).toHaveURL(/strict=0/); // other controls survive
 });
 
+test('a filtered shelf says its numbers are positions within the filter', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/shelf/Paneer');
+  await expect(page.locator('.row').first()).toBeVisible();
+  await expect(page.getByText(/Numbered within these filters/)).toHaveCount(0);
+  await page.getByRole('link', { name: 'Hide red flags' }).click();
+  await expect(page.getByText(/Numbered within these filters/)).toBeVisible();
+});
+
 test('search: results are sorted like a shelf, never numbered, and can go back to best match', async ({ page }) => {
   await mockApi(page);
   await page.goto('/#/search?q=paneer&all=1'); // all results sit on Paneer: its default, protein

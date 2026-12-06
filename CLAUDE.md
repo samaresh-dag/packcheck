@@ -61,7 +61,7 @@ Keep these current as modules land.
 - Lint: `uv run ruff check . && uv run ruff format --check .`
 - Local Postgres for schema tests: `eval "$(scripts/test_db.sh start)"` (stop: `scripts/test_db.sh stop`)
 - Test: `uv run pytest` (schema tests skip locally without `PACKCHECK_TEST_DB_URL`; they're mandatory in CI)
-- dbt: `scripts/dbt.sh build` (Silver/Gold read the newest `data/bronze/*.parquet`, so run the extract first; backfill: `PACKCHECK_BRONZE_PATH=data/bronze/<file> scripts/dbt.sh build`). After adding a column to a seed CSV: `scripts/dbt.sh seed --full-refresh --select <seed>` (dbt otherwise reloads into the old table shape)
+- dbt: `scripts/dbt.sh build` (Silver/Gold read the newest `data/bronze/*.parquet`, so run the extract first; backfill: `PACKCHECK_BRONZE_PATH=data/bronze/<file> scripts/dbt.sh build`). After adding a column to a seed CSV: `scripts/dbt.sh seed --full-refresh --select <seed>` (dbt otherwise reloads into the old table shape); if dbt then reports a stale column count, add `--no-partial-parse` once
 - Extract Bronze (M2): `uv run python -m pipeline.extract` → `data/bronze/india_raw_<date>.parquet` (~45 s, < 1 GB RAM; `--force` replaces a same-date snapshot from a different dump)
 - Rebuild fixture: `uv run python -m scripts.make_fixture`
 - Daily run as CI does it (M5): `PACKCHECK_DB_URL=... uv run python -m pipeline.run --init-schema --download` (HEAD first: `skipped_unchanged` if the export is the last published one; `--force` downloads anyway)

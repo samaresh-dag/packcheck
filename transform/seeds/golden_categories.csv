@@ -456,7 +456,6 @@ code,expected_category,label_set,note
 8906005618030,Cakes & Bakery,holdout,
 8906006532403,Nuts,dev,cheese-flavoured cashews: relabelled Nuts when the Nuts shelf was added
 8906006722972,Dry Fruits,holdout,
-8906006783362,Sauces & Ketchup,dev,
 8906006852464,Ice Cream & Frozen Desserts,dev,
 8906006854178,Ice Cream & Frozen Desserts,holdout,
 8906007701013,Namkeen & Chips,dev,

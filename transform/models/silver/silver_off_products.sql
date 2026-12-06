@@ -86,6 +86,9 @@ ruled as (
             -- rounded: in floating point 1.15 * 100 + 10 = 124.99999999999999, so a label exactly
             -- on the boundary (31.25 g protein, 100 kcal) would be rejected
             when round(4 * protein_100g, 6) > round(1.15 * kcal_100g + 10, 6) then 'protein_exceeds_energy'
+            -- the same contradiction for fat (M6 review): 9 kcal per gram, so Sprite at 9.8 g fat
+            -- and 40 kcal, or corn flakes at 86.9 g fat and 378 kcal, can't both be true
+            when round(9 * fat_100g, 6) > round(1.15 * kcal_100g + 10, 6) then 'fat_exceeds_energy'
         end as rule_violation
     from normalised
 ),

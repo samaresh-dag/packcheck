@@ -104,6 +104,12 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "carbohydrates_100g": "50",
     },
     "protein_vs_energy": {"energy-kcal_100g": "10", "proteins_100g": "50"},
+    "fat_vs_energy": {
+        "energy-kcal_100g": "40",
+        "proteins_100g": "0",
+        "fat_100g": "9.8",
+    },  # real Sprite label
+    "fat_vs_energy_at_limit": {"energy-kcal_100g": "50", "proteins_100g": "0", "fat_100g": "7.5"},
     "trace_protein_zero_kcal": {"energy-kcal_100g": "0", "proteins_100g": "0.1"},
     "protein_cast_failure": {"energy-kcal_100g": "100", "proteins_100g": "12g"},
     # --- §6.3 tri-state flags; liquid vs solid thresholds (12 g sugar, 350 mg sodium, 3 g sat fat)
@@ -782,6 +788,8 @@ def test_hard_rules_quarantine_with_reason(warehouse) -> None:
     assert "macro_sum_at_limit" not in reasons
     assert "fibre_breaks_balance" not in reasons and "oil_bogus_fibre" not in reasons
     assert reasons["protein_vs_energy"] == "protein_exceeds_energy"
+    assert reasons["fat_vs_energy"] == "fat_exceeds_energy"
+    assert "fat_vs_energy_at_limit" not in reasons  # 9 x 7.5 = 1.15 x 50 + 10 exactly: kept
     assert reasons["missing_barcode"] == "missing_barcode"
     assert reasons["Older"] == "duplicate_code"
 

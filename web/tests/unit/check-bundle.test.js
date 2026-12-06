@@ -35,6 +35,11 @@ describe('check-bundle: the CSP allows the Supabase project a deploy build calls
   it('fails a deploy build against another project', () => {
     expect(cspProblems(headers, 'https://xyz.supabase.co')).toHaveLength(1);
   });
+  it('fails a Cloudflare deploy build with no (or a non-Supabase) URL', () => {
+    expect(cspProblems(headers, undefined, true)).toHaveLength(1);
+    expect(cspProblems(headers, 'http://mock.supabase.test', true)).toHaveLength(1);
+    expect(cspProblems(headers, 'https://abc.supabase.co', true)).toEqual([]);
+  });
   it('ignores non-deploy builds (mock API, unset)', () => {
     expect(cspProblems(headers, 'http://mock.supabase.test')).toEqual([]);
     expect(cspProblems(headers, undefined)).toEqual([]);

@@ -81,7 +81,8 @@ async function fillBoard(board, { shelf, sorts, strict, excludeRed }) {
     const rows = await leaderboard(shelf, sorts, { strict, excludeRed });
     const empty = 'Nothing left with these filters. Try turning one off.';
     board.innerHTML = rows.length
-      ? rows.map((p, i) => productRow(p, { rank: i + 1, sorts })).join('')
+      ? (strict || excludeRed ? '<li class="note">Numbered within these filters. A product\'s page shows its rank on the whole shelf.</li>' : '')
+        + rows.map((p, i) => productRow(p, { rank: i + 1, sorts })).join('')
         + (rows.length === PAGE ? `<li class="note">Showing the first ${PAGE}. Search to find a specific product; its page shows its full rank.</li>` : '')
       : `<li class="empty">${esc(empty)}</li>`;
     return rows.length > 0;
