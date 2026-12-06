@@ -91,7 +91,7 @@ Keep these current as modules land.
 - [x] **M3 Transform:** dbt Silver/Gold models, quarantine, flags, plus dbt tests and pytest unit tests (kJ salvage, sodium g→mg, liquid vs. solid thresholds, unknown flags, taxonomy priority).
 - [x] **M4 Load:** WAP: staging → audit gates → atomic publish, soft deletes, `etl_runs` / `dq_results`. Idempotent re-runs.
 - [x] **M5 Schedule:** `etl.yml` with secrets, cron, and a backfill input.
-- [ ] **M6 Web:** search/scan, leaderboard, comparator, **Data Health page**, "help fill this in on OFF" link on incomplete products, OFF attribution plus disclaimer. Design bar: Awwwards food & drink level (study the references, propose a visual direction for approval before building; ask before adding any animation/UI library). Deploy to Cloudflare Pages.
+- [x] **M6 Web:** search/scan, leaderboard, comparator, **Data Health page**, "help fill this in on OFF" link on incomplete products, OFF attribution plus disclaimer. Design bar: Awwwards food & drink level (study the references, propose a visual direction for approval before building; ask before adding any animation/UI library). Deploy to Cloudflare Pages.
 - [ ] **M7 Stretch:** SCD2 reformulation tracker → publish the Gold dataset → LLM category labels (reviewed seed, see DESIGN.md §12) → read OFF nutrition-label photos and contribute values back to OFF. OFF delta incremental loads are deferred (decision log).
 
 ## Working rules for Claude
