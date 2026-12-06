@@ -43,3 +43,19 @@ def fresh_db(admin_db_url: str) -> Iterator[str]:
     finally:
         with psycopg.connect(admin_db_url, autocommit=True) as admin:
             admin.execute(f'drop database if exists "{name}" with (force)')
+
+
+@pytest.fixture(scope="session")
+def built(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
+    """(bronze snapshot, warehouse) from the fixture, built exactly as a real run builds them.
+    Shared by the load (M4) and dataset (M7a) tests: one dbt build per session."""
+    from pipeline import run
+    from pipeline.config import Settings
+    from pipeline.extract import extract
+
+    tmp = tmp_path_factory.mktemp("m4")
+    bronze = extract(Settings(data_dir=tmp), FIXTURE_TSV).snapshot
+    warehouse = tmp / "warehouse.duckdb"
+    check = run.dbt_build(bronze, warehouse)
+    assert check.status == "pass", check
+    return bronze, warehouse

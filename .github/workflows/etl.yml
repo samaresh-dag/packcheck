@@ -95,6 +95,19 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
 
+      # M7a: only a run that PUBLISHED releases a dataset (a failed audit, an error or an
+      # unchanged-export skip never does), so the download always equals what the site serves.
+      - name: Release Gold dataset
+        run: |
+          status="$(jq -r .status "$RUNNER_TEMP/result.json")"
+          if [[ "$status" != "published" ]]; then
+            echo "run status $status: nothing new went live, so no dataset release"
+            exit 0
+          fi
+          uv run python -m pipeline.publish_gold \
+            --run-id "$(jq -r .run_id "$RUNNER_TEMP/result.json")" --git-sha "$GITHUB_SHA"
+          scripts/gold_release.sh upload
+
       # Also after a failed audit: the snapshot is the evidence. Never on a backfill (it came
       # from a release already).
       - name: Archive Bronze snapshot
