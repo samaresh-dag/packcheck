@@ -29,7 +29,8 @@ export const PRODUCTS = [
     family_id: '8906000000037', family_size: 2, is_family_rep: false },
   { ...base, code: '8906000000044', name: 'High Protein Paneer', brand: 'Akshayakalpa', protein_100g: 28,
     sugars_100g: 0.5, sodium_mg_100g: 31.6, sat_fat_100g: 7.66, fiber_100g: 0, kcal_100g: 213,
-    red_flags: ['high_sat_fat'], unknown_flags: ['contains_trans_fat'] },
+    red_flags: ['high_sat_fat'], unknown_flags: ['contains_trans_fat'],
+    category_source: 'cap_reroute' }, // as if a fat cap had moved it here (badge test)
   { ...base, code: '8906000000051', name: 'Mystery Paneer', brand: null, protein_100g: null,
     sugars_100g: null, sodium_mg_100g: null, is_incomplete: true,
     unknown_flags: ['high_sugar', 'high_sodium'] },

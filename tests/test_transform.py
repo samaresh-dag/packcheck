@@ -927,11 +927,11 @@ def test_warnings_keep_the_row(warehouse) -> None:
         ("chaas_masala_spice", "Other", "none"),  # a spice blend, not the drink
         ("chaas_drink", "Buttermilk", "name_rule"),
         ("classic_dahi", "Curd", "name_rule"),  # 'lassi' must not match inside 'classic'
-        ("fried_moong_dal", "Namkeen & Chips", "name_rule"),  # fat cap: fried, not raw dal
+        ("fried_moong_dal", "Namkeen & Chips", "cap_reroute"),  # fat cap: fried, not raw dal
         ("raw_moong_dal", "Dal & Pulses", "off_tag"),
         # podium audit (M6)
         ("whey_cookies_flavour", "Protein Powders", "name_rule"),  # 'cookies' is the flavour
-        ("whey_named_by_flavour", "Protein Powders", "name_rule"),  # protein cap: 68.6 g > 50
+        ("whey_named_by_flavour", "Protein Powders", "cap_reroute"),  # protein cap: 68.6 g > 50
         ("soya_chunks_tagged_flour", "Soya Chunks", "name_rule"),  # the name beats a wrong tag
         ("idiyappam_tagged_noodles", "Other", "name_rule"),  # raw staple, like raw poha
         ("masala_noodles", "Noodles", "name_rule"),  # 'masala' flavour is still noodles
@@ -942,14 +942,14 @@ def test_warnings_keep_the_row(warehouse) -> None:
         ("raw_poha_tagged_cereal", "Other", "name_rule"),  # raw poha: no apples-to-apples shelf
         ("instant_poha", "Ready-to-Eat & Instant Mixes", "name_rule"),
         ("papad_tagged_bread", "Papad", "name_rule"),  # its own shelf, ranked by sodium
-        ("fried_papad_snack", "Namkeen & Chips", "name_rule"),  # Papad fat cap: 35 g > 10
+        ("fried_papad_snack", "Namkeen & Chips", "cap_reroute"),  # Papad fat cap: 35 g > 10
         ("aam_papad", "Sweets", "name_rule"),  # mango leather, not papad
         ("pb_powder", "Other", "name_rule"),  # defatted powder is not peanut butter
         ("cocoa_powder_tagged_drink_mix", "Other", "name_rule"),  # a baking ingredient
         ("glucose_powder", "Other", "name_rule"),  # glucose, not a malted health drink
         ("chewing_gum", "Other", "name_rule"),  # sugar-free gum must not top Sweets
         ("plant_curd", "Other", "name_rule"),  # a substitute, not dairy curd
-        ("protein_snack_on_chocolates", "Other", "name_rule"),  # protein cap: 30 g > 20
+        ("protein_snack_on_chocolates", "Other", "cap_reroute"),  # protein cap: 30 g > 20
         ("real_dark_chocolate", "Chocolates", "off_tag"),  # 14.7 g: under the cap
         ("ice_cream_sandwich", "Ice Cream & Frozen Desserts", "name_rule"),  # cookie is the filling
         ("chocolate_syrup", "Other", "name_rule"),  # a topping, not a chocolate

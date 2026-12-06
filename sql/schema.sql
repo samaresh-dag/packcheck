@@ -17,7 +17,7 @@ create table if not exists public.products (
   is_liquid            boolean not null default false,
   category_source      text not null default 'none'
                        -- manual = a reviewed per-barcode fix (transform/seeds/category_overrides.csv)
-                       check (category_source in ('off_tag', 'name_rule', 'manual', 'none')),
+                       check (category_source in ('off_tag', 'name_rule', 'manual', 'cap_reroute', 'none')),
   countries            text[] not null default '{}',  -- OFF countries_tags; scope is config-driven
 
   -- Core macros per 100 g (per 100 ml when is_liquid). Plain numeric on purpose:
@@ -69,6 +69,11 @@ create index if not exists idx_products_leaderboard
   where is_incomplete = false and is_active;
 create index if not exists idx_products_search    on public.products using gin (search_vector);
 create index if not exists idx_products_name_trgm on public.products using gin (name gin_trgm_ops);
+-- search_products also matches a near-spelling of name + brand ("freakin protein oats"); without
+-- this index that OR branch scans every row (M6 review). The expression must stay identical to
+-- the one in search_products, or the planner can't use it (tested).
+create index if not exists idx_products_name_brand_trgm on public.products
+  using gin ((name || ' ' || coalesce(brand, '')) gin_trgm_ops);
 create index if not exists idx_products_red_flags on public.products using gin (red_flags);
 
 -- ---------------------------------------------------------------------------
@@ -140,16 +145,18 @@ alter table public.products_staging add column if not exists family_id text;
 alter table public.products_staging add column if not exists family_size smallint;
 alter table public.products_staging add column if not exists is_family_rep boolean;
 
--- Podium audit: category_source gains 'manual'. Re-create the CHECK only when it lacks the new
--- value (same pattern as etl_runs_status_check below: no daily exclusive lock on products).
+-- category_source gained 'manual' (podium audit) and 'cap_reroute' (M6 review: a product the fat
+-- or protein cap moved was labelled 'name_rule' though no name rule fired). Re-create the CHECK
+-- only when it lacks the newest value (same pattern as etl_runs_status_check below: no daily
+-- exclusive lock on products).
 do $$
 begin
   if not exists (select 1 from pg_constraint
                  where conname = 'products_category_source_check'
-                   and pg_get_constraintdef(oid) like '%manual%') then
+                   and pg_get_constraintdef(oid) like '%cap_reroute%') then
     alter table public.products drop constraint if exists products_category_source_check;
     alter table public.products add constraint products_category_source_check
-      check (category_source in ('off_tag', 'name_rule', 'manual', 'none'));
+      check (category_source in ('off_tag', 'name_rule', 'manual', 'cap_reroute', 'none'));
   end if;
 end
 $$;

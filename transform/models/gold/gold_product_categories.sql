@@ -116,7 +116,8 @@ select
         else a.category
     end as category,
     case
-        when a.fat_100g > c.max_fat_100g or a.protein_100g > c.max_protein_100g then 'name_rule'
+        -- the shelf's own cap decided, not a name rule (M6 review): say so
+        when a.fat_100g > c.max_fat_100g or a.protein_100g > c.max_protein_100g then 'cap_reroute'
         else a.category_source
     end as category_source,
     a.rerouted_above_liquid_cap,

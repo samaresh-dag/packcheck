@@ -149,6 +149,12 @@ test('product: N/A for missing values; per-serving; spoke, rank sticker, unverif
   await expect(page.locator('.facts')).toContainText('14 g'); // 28 g per 100 g x 50 g serving
 });
 
+test('a product moved by its shelf cap says so, like a name-rule shelf', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/p/8906000000044');
+  await expect(page.locator('.crumbs .badge')).toHaveAttribute('title', /fat or protein/);
+});
+
 test('incomplete product: badge + help-fill-it-in link to OFF, never a rank', async ({ page }) => {
   await mockApi(page);
   await page.goto('/#/p/8906000000051');

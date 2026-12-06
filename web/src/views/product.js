@@ -73,10 +73,16 @@ const googleHref = (p) => `https://www.google.com/search?q=${encodeURIComponent(
   [brandOf(p), p.name].filter(Boolean).join(' '),
 )}`;
 
+// Shelves not taken from OFF's own category tags or a human review get a badge saying why.
+const AUTO_SHELVED = {
+  name_rule: 'Shelf picked from the product name',
+  cap_reroute: "Moved here because its fat or protein is beyond what the tagged shelf's products contain",
+};
+
 function header(p) {
   return `<p class="crumbs"><a href="#/">Home</a> <span aria-hidden="true">→</span>
       ${p.category === 'Other' ? '<span>Unranked</span>' : `<a href="${shelfHref(p.category)}">${esc(p.category)}</a>`}
-      ${p.category_source === 'name_rule' ? '<span class="badge warn" title="Shelf picked from the product name">auto-shelved</span>' : ''}</p>
+      ${AUTO_SHELVED[p.category_source] ? `<span class="badge warn" title="${AUTO_SHELVED[p.category_source]}">auto-shelved</span>` : ''}</p>
     ${brandOf(p) ? `<p class="brand-big">${esc(brandOf(p))}</p>` : ''}
     <h1 class="product-title ${brandOf(p) ? 'under-brand' : ''}"><a class="title-link" href="${googleHref(p)}"
       target="_blank" rel="noopener noreferrer" title="Search Google for this product (opens a new tab)">${esc(p.name)}<span

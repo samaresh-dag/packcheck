@@ -68,18 +68,48 @@ def test_category_source_rejects_unknown_value(fresh_db: str) -> None:
         )
 
 
-def test_category_source_accepts_manual_on_an_old_database(fresh_db: str) -> None:
-    """A database created before category_overrides gets 'manual' added on the next apply."""
-    old = SCHEMA.replace("'name_rule', 'manual', 'none'", "'name_rule', 'none'")
+@pytest.mark.parametrize(
+    "old_values",
+    [
+        "'name_rule', 'none'",  # before category_overrides
+        "'name_rule', 'manual', 'none'",  # before cap_reroute (M6 review)
+    ],
+)
+def test_category_source_gains_new_values_on_an_old_database(
+    fresh_db: str, old_values: str
+) -> None:
+    """An older database gets 'manual' and 'cap_reroute' added on the next apply."""
+    old = SCHEMA.replace("'name_rule', 'manual', 'cap_reroute', 'none'", old_values)
+    assert old != SCHEMA
     with psycopg.connect(fresh_db, autocommit=True) as conn:
         conn.execute(ROLES_SHIM)
         conn.execute(old)
     apply(fresh_db)
     with psycopg.connect(fresh_db) as conn:
-        conn.execute(
-            "insert into public.products (code, name, aisle, category, row_hash, category_source)"
-            " values ('1', 'x', 'Dairy', 'Milk', 'h', 'manual')"
+        for i, source in enumerate(("manual", "cap_reroute")):
+            conn.execute(
+                "insert into public.products (code, name, aisle, category, row_hash, category_source)"
+                " values (%s, 'x', 'Dairy', 'Milk', 'h', %s)",
+                (str(i), source),
+            )
+
+
+def test_name_plus_brand_search_uses_its_trigram_index(fresh_db: str) -> None:
+    """search_products' name + brand near-spelling branch must match the expression index
+    exactly, or every word search scans the whole table (M6 review)."""
+    apply(fresh_db)
+    with psycopg.connect(fresh_db) as conn:
+        conn.execute("set enable_seqscan = off")
+        plan = "\n".join(
+            r[0]
+            for r in conn.execute(
+                "explain select code from public.products"
+                " where (name || ' ' || coalesce(brand, '')) % 'freakin protein oats'"
+            ).fetchall()
         )
+    assert "idx_products_name_brand_trgm" in plan, plan
+    # ...and search_products filters on that same expression (alias p.)
+    assert "(p.name || ' ' || coalesce(p.brand, '')) % i.q" in SCHEMA
 
 
 def test_full_text_and_typo_tolerant_search(fresh_db: str) -> None:
