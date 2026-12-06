@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import duckdb
@@ -85,12 +86,36 @@ def test_every_gold_column_is_published_or_declared_internal(built) -> None:
     assert not published & pg.INTERNAL_COLUMNS
 
 
+# Released contracts, frozen here. A released version's fingerprint must never change: a column
+# change needs a NEW version (semver), added both to CONTRACT_FINGERPRINTS and to this dict.
+RELEASED = {"1.0.0": "c77309b374e8693552db7c8cd13cf43daa9ffbe263f54478fcd9fbd8602bfa8f"}
+
+
 def test_contract_change_needs_a_new_schema_version() -> None:
-    """Rename, retype, add or reorder a column and this fails until SCHEMA_VERSION is bumped
-    and its fingerprint recorded: downstream code must never break silently."""
+    """Rename, retype, add or reorder a column and this fails until SCHEMA_VERSION is bumped:
+    downstream code must never break silently, and a released version is never redefined."""
     assert pg.CONTRACT_FINGERPRINTS[pg.SCHEMA_VERSION] == pg.fingerprint()
-    renamed = (pg.Column("barcode", "VARCHAR", ""), *pg.COLUMNS[1:])
-    assert pg.fingerprint(renamed) != pg.fingerprint()
+    for version, fp in RELEASED.items():
+        assert pg.CONTRACT_FINGERPRINTS[version] == fp, f"released contract {version} was edited"
+    assert set(pg.CONTRACT_FINGERPRINTS) == set(RELEASED), "record the new version in RELEASED"
+
+
+def test_derived_columns_never_shadow_a_gold_column(built) -> None:
+    gold_cols = {
+        r[0]
+        for r in gold(
+            built[1],
+            "select column_name from information_schema.columns"
+            " where table_schema = 'gold' and table_name = 'gold_products'",
+        )
+    }
+    assert not {c.name for c in pg.COLUMNS if c.expr} & gold_cols
+
+
+def test_stem_is_order_independent_and_splits_back_into_country_tags() -> None:
+    a = pg.file_stem({"countries": "en:united-states,en:india", "snapshot_date": "2026-12-05"})
+    b = pg.file_stem({"countries": "en:india, en:united-states", "snapshot_date": "2026-12-05"})
+    assert a == b == "packcheck_gold_india+united-states_2026-12-05"
 
 
 def test_same_warehouse_gives_byte_identical_files(exported, built, tmp_path: Path) -> None:
@@ -99,6 +124,34 @@ def test_same_warehouse_gives_byte_identical_files(exported, built, tmp_path: Pa
     for name, meta in manifest["files"].items():
         assert again["files"][name] == meta  # a re-run republishes nothing new
         assert (tmp_path / name).read_bytes() == (out / name).read_bytes()
+
+
+def test_bytes_do_not_depend_on_the_machine_time_zone(exported, built, tmp_path: Path) -> None:
+    """Review finding: the CSV wrote timestamps in the host's zone (IST on a Mac, UTC on CI)."""
+    _, manifest = exported
+    code = (
+        "import sys; from pathlib import Path; from pipeline import publish_gold as pg; "
+        "pg.export(Path(sys.argv[1]), Path(sys.argv[2]))"
+    )
+    env = {**os.environ, "TZ": "Asia/Kolkata"}
+    subprocess.run(
+        [sys.executable, "-c", code, str(built[1]), str(tmp_path)], env=env, check=True, cwd=ROOT
+    )
+    for name, meta in manifest["files"].items():
+        assert hashlib.sha256((tmp_path / name).read_bytes()).hexdigest() == meta["sha256"], name
+    with gzip.open(tmp_path / f"{stem(manifest)}.csv.gz", "rt", newline="") as f:
+        stamps = [r["source_modified_at"] for r in csv.DictReader(f) if r["source_modified_at"]]
+    assert stamps and all(s.endswith("+00") for s in stamps)
+
+
+def test_an_export_replaces_older_ones_and_survives_quotes_in_the_path(built, tmp_path) -> None:
+    out = tmp_path / "it's here"
+    out.mkdir()
+    (out / "packcheck_gold_india_2020-01-01.manifest.json").write_text("{}")  # stale export
+    manifest = pg.export(built[1], out)
+    assert sorted(p.name for p in out.glob("packcheck_gold_*")) == sorted(
+        [*manifest["files"], f"{stem(manifest)}.manifest.json"]
+    )
 
 
 def test_missing_stays_missing_and_csv_mirrors_parquet(exported, built) -> None:
@@ -185,6 +238,30 @@ def test_release_refuses_a_file_that_does_not_match_its_manifest(gh, exported) -
     out = release(gh)
     assert out.returncode != 0 and "does not match the sha256" in out.stderr
     assert not Path(gh["FAKE_GH_STATE"], "gold-latest").exists()
+
+
+def test_release_refuses_a_truncated_manifest(gh, exported) -> None:
+    """Review finding: a manifest that failed to parse verified nothing, and uploaded anyway."""
+    m = Path(gh["PACKCHECK_DATA_DIR"], "gold", f"{stem(exported[1])}.manifest.json")
+    m.write_text('{"files": ')
+    out = release(gh)
+    assert out.returncode != 0 and "cannot read" in out.stderr
+    assert not any(Path(gh["FAKE_GH_STATE"]).iterdir())  # no release created, nothing uploaded
+
+
+def test_release_refuses_two_exports_at_once(gh, exported) -> None:
+    gold_dir = Path(gh["PACKCHECK_DATA_DIR"], "gold")
+    (gold_dir / "packcheck_gold_india_2020-01-01.manifest.json").write_text("{}")
+    out = release(gh)
+    assert out.returncode != 0 and "release one run at a time" in out.stderr
+
+
+def test_release_uploads_each_manifest_after_its_files(gh) -> None:
+    assert release(gh).returncode == 0
+    log = Path(gh["FAKE_GH_STATE"], "calls.log").read_text().splitlines()
+    for tag in {line.split()[2] for line in log if line.startswith("release upload")}:
+        uploads = [line.split()[3] for line in log if line.startswith(f"release upload {tag} ")]
+        assert uploads[-1].endswith(".manifest.json"), uploads
 
 
 def test_release_with_nothing_exported_is_a_no_op(gh) -> None:

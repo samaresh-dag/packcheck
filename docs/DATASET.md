@@ -7,14 +7,18 @@ health by the PackCheck pipeline. One file per published run, on
 the `gold-latest` release always holds what the website serves).
 
 - **Files:** `<stem>.parquet` (typed, lists kept as lists), `<stem>.csv.gz` (lists joined with
-  `|`), `<stem>.manifest.json` (row count, sha256 of each file, schema version, run id, git sha,
-  Open Food Facts export sha256). Check a download with `sha256sum`.
+  `|`, an empty list is an empty cell; timestamps in UTC), `<stem>.manifest.json` (row count,
+  sha256 of each file, schema version, run id, git sha, Open Food Facts export sha256). Check a
+  download with `sha256sum`. In `gold-latest` the same files are named `..._latest.*`; the
+  manifest inside still lists them under their dated names (its `snapshot_date` says which).
+- **Versions:** each monthly release's `DATASET.md` describes the newest schema in it; every
+  manifest carries the `schema_version` its files follow.
 - **Schema version:** 1.0.0 (semver: a removed, renamed or retyped column bumps the
   major version; an added column bumps the minor version).
 - **Rows:** one per barcode, ordered by `code`. Compare products only within one `category`.
-- **Missing is not zero:** a NULL nutrient (an empty cell in the CSV) means the label doesn't say. Flags in `unknown_flags`
-  could not be checked, which is not the same as passing.
-- **Licence:** ODbL-1.0. Contains information from Open Food Facts (https://world.openfoodfacts.org), made available under the Open Database License (ODbL, https://opendatacommons.org/licenses/odbl/1-0/). Individual contents are under the Database Contents License (DbCL). Cleaned, categorised and flagged by PackCheck; derived databases must be shared alike under the ODbL.
+- **Missing is not zero:** a NULL nutrient (an empty cell in the CSV) means the label doesn't
+  say. Flags in `unknown_flags` could not be checked, which is not the same as passing.
+- **Licence:** ODbL-1.0. Contains information from Open Food Facts (https://world.openfoodfacts.org), made available under the Open Database License (ODbL, https://opendatacommons.org/licenses/odbl/1-0/); individual contents are under the Database Contents License (DbCL). Product images linked by image_url are Open Food Facts contributions under CC BY-SA 3.0 and are not part of this database. Cleaned, categorised and flagged by PackCheck. A derived database you use publicly must also be offered under the ODbL.
 
 | Column | Type | Meaning |
 |---|---|---|

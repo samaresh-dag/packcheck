@@ -40,9 +40,11 @@ CONTRACT_FINGERPRINTS = {
 LICENSE = "ODbL-1.0"
 ATTRIBUTION = (
     "Contains information from Open Food Facts (https://world.openfoodfacts.org), made available "
-    "under the Open Database License (ODbL, https://opendatacommons.org/licenses/odbl/1-0/). "
-    "Individual contents are under the Database Contents License (DbCL). Cleaned, categorised "
-    "and flagged by PackCheck; derived databases must be shared alike under the ODbL."
+    "under the Open Database License (ODbL, https://opendatacommons.org/licenses/odbl/1-0/); "
+    "individual contents are under the Database Contents License (DbCL). Product images linked "
+    "by image_url are Open Food Facts contributions under CC BY-SA 3.0 and are not part of this "
+    "database. Cleaned, categorised and flagged by PackCheck. A derived database you use "
+    "publicly must also be offered under the ODbL."
 )
 DICTIONARY_DOC = ROOT / "docs" / "DATASET.md"
 
@@ -173,9 +175,16 @@ def _snapshot(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
 
 
 def file_stem(snapshot: dict[str, Any]) -> str:
-    """'en:india' + 2026-12-05 -> packcheck_gold_india_2026-12-05"""
-    scope = "-".join(t.split(":", 1)[1] for t in str(snapshot["countries"]).split(","))
-    return f"packcheck_gold_{scope}_{snapshot['snapshot_date']}"
+    """'en:india' + 2026-12-05 -> packcheck_gold_india_2026-12-05. Several countries are sorted
+    and joined with '+' (india+united-states), so the stem doesn't depend on config order and
+    splits back into tags (a hyphen is part of a tag)."""
+    tags = sorted(t.strip().split(":", 1)[1] for t in str(snapshot["countries"]).split(","))
+    return f"packcheck_gold_{'+'.join(tags)}_{snapshot['snapshot_date']}"
+
+
+def _sql_path(p: Path) -> str:
+    """A path as a SQL string literal (COPY takes no bind parameters): quotes doubled."""
+    return "'" + str(p).replace("'", "''") + "'"
 
 
 def export(
@@ -183,32 +192,47 @@ def export(
 ) -> dict[str, Any]:
     """Write <stem>.parquet, <stem>.csv.gz, <stem>.manifest.json and DATASET.md into out_dir.
 
-    Same warehouse in -> byte-identical data files out: one thread, rows ordered by barcode,
-    no timestamps in the files. Returns the manifest.
+    Same warehouse in -> byte-identical data files out, on any machine: one thread (fixed row
+    groups), rows ordered by barcode, timestamps written in UTC (M7a review: the CSV followed
+    the host's time zone), no clock time in any data file. Earlier exports in out_dir are
+    removed first, so the release script can only ever upload THIS run. Returns the manifest.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
-    con = duckdb.connect(str(warehouse), read_only=True)
+    for old in out_dir.glob("packcheck_gold_*"):
+        old.unlink()
+    con = duckdb.connect(
+        str(warehouse),
+        read_only=True,
+        config={
+            "TimeZone": "UTC",
+            "threads": 1,
+            "memory_limit": load_settings().duckdb_memory_limit,
+        },
+    )
     try:
-        con.execute(f"set memory_limit = '{load_settings().duckdb_memory_limit}'")
-        con.execute("set threads = 1")  # deterministic row groups, hence deterministic bytes
         snap = _snapshot(con)
+        nulls = " or ".join(f"{c} is null" for c in LIST_COLUMNS)
+        if con.sql(f"select count(*) from gold.gold_products where {nulls}").fetchone()[0]:
+            raise RuntimeError("a list column is NULL: the CSV would confuse it with an empty list")
         stem = file_stem(snap)
         cols = ", ".join(
             c.select.replace("{snapshot_date}", f"date '{snap['snapshot_date']}'") for c in COLUMNS
         )
         query = f"select {cols} from gold.gold_products order by code"
-        # CSV has no list type: lists become 'a|b' (empty list = '', NULL stays empty)
+        # CSV has no list type: lists become 'a|b', an empty list an empty cell (never NULL:
+        # checked above). Values are flag enums and country slugs, so '|' can't occur in one.
         csv_cols = ", ".join(
             f"array_to_string({c.name}, '|') as {c.name}" if c.name in LIST_COLUMNS else c.name
             for c in COLUMNS
         )
         parquet = out_dir / f"{stem}.parquet"
         csv = out_dir / f"{stem}.csv.gz"
-        con.execute(f"copy ({query}) to '{parquet}' (format parquet, compression zstd)")
+        con.execute(f"copy ({query}) to {_sql_path(parquet)} (format parquet, compression zstd)")
         con.execute(
-            f"copy (select {csv_cols} from ({query})) to '{csv}' (format csv, header, compression gzip)"
+            f"copy (select {csv_cols} from ({query})) to {_sql_path(csv)}"
+            " (format csv, header, compression gzip)"
         )
-        rows = con.sql(f"select count(*) from '{parquet}'").fetchone()[0]
+        rows = con.sql(f"select count(*) from {_sql_path(parquet)}").fetchone()[0]
         gold_rows = con.sql("select count(*) from gold.gold_products").fetchone()[0]
     finally:
         con.close()
@@ -247,13 +271,17 @@ health by the PackCheck pipeline. One file per published run, on
 the `gold-latest` release always holds what the website serves).
 
 - **Files:** `<stem>.parquet` (typed, lists kept as lists), `<stem>.csv.gz` (lists joined with
-  `|`), `<stem>.manifest.json` (row count, sha256 of each file, schema version, run id, git sha,
-  Open Food Facts export sha256). Check a download with `sha256sum`.
+  `|`, an empty list is an empty cell; timestamps in UTC), `<stem>.manifest.json` (row count,
+  sha256 of each file, schema version, run id, git sha, Open Food Facts export sha256). Check a
+  download with `sha256sum`. In `gold-latest` the same files are named `..._latest.*`; the
+  manifest inside still lists them under their dated names (its `snapshot_date` says which).
+- **Versions:** each monthly release's `DATASET.md` describes the newest schema in it; every
+  manifest carries the `schema_version` its files follow.
 - **Schema version:** {SCHEMA_VERSION} (semver: a removed, renamed or retyped column bumps the
   major version; an added column bumps the minor version).
 - **Rows:** one per barcode, ordered by `code`. Compare products only within one `category`.
-- **Missing is not zero:** a NULL nutrient (an empty cell in the CSV) means the label doesn't say. Flags in `unknown_flags`
-  could not be checked, which is not the same as passing.
+- **Missing is not zero:** a NULL nutrient (an empty cell in the CSV) means the label doesn't
+  say. Flags in `unknown_flags` could not be checked, which is not the same as passing.
 - **Licence:** {LICENSE}. {ATTRIBUTION}
 
 | Column | Type | Meaning |
