@@ -13,6 +13,7 @@
 -- Finally, a FAT cap ("form beats category" for solids): fried dal namkeen carries the same OFF
 -- tags as raw dal (en:pulses) but has ~30 g fat vs ~1 g, so ranking it against raw lentils
 -- breaks apples-to-apples. Above categories.max_fat_100g it moves to fat_cap_category.
+-- LAST, the M7c shelf split (category_refine_rules, scoped to one shelf each, see refined below).
 -- And a PROTEIN cap on flavour-named shelves: a whey powder called "Cookies & Cream" matches the
 -- biscuit rule, but no biscuit has ~70 g protein. Above max_protein_100g -> protein_cap_category.
 
@@ -125,8 +126,9 @@ select
     coalesce(a.protein_100g > c.max_protein_100g, false) as rerouted_above_protein_cap
 from after_liquid as a
 inner join categories as c on a.category = c.category
-)
+),
 
+decided as (
 select
     f.code,
     coalesce(o.category, f.category) as category,
@@ -136,3 +138,31 @@ select
     f.rerouted_above_protein_cap and o.category is null as rerouted_above_protein_cap
 from after_fat as f
 left join {{ ref('category_overrides') }} as o on f.code = o.code
+),
+
+-- M7c shelf split: SCOPED name rules move a product from one shelf to a finer one ("cream" ->
+-- Cream Biscuits only when it is already on the biscuit family). One pass, last, so every
+-- earlier rule, tag, cap and override keeps working on the coarse shelves it was written for.
+-- A reviewed override stays final unless it points at a family (which must be split).
+refined as (
+    select d.code, arg_max(r.to_category, r.rule_priority) as category
+    from decided as d
+    inner join products as p on d.code = p.code
+    inner join categories as c on d.category = c.category
+    inner join {{ ref('category_refine_rules') }} as r
+        on r.from_category = d.category
+        and regexp_matches(p.name_text, r.pattern)
+        and (r.exclude_pattern is null or not regexp_matches(p.name_text, r.exclude_pattern))
+    where d.category_source <> 'manual' or c.is_family
+    group by d.code
+)
+
+select
+    d.code,
+    coalesce(r.category, d.category) as category,
+    d.category_source,
+    d.rerouted_above_liquid_cap,
+    d.rerouted_above_fat_cap,
+    d.rerouted_above_protein_cap
+from decided as d
+left join refined as r on d.code = r.code

@@ -922,12 +922,12 @@ def test_warnings_keep_the_row(warehouse) -> None:
         ("tag_priority", "Flavoured Milk", "off_tag"),  # flavoured-milks (85) beats milks (70)
         ("override_bournvita", "Health Drink Mixes", "name_rule"),  # brand override beats en:milks
         ("override_infant", "Other", "name_rule"),  # infant food is never ranked
-        ("fallback_name_rule", "Namkeen & Chips", "name_rule"),  # no tag -> name rule
-        ("tagged_beats_fallback", "Biscuits & Cookies", "off_tag"),  # a tag beats a fallback rule
+        ("fallback_name_rule", "Namkeen", "name_rule"),  # no tag -> name rule
+        ("tagged_beats_fallback", "Crackers & Savoury", "off_tag"),  # a tag beats a fallback rule
         ("unmatched", "Other", "none"),
         ("unnormalised_tag", "Protein Powders", "off_tag"),  # 'en:Whey protein' -> en:whey-protein
         ("liquid_cap_to_other", "Other", "none"),  # 463 kcal "drink", no solid rule
-        ("liquid_cap_to_solid_rule", "Biscuits & Cookies", "name_rule"),  # 400 kcal "milkshake"
+        ("liquid_cap_to_solid_rule", "Everyday Biscuits", "name_rule"),  # 400 kcal "milkshake"
         ("form_redirect", "Health Drink Mixes", "off_tag"),  # powder tag beats the drink tag
         ("dahi_tagged_yogurt", "Curd", "name_rule"),  # OFF tags most dahi en:yogurts
         ("ghee_tagged_butter", "Ghee", "name_rule"),  # OFF tags ghee en:butters
@@ -935,7 +935,7 @@ def test_warnings_keep_the_row(warehouse) -> None:
         ("chaas_masala_spice", "Other", "none"),  # a spice blend, not the drink
         ("chaas_drink", "Buttermilk", "name_rule"),
         ("classic_dahi", "Curd", "name_rule"),  # 'lassi' must not match inside 'classic'
-        ("fried_moong_dal", "Namkeen & Chips", "cap_reroute"),  # fat cap: fried, not raw dal
+        ("fried_moong_dal", "Namkeen", "cap_reroute"),  # fat cap: fried, not raw dal
         ("raw_moong_dal", "Dal & Pulses", "off_tag"),
         # podium audit (M6)
         ("whey_cookies_flavour", "Protein Powders", "name_rule"),  # 'cookies' is the flavour
@@ -946,11 +946,11 @@ def test_warnings_keep_the_row(warehouse) -> None:
         ("noodle_seasoning", "Other", "name_rule"),  # the seasoning sachet is not
         ("dahi_tikki", "Other", "none"),  # a frozen snack, not curd
         ("paneer_paratha", "Breads", "name_rule"),
-        ("cheese_flavour_snack", "Namkeen & Chips", "name_rule"),
+        ("cheese_flavour_snack", "Namkeen", "name_rule"),
         ("raw_poha_tagged_cereal", "Other", "name_rule"),  # raw poha: no apples-to-apples shelf
         ("instant_poha", "Ready-to-Eat & Instant Mixes", "name_rule"),
         ("papad_tagged_bread", "Papad", "name_rule"),  # its own shelf, ranked by sodium
-        ("fried_papad_snack", "Namkeen & Chips", "cap_reroute"),  # Papad fat cap: 35 g > 10
+        ("fried_papad_snack", "Namkeen", "cap_reroute"),  # Papad fat cap: 35 g > 10
         ("aam_papad", "Sweets", "name_rule"),  # mango leather, not papad
         ("pb_powder", "Other", "name_rule"),  # defatted powder is not peanut butter
         ("cocoa_powder_tagged_drink_mix", "Other", "name_rule"),  # a baking ingredient

@@ -27,6 +27,7 @@ seeds:
         min_kcal_100g: double
         kcal_floor_exempt_pattern: varchar
         min_sugar_share_of_carbs: double
+        is_family: boolean
     columns:
       - name: category
         description: Leaderboards rank only within one category (apples-to-apples).
@@ -77,6 +78,13 @@ seeds:
           (Jams: sugar-free claims; Dry Fruits: nuts / trail mix / panchmeva; Soft Drinks: energy
           gels, kombucha). Per shelf on purpose: "sugar free" can't explain a 0 g honey. Only
           where a floor or a sugar share is set (tested).
+      - name: is_family
+        description: >
+          M7c: an intermediate shelf that is split into finer ones (Biscuits & Cookies ->
+          Cream Biscuits, Cookies, Crackers & Savoury, Everyday Biscuits). Tags, name rules and
+          caps may still point at it; category_refine_rules then move every product to a child.
+          Never published, never a final category (tested).
+        data_tests: [not_null]
       - name: min_sugar_share_of_carbs
         description: >
           Sugar sanity check relative to carbs (M6 review), for shelves where a fixed floor can't
@@ -171,6 +179,44 @@ seeds:
                 to: ref('categories')
                 field: category
       - name: reason
+        data_tests: [not_null]
+
+  - name: category_refine_rules
+    description: >
+      M7c shelf split. SCOPED name rules: each moves a product only FROM one shelf TO another,
+      applied after every other classification step (tags, name rules, caps, overrides). Scope
+      is the point: "cream" means a cream biscuit only on the biscuit family, never on ice cream
+      or a "cookies & cream" whey. A family (categories.is_family) is an intermediate shelf: its
+      rules must end in a catch-all ('^', which matches even an empty name) so nothing is left on it (tested). Highest
+      rule_priority wins within a from_category.
+    config:
+      column_types:
+        rule_id: varchar
+        from_category: varchar
+        to_category: varchar
+        pattern: varchar
+        exclude_pattern: varchar
+        rule_priority: integer
+    columns:
+      - name: rule_id
+        data_tests: [unique, not_null]
+      - name: from_category
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+      - name: to_category
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+      - name: pattern
+        data_tests: [not_null]
+      - name: rule_priority
         data_tests: [not_null]
 
   - name: category_name_rules

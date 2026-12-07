@@ -197,7 +197,10 @@ def gold_select_list(wh: duckdb.DuckDBPyConnection) -> str:
 
 def read_categories(wh: duckdb.DuckDBPyConnection) -> list[tuple]:
     cols = ", ".join(CATEGORY_COLUMNS)
-    return wh.sql(f"select {cols} from ref.categories order by display_order").fetchall()
+    # M7c: a family (is_family) is an intermediate shelf that refine rules split; never published
+    return wh.sql(
+        f"select {cols} from ref.categories where not is_family order by display_order"
+    ).fetchall()
 
 
 def warehouse_counts(wh: duckdb.DuckDBPyConnection) -> dict[str, int]:
