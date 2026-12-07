@@ -85,6 +85,9 @@ GROUPS: list[tuple[str, str, int]] = [
     ("barcode 8 digits", "length(code) = 8", 3),
     ("barcode > 14 digits", "length(regexp_replace(code, '[^0-9]', '', 'g')) > 14", 3),
     ("India + another country", "len(countries) > 1", 3),
+    # M7c shelves no tag group reaches (appended last, so every earlier pick stays the same)
+    ("shelf: popcorn", f"{COMPLETE} AND regexp_matches(name, 'pop ?corn')", 3),
+    ("shelf: mass gainer", f"{COMPLETE} AND regexp_matches(name, 'gainer')", 2),
 ]
 
 # Rows that must be EXCLUDED by the country filter (negative test cases).
@@ -102,6 +105,7 @@ def load(con: duckdb.DuckDBPyConnection) -> None:
              string_split(countries_tags, ',') AS countries,
              list_filter(string_split(categories_tags, ','), x -> x <> '') AS tags,
              ingredients_analysis_tags,
+             lower(coalesce(product_name, '')) AS name,
              {num("energy-kcal_100g")} kcal, {num("energy-kj_100g")} kj, {num("energy_100g")} energy,
              {num("proteins_100g")} protein, {num("carbohydrates_100g")} carbs, {num("fat_100g")} fat,
              {num("sugars_100g")} sugars, {num("saturated-fat_100g")} sat_fat,

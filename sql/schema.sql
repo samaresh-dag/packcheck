@@ -54,6 +54,7 @@ create table if not exists public.products (
   family_id            text,                          -- pack sizes of one product share it (smallest barcode)
   family_size          smallint not null default 1,
   is_family_rep        boolean not null default true, -- the one member leaderboards rank
+  subtype              text,                          -- M7c: finer type within a shelf (protein source); NULL = unknown
   first_seen_at        timestamptz not null default now(),
   last_seen_at         timestamptz not null default now(),
   is_active            boolean not null default true, -- false = gone from source (soft delete)
@@ -144,6 +145,9 @@ alter table public.products add column if not exists is_family_rep boolean not n
 alter table public.products_staging add column if not exists family_id text;
 alter table public.products_staging add column if not exists family_size smallint;
 alter table public.products_staging add column if not exists is_family_rep boolean;
+-- M7c: a finer type within one shelf (Protein Powders: Whey, Plant, Casein, Yeast)
+alter table public.products add column if not exists subtype text;
+alter table public.products_staging add column if not exists subtype text;
 
 -- category_source gained 'manual' (podium audit) and 'cap_reroute' (M6 review: a product the fat
 -- or protein cap moved was labelled 'name_rule' though no name rule fired). Re-create the CHECK
@@ -296,6 +300,7 @@ $$;
 -- rank can't disagree with the list it is in. Incomplete and inactive products are never ranked.
 -- The single-sort version is dropped first: functions are matched by argument types.
 drop function if exists public.leaderboard(text, text, boolean, boolean, integer, boolean);
+drop function if exists public.leaderboard(text, text[], boolean, boolean, integer); -- M7c: + sub
 drop function if exists public.leaderboard(text, text, boolean, boolean, integer);
 drop function if exists public.shelf_ranking(text, text);
 create or replace function public.shelf_ranking(shelf text, sorts text[])
@@ -330,14 +335,14 @@ end
 $$;
 
 -- The leaderboard page: one shelf, ranked by `sorts`, optionally filtered. `strict` hides products
--- with any unknown red-flag input; `exclude_red` hides products with any red flag. NULL filters =
--- off. Rows come in the shelf's order (r.rank), so a filter never reorders anything; the web
+-- with any unknown red-flag input; `exclude_red` hides products with any red flag; `sub` keeps one
+-- subtype (M7c: "Whey" on Protein Powders; an unknown subtype never matches). NULL filters = off. Rows come in the shelf's order (r.rank), so a filter never reorders anything; the web
 -- numbers the filtered list 1..n and says so, while a product page shows its full-shelf rank.
 -- load.apply_schema sends this file as ONE query, which Postgres runs as one implicit
 -- transaction, so the API never sees a moment with no leaderboard() during the swap above.
 create or replace function public.leaderboard(
   shelf text, sorts text[], strict boolean default false, exclude_red boolean default false,
-  max_rows integer default 100
+  max_rows integer default 100, sub text default null
 )
 returns setof public.products
 language sql stable security invoker
@@ -348,6 +353,7 @@ as $$
   join public.products p on p.code = r.code
   where (not coalesce(strict, false) or cardinality(p.unknown_flags) = 0)
     and (not coalesce(exclude_red, false) or cardinality(p.red_flags) = 0)
+    and (sub is null or p.subtype = sub)
   order by r.rank
   limit least(greatest(coalesce(max_rows, 100), 1), 200);
 $$;
@@ -396,9 +402,9 @@ group by run_id, reason;
 revoke all on public.shelf_health, public.reject_reason_counts from anon, authenticated;
 grant select on public.shelf_health, public.reject_reason_counts to anon, authenticated;
 revoke all on function public.search_products(text, integer), public.shelf_ranking(text, text[]),
-                       public.leaderboard(text, text[], boolean, boolean, integer),
+                       public.leaderboard(text, text[], boolean, boolean, integer, text),
                        public.product_rank(text), public.sort_value(public.products, text, boolean) from public;
 grant execute on function public.search_products(text, integer), public.shelf_ranking(text, text[]),
-                          public.leaderboard(text, text[], boolean, boolean, integer),
+                          public.leaderboard(text, text[], boolean, boolean, integer, text),
                           public.product_rank(text), public.sort_value(public.products, text, boolean)
   to anon, authenticated;

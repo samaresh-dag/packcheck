@@ -181,6 +181,34 @@ seeds:
       - name: reason
         data_tests: [not_null]
 
+  - name: subtype_rules
+    description: >
+      M7c: a finer type within one shelf, from the product NAME (Protein Powders: Whey, Plant,
+      Casein, Yeast), used to filter a shelf and by search ("whey protein" shows only Whey).
+      Highest rule_priority wins; no hit leaves subtype NULL (unknown, never assumed).
+    config:
+      column_types:
+        rule_id: varchar
+        category: varchar
+        subtype: varchar
+        pattern: varchar
+        exclude_pattern: varchar
+        rule_priority: integer
+    columns:
+      - name: rule_id
+        data_tests: [unique, not_null]
+      - name: category
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+      - name: subtype
+        data_tests: [not_null]
+      - name: pattern
+        data_tests: [not_null]
+
   - name: category_refine_rules
     description: >
       M7c shelf split. SCOPED name rules: each moves a product only FROM one shelf TO another,

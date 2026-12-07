@@ -48,12 +48,18 @@ export const PRODUCTS = [
     family_id: '8901058000017', family_size: 2, is_family_rep: false },
   { ...base, code: '8901000000099', name: 'Cow Ghee', brand: 'Amul', category: 'Ghee',
     protein_100g: 0, sugars_100g: 0, sodium_mg_100g: 0, sat_fat_100g: 60, kcal_100g: 897 },
+  // M7c: Protein Powders with a protein source (subtype); one source unknown
+  ...[['8906100000001', 'Raw Whey Isolate', 'Whey', 90], ['8906100000002', 'Pea Protein', 'Plant', 80],
+    ['8906100000003', 'Fermented Yeast Protein', 'Yeast', 78], ['8906100000004', 'Gourmet Protein Powder', null, 75]]
+    .map(([code, name, subtype, protein]) => ({ ...base, code, name, brand: 'Test', aisle: 'Protein & Fitness',
+      category: 'Protein Powders', protein_100g: protein, sugars_100g: 1, sodium_mg_100g: 200, kcal_100g: 380, subtype })),
 ];
 
 export const CATEGORIES = [
   { category: 'Paneer', aisle: 'Dairy', is_liquid: false, display_order: 40, default_sort: 'protein_desc' },
   { category: 'Noodles', aisle: 'Breakfast & Staples', is_liquid: false, display_order: 170, default_sort: 'sodium_asc' },
   { category: 'Ghee', aisle: 'Dairy', is_liquid: false, display_order: 60, default_sort: null },
+  { category: 'Protein Powders', aisle: 'Protein & Fitness', is_liquid: false, display_order: 80, default_sort: 'protein_desc' },
   { category: 'Other', aisle: 'Other', is_liquid: false, display_order: 999, default_sort: null },
 ];
 
@@ -114,10 +120,11 @@ function productRank({ product_code: code }) {
   return [{ rank: board.findIndex((x) => x.code === p.code) + 1, ranked: board.length, sort }]; // the family's rank
 }
 
-function leaderboard({ shelf, sorts, strict, exclude_red: excludeRed, max_rows: maxRows }) {
+function leaderboard({ shelf, sorts, strict, exclude_red: excludeRed, max_rows: maxRows, sub }) {
   return ranking(shelf, sorts)
     .filter((p) => !strict || p.unknown_flags.length === 0)
     .filter((p) => !excludeRed || p.red_flags.length === 0)
+    .filter((p) => !sub || p.subtype === sub) // unknown (null) never matches, as in SQL
     .slice(0, maxRows ?? 100);
 }
 

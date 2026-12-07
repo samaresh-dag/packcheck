@@ -5,7 +5,7 @@
 import { addToCompare } from '../main.js';
 import { search, shelves } from '../api.js';
 import {
-  esc, looksLikeBarcode, matchShelf, normalizeBarcode, parseSorts, searchDefaultSort, sortRows,
+  esc, looksLikeBarcode, matchShelf, matchSubtype, normalizeBarcode, parseSorts, searchDefaultSort, sortRows,
 } from '../lib.js';
 import { errorBox, loading, notFoundText, productRow, sortChips, wireLongPress } from '../ui.js';
 
@@ -73,12 +73,15 @@ async function results(q, rows, asked) {
 /** "oats" means the Oats leaderboard. Returns true when it navigated there. */
 async function openShelf(q) {
   let shelf = null;
+  let sub = null;
   try {
-    shelf = matchShelf(q, await shelves());
+    const all = await shelves();
+    ({ shelf, sub } = matchSubtype(q, all) ?? { shelf: matchShelf(q, all), sub: null });
   } catch {
     return false; // shelves unavailable: fall back to a plain product search
   }
   if (!shelf) return false;
-  location.replace(`#/shelf/${encodeURIComponent(shelf)}?from=search&q=${encodeURIComponent(q)}`);
+  const subPart = sub ? `sub=${encodeURIComponent(sub)}&` : ''; // "whey protein": the Whey chip
+  location.replace(`#/shelf/${encodeURIComponent(shelf)}?${subPart}from=search&q=${encodeURIComponent(q)}`);
   return true;
 }

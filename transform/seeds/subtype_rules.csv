@@ -1,0 +1,5 @@
+rule_id,category,subtype,pattern,exclude_pattern,rule_priority
+protein_yeast,Protein Powders,Yeast,\byeast\b,,50
+protein_plant,Protein Powders,Plant,\b(plant|pea|vegan|soy|soya|rice\s+protein|brown\s+rice|pumpkin|hemp)\b,whey|casein|milk\s+protein,40
+protein_casein,Protein Powders,Casein,\b(casein|micellar)\b,,30
+protein_whey,Protein Powders,Whey,\b(whey|isolate|isopure|wpc|wpi)\b,plant|\bpea\b|vegan|yeast,20

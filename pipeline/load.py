@@ -199,7 +199,7 @@ def read_categories(wh: duckdb.DuckDBPyConnection) -> list[tuple]:
     cols = ", ".join(CATEGORY_COLUMNS)
     # M7c: a family (is_family) is an intermediate shelf that refine rules split; never published
     return wh.sql(
-        f"select {cols} from ref.categories where not is_family order by display_order"
+        f"select {cols} from ref.categories where not coalesce(is_family, false) order by display_order"
     ).fetchall()
 
 

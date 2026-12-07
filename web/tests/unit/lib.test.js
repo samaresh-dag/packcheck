@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  NA, matchShelf, brandOf, shortLabel, doubtful, missingEverywhere, relativeMaxes, winCounts, esc, fingerprint, formatValue, looksLikeBarcode, normalizeBarcode, perServing, winners, parseSorts, toggleSort, sortRows, searchDefaultSort,
+  NA, matchShelf, matchSubtype, brandOf, shortLabel, doubtful, missingEverywhere, relativeMaxes, winCounts, esc, fingerprint, formatValue, looksLikeBarcode, normalizeBarcode, perServing, winners, parseSorts, toggleSort, sortRows, searchDefaultSort,
 } from '../../src/lib.js';
 import { iosInstallTip } from '../../src/pwa.js';
 
@@ -158,18 +158,34 @@ describe('brand first', () => {
 });
 
 describe('matchShelf: a search that names a shelf opens its leaderboard', () => {
-  const shelves = ['Oats', 'Muesli', 'Namkeen & Chips', 'Biscuits & Cookies', 'Flours & Atta', 'Curd',
-    'Butter', 'Peanut & Nut Butters', 'Protein Bars', 'Protein Powders', 'Milk', 'Flavoured Milk',
-    'Juices', 'Soft Drinks', 'Other'].map((category) => ({ category }));
+  const shelves = ['Oats', 'Muesli', 'Namkeen', 'Chips & Nachos', 'Popcorn', 'Cookies', 'Cream Biscuits',
+    'Everyday Biscuits', 'Flours & Atta', 'Curd', 'Butter', 'Peanut & Nut Butters', 'Protein Bars',
+    'Protein Powders', 'Milk', 'Flavoured Milk', 'Juices', 'Soft Drinks', 'Energy Drinks', 'Noodles',
+    'Cup Noodles', 'Ketchup & Tomato Sauces', 'Pickles', 'Other'].map((category) => ({ category }));
   it.each([
     ['oats', 'Oats'], ['Oat', 'Oats'], ['  OATS ', 'Oats'],
-    ['chips', 'Namkeen & Chips'], ['namkeen', 'Namkeen & Chips'],
-    ['biscuit', 'Biscuits & Cookies'], ['cookies', 'Biscuits & Cookies'],
+    ['chips', 'Chips & Nachos'], ['namkeen', 'Namkeen'], ['bhujia', 'Namkeen'], ['popcorn', 'Popcorn'],
+    ['cookies', 'Cookies'], ['cookie', 'Cookies'],
     ['atta', 'Flours & Atta'], ['flour', 'Flours & Atta'],
-    ['dahi', 'Curd'], ['butter', 'Butter'], ['cookie', 'Biscuits & Cookies'], ['juices', 'Juices'], ['milk', 'Milk'], ['juice', 'Juices'],
+    ['dahi', 'Curd'], ['butter', 'Butter'], ['juices', 'Juices'], ['milk', 'Milk'], ['juice', 'Juices'],
     ['cold drinks', 'Soft Drinks'], ['soda', 'Soft Drinks'], ['soft drink', 'Soft Drinks'],
-    ['protein bars', 'Protein Bars'],
+    ['energy drink', 'Energy Drinks'], ['noodles', 'Noodles'], ['cup noodles', 'Cup Noodles'],
+    ['ketchup', 'Ketchup & Tomato Sauces'], ['pickle', 'Pickles'], ['achar', 'Pickles'],
+    ['protein bars', 'Protein Bars'], ['protein powder', 'Protein Powders'],
   ])('%s -> %s', (q, shelf) => expect(matchShelf(q, shelves)).toBe(shelf));
+  it('"biscuits" names four shelves: a product search, not one of them', () => {
+    expect(matchShelf('biscuits', shelves)).toBeNull();
+  });
+  it.each([
+    ['whey protein', 'Whey'], ['whey', 'Whey'], ['plant protein', 'Plant'], ['vegan protein', 'Plant'],
+    ['yeast protein', 'Yeast'], ['casein', 'Casein'],
+  ])('%s -> Protein Powders, %s only', (q, sub) => {
+    expect(matchSubtype(q, shelves)).toEqual({ shelf: 'Protein Powders', sub });
+  });
+  it('a subtype search needs its shelf to exist, and "protein powder" is the whole shelf', () => {
+    expect(matchSubtype('whey protein', [{ category: 'Oats' }])).toBeNull();
+    expect(matchSubtype('protein powder', shelves)).toBeNull();
+  });
   it.each(['protein', 'maggi', 'high protein oats with honey', '8901234567890', '', 'other'])(
     '%s stays a product search', (q) => expect(matchShelf(q, shelves)).toBeNull(),
   );

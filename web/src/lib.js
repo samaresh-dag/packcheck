@@ -160,9 +160,28 @@ export const shortLabel = (p) => (brandOf(p) ? `${brandOf(p)} · ${p.name}` : p.
 
 // Everyday words for shelves whose names don't contain them.
 const SHELF_SYNONYMS = {
-  dahi: 'Curd', chaas: 'Buttermilk', namkeen: 'Namkeen & Chips', ketchup: 'Sauces & Ketchup',
-  'cold drink': 'Soft Drinks', soda: 'Soft Drinks', cola: 'Soft Drinks', 'energy drink': 'Soft Drinks',
+  dahi: 'Curd', chaas: 'Buttermilk', ketchup: 'Ketchup & Tomato Sauces', mayo: 'Mayonnaise & Dips',
+  'cold drink': 'Soft Drinks', soda: 'Soft Drinks', cola: 'Soft Drinks', 'energy drink': 'Energy Drinks',
+  bhujia: 'Namkeen', 'soy sauce': 'Soy & Chilli Sauces', achar: 'Pickles', 'gainer': 'Mass Gainers',
 };
+
+/** M7c: shelves split into finer types (products.subtype). Order = chip order on the shelf. */
+export const SUBTYPES = { 'Protein Powders': ['Whey', 'Plant', 'Casein', 'Yeast'] };
+const SUBTYPE_SYNONYMS = {
+  whey: 'Whey', 'whey protein': 'Whey', 'whey isolate': 'Whey',
+  'plant protein': 'Plant', 'vegan protein': 'Plant', 'pea protein': 'Plant',
+  casein: 'Casein', 'casein protein': 'Casein',
+  'yeast protein': 'Yeast',
+};
+
+/** "whey protein" -> { shelf: 'Protein Powders', sub: 'Whey' }; null when the words name no subtype.
+ *  ("protein powder" names the whole shelf: matchShelf handles it.) */
+export function matchSubtype(query, shelves) {
+  const sub = SUBTYPE_SYNONYMS[words(query).join(' ')];
+  if (!sub) return null;
+  const shelf = Object.keys(SUBTYPES).find((s) => SUBTYPES[s].includes(sub));
+  return shelves.some((s) => s.category === shelf) ? { shelf, sub } : null;
+}
 
 const singular = (w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w); // juices -> juice, oats -> oat
 const words = (text) => String(text).toLowerCase().replace(/&/g, ' ').split(/[^a-z]+/)

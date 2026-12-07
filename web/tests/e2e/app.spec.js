@@ -90,6 +90,24 @@ test('shelf: sorts combine in tap order; the 1st tap replaces the default', asyn
   await expect(page).toHaveURL(/strict=0/); // other controls survive
 });
 
+test('protein source: "whey protein" opens the shelf on Whey; "protein powder" shows every source', async ({ page }) => {
+  await mockApi(page); // M7c (user): whey shows only whey; plant and yeast likewise
+  await page.goto('/#/search?q=whey%20protein');
+  await expect(page).toHaveURL(/#\/shelf\/Protein%20Powders\?sub=Whey/);
+  await expect(page.getByRole('navigation', { name: 'Type' }).getByRole('link', { name: 'Whey' })).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('.row')).toHaveCount(1);
+  await expect(page.locator('.row')).toContainText('Raw Whey Isolate');
+  await page.goto('/#/search?q=yeast%20protein');
+  await expect(page.locator('.row')).toContainText('Fermented Yeast Protein');
+  await expect(page.locator('.row')).toHaveCount(1);
+  await page.goto('/#/search?q=protein%20powder');
+  await expect(page).toHaveURL(/#\/shelf\/Protein%20Powders\?from=search/);
+  await expect(page.locator('.row')).toHaveCount(4); // every source, the unknown one too
+  await page.getByRole('navigation', { name: 'Type' }).getByRole('link', { name: 'Plant' }).click();
+  await expect(page.locator('.row')).toHaveCount(1);
+  await expect(page.locator('.row')).toContainText('Pea Protein');
+});
+
 test('a filtered shelf says its numbers are positions within the filter', async ({ page }) => {
   await mockApi(page);
   await page.goto('/#/shelf/Paneer');

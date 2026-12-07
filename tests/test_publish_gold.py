@@ -88,7 +88,10 @@ def test_every_gold_column_is_published_or_declared_internal(built) -> None:
 
 # Released contracts, frozen here. A released version's fingerprint must never change: a column
 # change needs a NEW version (semver), added both to CONTRACT_FINGERPRINTS and to this dict.
-RELEASED = {"1.0.0": "c77309b374e8693552db7c8cd13cf43daa9ffbe263f54478fcd9fbd8602bfa8f"}
+RELEASED = {
+    "1.0.0": "c77309b374e8693552db7c8cd13cf43daa9ffbe263f54478fcd9fbd8602bfa8f",
+    "1.1.0": "19c6b1887b71283757a940f21068d501e7953b8f34802c2e3f72cc71c4f58376",  # M7c: + subtype
+}
 
 
 def test_contract_change_needs_a_new_schema_version() -> None:
