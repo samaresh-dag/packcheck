@@ -22,6 +22,14 @@ describe('Cloudflare _headers', () => {
     expect(csp).toContain("frame-ancestors 'none'");
   });
 
+  it('never lets a browser cache the service worker or manifest (a deploy must reach installed apps)', () => {
+    for (const path of ['/sw.js', '/manifest.webmanifest']) {
+      const block = headers.split(/\n(?=\/)/).find((b) => b.startsWith(`${path}\n`));
+      expect(block, path).toMatch(/Cache-Control: no-cache/);
+    }
+    expect(headers).toMatch(/\/manifest\.webmanifest\n\s+Content-Type: application\/manifest\+json/);
+  });
+
   it('lets only this site use the camera (barcode scanning)', () => {
     expect(headers).toContain('Permissions-Policy: camera=(self)');
   });

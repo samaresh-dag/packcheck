@@ -73,6 +73,7 @@ Keep these current as modules land.
 - Web (M6, Node 24 from `web/.nvmrc`; on this Mac use `PATH=/opt/homebrew/opt/node@24/bin:$PATH`): `cd web && npm ci`
   - Dev server: `VITE_SUPABASE_URL=https://<ref>.supabase.co VITE_SUPABASE_KEY=<anon/publishable key> npm run dev`
   - Tests: `npm test` (Vitest) · `npm run e2e` (Playwright, phone width, mocked Supabase, axe, production CSP) · `npm run build && npm run lhci` (Lighthouse ≥ 90)
+  - App icons (M6b PWA): `node scripts/make-icons.mjs` after changing `public/favicon.svg` (PNGs are committed). The service worker is `src/sw.js`, filled in at build by the plugin in `vite.config.js`; browser tests run with it blocked except `tests/e2e/pwa.spec.js`
   - Read API it calls (in `sql/schema.sql`): `search_products`, `leaderboard`, views `shelf_health`, `reject_reason_counts`; tests: `tests/test_api.py`
 
 ## Data gotchas (details in DESIGN.md §6)
@@ -93,6 +94,7 @@ Keep these current as modules land.
 - [x] **M4 Load:** WAP: staging → audit gates → atomic publish, soft deletes, `etl_runs` / `dq_results`. Idempotent re-runs.
 - [x] **M5 Schedule:** `etl.yml` with secrets, cron, and a backfill input.
 - [x] **M6 Web:** search/scan, leaderboard, comparator, **Data Health page**, "help fill this in on OFF" link on incomplete products, OFF attribution plus disclaimer. Design bar: Awwwards food & drink level (study the references, propose a visual direction for approval before building; ask before adding any animation/UI library). Deploy to Cloudflare Pages.
+- [ ] **M6b Installable app (PWA):** manifest, icons, offline app shell, install button; zero cost, no store listing.
 - [ ] **M7 Stretch:** SCD2 reformulation tracker → publish the Gold dataset → LLM category labels (reviewed seed, see DESIGN.md §12) → read OFF nutrition-label photos and contribute values back to OFF. OFF delta incremental loads are deferred (decision log).
 
 ## Working rules for Claude

@@ -42,10 +42,13 @@ async function route() {
     stop = await view.render(host, { segment, query });
   } catch (err) {
     const stale = /dynamically imported module|Failed to fetch/i.test(String(err?.message));
-    host.innerHTML = `<div class="wrap"><div class="error" role="alert">${stale
-      ? 'PackCheck was just updated. <button type="button" class="btn" data-reload>Reload</button>'
-      : 'That link looks broken. <a href="#/">Go home</a>'}</div></div>`;
-    host.querySelector('[data-reload]')?.addEventListener('click', () => location.reload());
+    host.innerHTML = `<div class="wrap"><div class="error" role="alert">${
+      navigator.onLine === false
+        ? "You're offline, and this page isn't saved on your phone yet. <button type=\"button\" class=\"btn\" data-reload>Try again</button>"
+        : stale
+          ? 'PackCheck was just updated. <button type="button" class="btn" data-reload>Reload</button>'
+          : 'That link looks broken. <a href="#/">Go home</a>'
+    }</div></div>`;
     return;
   }
   if (mine !== current) {
@@ -57,7 +60,13 @@ async function route() {
 }
 
 window.addEventListener('hashchange', route);
+// Any [data-reload] button, wherever a view or error box draws it (inline onclick is blocked by
+// the CSP)
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('[data-reload]')) location.reload();
+});
 route();
+import('./pwa.js').then((m) => m.setup());
 
 // ---------------------------------------------------------------- Compare tray (2-4 products)
 const KEY = 'packcheck.compare';

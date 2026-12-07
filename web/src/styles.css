@@ -434,3 +434,11 @@ html.about-mode .site-footer { margin-top: 0; scroll-snap-align: end; }
   border-radius: 50%; background: var(--magenta); color: #fff; font-size: 12px; font-weight: 800;
 }
 .sort-hint { margin: -8px 0 12px; }
+
+/* ---------- M6b: footer "Install app" (only where the browser can install) */
+.install-btn {
+  min-height: 44px; padding: 0 14px; border: var(--line); border-radius: var(--radius);
+  background: var(--paper); color: var(--ink); font: 800 14px var(--font); cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.install-btn:active { transform: translate(4px, 4px); box-shadow: none; }
