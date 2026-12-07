@@ -6,8 +6,23 @@ const URL = import.meta.env.VITE_SUPABASE_URL;
 const KEY = import.meta.env.VITE_SUPABASE_KEY;
 
 export const configured = Boolean(URL && KEY);
+
+/** fetch, but failing at once when the phone says it is offline (M6b). supabase-js retries a
+ *  failed read 3 times (1 s, 2 s, 4 s): an offline user stared at "Loading…" for ~7 s. An
+ *  AbortError is the one rejection it never retries; `onLine === false` is reliable (only `true`
+ *  can be wrong), so retries for real server hiccups (503/520 while online) are untouched. */
+export function offlineFastFetch(url, init) {
+  if (navigator.onLine === false) {
+    return Promise.reject(new DOMException('You are offline', 'AbortError'));
+  }
+  return fetch(url, init);
+}
+
 const db = configured
-  ? createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } })
+  ? createClient(URL, KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: offlineFastFetch },
+    })
   : null;
 
 export class ApiError extends Error {}

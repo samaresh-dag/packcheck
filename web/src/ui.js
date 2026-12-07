@@ -11,7 +11,12 @@ export const loading = (what) => `<p class="loading" role="status">Loading ${esc
 export const listLoading = (what) => `<li><span class="loading" role="status">Loading ${esc(what)}</span></li>`;
 
 export const errorBox = (err) =>
-  `<div class="error" role="alert"><strong>Couldn't load this.</strong> ${esc(err?.message ?? err)}
+  navigator.onLine === false
+    ? `<div class="error" role="alert"><strong>You're offline.</strong> Product data always comes
+       live from the internet, so this page needs a connection. It will load again once you're
+       back online.<br><button type="button" class="btn" style="margin-top:12px"
+       data-reload>Try again</button></div>`
+    : `<div class="error" role="alert"><strong>Couldn't load this.</strong> ${esc(err?.message ?? err)}
    <br><a href="#/" class="btn" style="margin-top:12px">Back home</a></div>`;
 
 /** What we say when a barcode isn't in PackCheck. It may be on OFF but quarantined by us. */

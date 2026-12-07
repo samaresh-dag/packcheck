@@ -20,7 +20,6 @@ import pytest
 
 from pipeline import download, load, run
 from pipeline.config import Settings
-from pipeline.extract import extract
 from tests.conftest import FIXTURE_TSV, ROOT
 
 ROLES_SHIM = (ROOT / "tests" / "sql" / "supabase_roles.sql").read_text()
@@ -28,17 +27,6 @@ NEXT_DAY = "update silver.silver_source_snapshot set snapshot_date = snapshot_da
 
 
 # --------------------------------------------------------------------------- fixtures
-
-
-@pytest.fixture(scope="session")
-def built(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
-    """(bronze snapshot, warehouse) from the fixture, built exactly as a real run builds them."""
-    tmp = tmp_path_factory.mktemp("m4")
-    bronze = extract(Settings(data_dir=tmp), FIXTURE_TSV).snapshot
-    warehouse = tmp / "warehouse.duckdb"
-    check = run.dbt_build(bronze, warehouse)
-    assert check.status == "pass", check
-    return bronze, warehouse
 
 
 @pytest.fixture

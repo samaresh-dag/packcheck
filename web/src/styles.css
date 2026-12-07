@@ -52,9 +52,18 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.03em; line-height: 0.95; font-weight:
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 16px 20px 0; max-width: 720px; margin: 0 auto;
 }
-.logo { font-weight: 800; font-size: 24px; letter-spacing: -0.04em; text-decoration: none; }
+.logo { font-weight: 800; font-size: 24px; letter-spacing: -0.04em; text-decoration: none; display: inline-flex; align-items: center; }
+.logo-eyes { width: 36px; height: 21px; flex: none; margin-right: 7px; }
 .logo span { color: var(--magenta); }
-.header-nav { display: flex; gap: 8px; }
+.header-nav { display: flex; gap: 8px; flex: none; white-space: nowrap; }
+/* Narrow phones (360-400 px): the eyes widen the logo, so trim it and the pills to keep one row */
+@media (max-width: 400px) {
+  .site-header { padding-inline: 16px; }
+  .logo { font-size: 21px; }
+  .logo-eyes { width: 28px; height: 17px; margin-right: 5px; }
+  .header-nav .pill { padding: 0 11px; }
+}
+@media (max-width: 340px) { .logo-eyes { display: none; } }
 .site-footer {
   max-width: 720px; margin: 40px auto 0; padding: 18px 20px 28px;
   font-size: 13px; font-weight: 600; display: flex; flex-wrap: wrap; gap: 6px 18px;
@@ -434,3 +443,11 @@ html.about-mode .site-footer { margin-top: 0; scroll-snap-align: end; }
   border-radius: 50%; background: var(--magenta); color: #fff; font-size: 12px; font-weight: 800;
 }
 .sort-hint { margin: -8px 0 12px; }
+
+/* ---------- M6b: footer "Install app" (only where the browser can install) */
+.install-btn {
+  min-height: 44px; padding: 0 14px; border: var(--line); border-radius: var(--radius);
+  background: var(--paper); color: var(--ink); font: 800 14px var(--font); cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.install-btn:active { transform: translate(4px, 4px); box-shadow: none; }

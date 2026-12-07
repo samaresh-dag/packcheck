@@ -12,6 +12,9 @@ export default defineConfig({
     baseURL: 'http://localhost:4173',
     ...devices['Pixel 7'],
     trace: 'retain-on-failure',
+    // The service worker (M6b) would answer some requests itself, out of page.route's sight; the
+    // app tests keep it off, and tests/e2e/pwa.spec.js turns it on to test it.
+    serviceWorkers: 'block',
   },
   webServer: {
     command: 'npm run build && npm run preview',

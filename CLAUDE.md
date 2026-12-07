@@ -43,13 +43,13 @@ OFF export ─► Extract (India filter) ─► BRONZE parquet (dated, immutable
 ```text
 PackCheck/
 ├── .github/workflows/         # ci.yml (lint, pytest + postgres:17, dbt build on every PR/push); etl.yml (daily production run, M5)
-├── pipeline/                  # Python package: config.py, download.py, extract.py (Bronze), load.py (WAP gates + publish), run.py (orchestrator)
+├── pipeline/                  # Python package: config.py, download.py, extract.py (Bronze), load.py (WAP gates + publish), run.py (orchestrator), publish_gold.py (M7a dataset export)
 ├── transform/                 # dbt project: seeds/ (taxonomy + golden labels), models/{silver,gold}, macros/, tests/
 ├── tests/                     # pytest; fixtures/off_sample.tsv (979 real OFF rows: edge cases + golden set), sql/ (role shim)
-├── scripts/                   # make_fixture.py, test_db.sh, dbt.sh, bronze_release.sh
+├── scripts/                   # make_fixture.py, test_db.sh, dbt.sh, bronze_release.sh, gold_release.sh
 ├── spike/                     # M0 profiling (kept as evidence)
 ├── sql/schema.sql             # serving schema, source of truth
-├── docs/                      # DESIGN.md, QUALITY_BAR.md, spikes/
+├── docs/                      # DESIGN.md, QUALITY_BAR.md, DATASET.md (generated column dictionary), spikes/
 ├── pyproject.toml + uv.lock   # pinned Python deps (Python 3.12)
 └── web/                       # M6: Vite + vanilla JS (src/views/*), tests/{unit,e2e}, public/_headers (CSP)
 ```
@@ -68,10 +68,12 @@ Keep these current as modules land.
 - Bronze archive (M5): `scripts/bronze_release.sh upload` / `scripts/bronze_release.sh download india_raw_<date>.parquet` (GitHub Releases `bronze-YYYY-MM`; needs `gh` auth)
 - Production (M5): Actions → etl → Run workflow (inputs: `snapshot` for a backfill, `allow_older`, `accept_row_delta`, `force`). One-time setup: repository secret `PACKCHECK_DB_URL` = Supabase **Session pooler** URI (port 5432; the direct URL is IPv6-only)
 - Full run (M4): `PACKCHECK_DB_URL=<postgres url> uv run python -m pipeline.run` (extract → dbt → Write-Audit-Publish; `--init-schema` applies `sql/schema.sql` first; exit 1 unless published). Backfill: `--snapshot data/bronze/<file>`; replaying an older snapshot than live needs `--allow-older`; a genuine >20% row change needs `--accept-row-delta`. Local DB: `eval "$(scripts/test_db.sh start)"`, create a database, then load `tests/sql/supabase_roles.sql` into it once
+- Gold dataset (M7a): `uv run python -m pipeline.publish_gold` (exports the last built warehouse to `data/gold/`: Parquet + CSV.gz + manifest + DATASET.md); `scripts/gold_release.sh upload` (GitHub Releases `gold-YYYY-MM` + `gold-latest`; etl.yml does both after every published run). Column change: edit `COLUMNS`, bump `SCHEMA_VERSION` + record its fingerprint, then `uv run python -m pipeline.publish_gold --dictionary`. A failed release after a successful publish: re-run etl with `snapshot` = the live snapshot file
 - M0 spike: `uv run spike/profile_off.py`
 - Web (M6, Node 24 from `web/.nvmrc`; on this Mac use `PATH=/opt/homebrew/opt/node@24/bin:$PATH`): `cd web && npm ci`
   - Dev server: `VITE_SUPABASE_URL=https://<ref>.supabase.co VITE_SUPABASE_KEY=<anon/publishable key> npm run dev`
   - Tests: `npm test` (Vitest) · `npm run e2e` (Playwright, phone width, mocked Supabase, axe, production CSP) · `npm run build && npm run lhci` (Lighthouse ≥ 90)
+  - App icons (M6b PWA): `node scripts/make-icons.mjs` after changing `public/favicon.svg` (PNGs are committed). The service worker is `src/sw.js`, filled in at build by the plugin in `vite.config.js`; browser tests run with it blocked except `tests/e2e/pwa.spec.js`
   - Read API it calls (in `sql/schema.sql`): `search_products`, `leaderboard`, views `shelf_health`, `reject_reason_counts`; tests: `tests/test_api.py`
 
 ## Data gotchas (details in DESIGN.md §6)
@@ -92,6 +94,7 @@ Keep these current as modules land.
 - [x] **M4 Load:** WAP: staging → audit gates → atomic publish, soft deletes, `etl_runs` / `dq_results`. Idempotent re-runs.
 - [x] **M5 Schedule:** `etl.yml` with secrets, cron, and a backfill input.
 - [x] **M6 Web:** search/scan, leaderboard, comparator, **Data Health page**, "help fill this in on OFF" link on incomplete products, OFF attribution plus disclaimer. Design bar: Awwwards food & drink level (study the references, propose a visual direction for approval before building; ask before adding any animation/UI library). Deploy to Cloudflare Pages.
+- [ ] **M6b Installable app (PWA):** manifest, icons, offline app shell, install button; zero cost, no store listing.
 - [ ] **M7 Stretch:** SCD2 reformulation tracker → publish the Gold dataset → LLM category labels (reviewed seed, see DESIGN.md §12) → read OFF nutrition-label photos and contribute values back to OFF. OFF delta incremental loads are deferred (decision log).
 
 ## Working rules for Claude
