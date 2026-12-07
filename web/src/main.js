@@ -1,5 +1,6 @@
 // Hash router + the Compare tray. Each view is `async render(main, params) -> void`.
 import './styles.css';
+import { setup as setupApp } from './pwa.js';
 import { reducedMotion } from './ui.js';
 
 const routes = [
@@ -65,8 +66,8 @@ window.addEventListener('hashchange', route);
 document.addEventListener('click', (e) => {
   if (e.target.closest?.('[data-reload]')) location.reload();
 });
+setupApp(); // before route(): never miss an early beforeinstallprompt
 route();
-import('./pwa.js').then((m) => m.setup());
 
 // ---------------------------------------------------------------- Compare tray (2-4 products)
 const KEY = 'packcheck.compare';

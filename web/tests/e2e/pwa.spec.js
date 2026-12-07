@@ -1,5 +1,10 @@
 // M6b: PackCheck as an installable app (QUALITY_BAR row M6b). The service worker is ON here.
 import { expect, test } from '@playwright/test';
+import { cpSync, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { API, mockApi } from './mock-api.js';
 
 test.use({ serviceWorkers: 'allow' });
@@ -87,4 +92,99 @@ test.describe('iPhone Safari', () => {
     await page.goto('/');
     await expect(page.locator('#install-slot')).toContainText('Add to Home Screen');
   });
+});
+
+// A deploy, for real: a small server switches from build 1 (dist/) to build 2 (a copy whose
+// service worker has a new version). page.route can't stand in for it: the browser's own check
+// for a new sw.js bypasses Playwright routing. The server answers unknown paths like Cloudflare
+// Pages WITHOUT a 404.html (home page, status 200), the worst case for a service worker.
+test.describe('deploys', () => {
+  let server;
+  let base;
+  let root;
+  const dist = fileURLToPath(new URL('../../dist/', import.meta.url));
+  const build2 = mkdtempSync(join(tmpdir(), 'packcheck-build2-'));
+  const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png',
+    '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+
+  test.beforeAll(async () => {
+    cpSync(dist, build2, { recursive: true });
+    const sw = readFileSync(join(build2, 'sw.js'), 'utf8');
+    writeFileSync(join(build2, 'sw.js'), sw.replace(/const VERSION = "[0-9a-f]+";/, 'const VERSION = "deploy2";'));
+    root = dist;
+    server = createServer((req, res) => {
+      const path = new URL(req.url, 'http://x').pathname;
+      let file = join(root, path === '/' ? 'index.html' : path);
+      if (!existsSync(file) || statSync(file).isDirectory()) file = join(root, 'index.html'); // SPA-style 200
+      res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+      res.end(readFileSync(file));
+    });
+    await new Promise((ok) => server.listen(0, ok));
+    base = `http://localhost:${server.address().port}`;
+  });
+  test.afterAll(() => server?.close());
+
+  const keys = (page) => page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('packcheck-')).sort());
+
+  test('a deploy reaches the app without breaking an open tab', async ({ context }) => {
+    root = dist;
+    const tab = await context.newPage();
+    await tab.goto(`${base}/`);
+    await controlled(tab);
+    const [v1] = (await keys(tab)).filter((k) => k.includes('shell'));
+
+    root = build2; // deploy
+    await tab.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
+    // expect.poll, not waitForFunction: an async predicate returns a Promise, which is truthy at once
+    await expect.poll(() => tab.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting)),
+      { timeout: 10_000 }).toBe(true);
+    expect((await keys(tab)).filter((k) => k.includes('shell'))).toEqual([v1, 'packcheck-shell-deploy2'].sort());
+
+    // the open tab keeps working on its own build: a view it hasn't loaded yet still loads
+    await tab.goto(`${base}/#/about`);
+    await expect(tab.getByRole('heading', { level: 1 })).toBeVisible();
+
+    // every old tab closes: Chrome activates build 2's worker (asked directly: no page may be
+    // open, or it would be a client of the old one); the next open runs build 2, old caches gone
+    await tab.close();
+    await expect.poll(async () => {
+      for (const w of context.serviceWorkers()) {
+        const [v, state] = await w.evaluate(() => [VERSION, self.serviceWorker?.state]).catch(() => []);
+        if (v === 'deploy2') return state;
+      }
+      return 'not yet';
+    }, { timeout: 10_000 }).toBe('activated');
+    const next = await context.newPage();
+    await next.goto(`${base}/`);
+    await expect.poll(async () => {
+      const k = await keys(next);
+      return k.includes('packcheck-shell-deploy2') && k.every((x) => x.endsWith('-deploy2'));
+    }, { timeout: 10_000 }).toBe(true); // only build 2's shell (and runtime) caches are left
+    expect(await next.evaluate(async () => (await navigator.serviceWorker.getRegistration()).waiting)).toBeNull();
+    root = dist;
+  });
+
+  test('a missing script answered with a 200 home page is never cached as that script', async ({ context }) => {
+    root = dist;
+    const tab = await context.newPage();
+    await tab.goto(`${base}/`);
+    await controlled(tab);
+    const got = await tab.evaluate(async () => {
+      const res = await fetch('/assets/ponyfill-OLDHASH.js'); // e.g. an old tab after a dependency bump
+      await new Promise((r) => setTimeout(r, 300));
+      const cached = [];
+      for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) cached.push(r.url);
+      return { type: res.headers.get('content-type'), cached: cached.some((u) => u.includes('OLDHASH')) };
+    });
+    expect(got).toEqual({ type: 'text/html', cached: false });
+  });
+});
+
+test('installability: Chrome reports no errors for the manifest and service worker', async ({ page, context }) => {
+  await mockApi(page);
+  await page.goto('/');
+  await controlled(page);
+  const cdp = await context.newCDPSession(page);
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+  expect(installabilityErrors).toEqual([]);
 });

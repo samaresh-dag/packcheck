@@ -18,14 +18,18 @@ const PUBLIC_SHELL = [
 const LAZY = /ponyfill|zxing|\.wasm$|\.map$/;
 
 /** Writes dist/sw.js from src/sw.js with this build's file list and a version that changes
- *  whenever any shell file changes (file names carry content hashes). No dependency needed. */
-export function serviceWorker() {
+ *  whenever any shell file changes: built file names carry content hashes, and the public files
+ *  (icons, font, favicon, manifest) don't, so their BYTES are hashed too (M6b review: a new icon
+ *  alone left sw.js identical, so installed apps never saw it). No dependency needed.
+ *  `root` is the web/ folder (a parameter so the unit test can use a scratch copy). */
+export function serviceWorker({ root = new URL('./', import.meta.url) } = {}) {
+  const file = (p) => fileURLToPath(new URL(p, root));
   return {
     name: 'packcheck-service-worker',
     apply: 'build',
     enforce: 'post', // after Vite's own plugins have put index.html into the bundle
     generateBundle(_options, bundle) {
-      const missing = PUBLIC_SHELL.filter((p) => !existsSync(fileURLToPath(new URL(`./public${p}`, import.meta.url))));
+      const missing = PUBLIC_SHELL.filter((p) => !existsSync(file(`public${p}`)));
       if (missing.length) this.error(`service worker shell lists missing public files: ${missing.join(', ')}`);
       if (!bundle['index.html']) this.error('index.html is not in the bundle yet');
       const built = Object.keys(bundle)
@@ -33,13 +37,10 @@ export function serviceWorker() {
         .map((f) => `/${f}`)
         .sort();
       const precache = ['/', ...built, ...PUBLIC_SHELL];
-      const version = createHash('sha256')
-        .update(precache.join('\n'))
-        .update(String(bundle['index.html'].source))
-        .update(readFileSync(new URL('./public/manifest.webmanifest', import.meta.url)))
-        .digest('hex')
-        .slice(0, 12);
-      const template = readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8');
+      const hash = createHash('sha256').update(precache.join('\n')).update(String(bundle['index.html'].source));
+      for (const p of PUBLIC_SHELL) hash.update(readFileSync(file(`public${p}`)));
+      const version = hash.digest('hex').slice(0, 12);
+      const template = readFileSync(file('src/sw.js'), 'utf8');
       const slots = ["const VERSION = '__VERSION__';", 'const PRECACHE = __PRECACHE__;'];
       if (!slots.every((s) => template.includes(s))) this.error('src/sw.js lost a build slot');
       const source = template

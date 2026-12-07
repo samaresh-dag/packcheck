@@ -19,9 +19,32 @@ const RUNTIME = `packcheck-runtime-${VERSION}`;
 const PRECACHE = __PRECACHE__;
 const PAGE_TIMEOUT_MS = 3000; // slow phone network: show the cached shell instead of waiting
 
+// Install: fetch the whole shell fresh (cache: 'reload' skips the HTTP cache), check every
+// response, and only then store any of it. A deploy landing mid-install, or a host answering a
+// missing file with its home page (200, text/html), fails the install instead of caching a page
+// whose chunks are HTML (M6b review); the browser simply tries again on the next visit.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL).then((cache) => cache.addAll(PRECACHE)));
+  event.waitUntil(
+    (async () => {
+      const responses = await Promise.all(
+        PRECACHE.map(async (path) => {
+          const res = await fetch(new Request(path, { cache: 'reload' }));
+          if (!cacheable(res, path)) throw new Error(`precache: bad response for ${path}`);
+          return [path, res];
+        }),
+      );
+      const cache = await caches.open(SHELL);
+      await Promise.all(responses.map(([path, res]) => cache.put(path, res)));
+    })(),
+  );
 });
+
+/** A response worth keeping: a real 200 for this URL, and HTML only where HTML is expected. */
+function cacheable(res, path) {
+  if (!res.ok || res.redirected || res.type === 'opaque') return false;
+  const html = (res.headers.get('content-type') ?? '').includes('text/html');
+  return path === '/' ? html : !html;
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -41,22 +64,24 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate') {
     event.respondWith(page(req));
   } else if (url.pathname.startsWith('/assets/') || PRECACHE.includes(url.pathname)) {
-    event.respondWith(cacheFirst(req));
+    event.respondWith(cacheFirst(event, req, url.pathname));
   }
 });
 
 // Pages: the network first (a fresh deploy shows at once), the cached shell when offline or slow.
 // Every route is the one index.html ("/"): the router reads the #hash.
 async function page(req) {
-  const cached = () => caches.match('/', { cacheName: SHELL, ignoreVary: true });
+  const network = fetch(req);
+  network.catch(() => {}); // if the cache answers first, a later network failure isn't an error
   try {
-    const res = await Promise.race([
-      fetch(req),
+    return await Promise.race([
+      network,
       new Promise((_, reject) => setTimeout(() => reject(new Error('slow')), PAGE_TIMEOUT_MS)),
     ]);
-    return res;
   } catch {
-    return (await cached()) ?? Response.error();
+    const cached = await caches.match('/', { cacheName: SHELL, ignoreVary: true });
+    // no shell cached (storage evicted): wait for the slow network instead of failing at 3 s
+    return cached ?? network;
   }
 }
 
@@ -64,13 +89,19 @@ async function page(req) {
 // ignoreVary: the page asks for scripts, CSS and the font with an Origin header (crossorigin), the
 // install-time copy had none, and a server answering `Vary: Origin` would make every lookup miss
 // offline. Same bytes whoever asks, so Vary carries no meaning here.
-async function cacheFirst(req) {
+async function cacheFirst(event, req, path) {
   const hit = await caches.match(req, { ignoreVary: true });
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok) {
+  if (cacheable(res, path)) {
     const copy = res.clone();
-    caches.open(RUNTIME).then((cache) => cache.put(req, copy));
+    // kept alive until stored; a full disk only means no copy, never a failed page
+    event.waitUntil(
+      caches
+        .open(RUNTIME)
+        .then((cache) => cache.put(req, copy))
+        .catch(() => {}),
+    );
   }
   return res;
 }

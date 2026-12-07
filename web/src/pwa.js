@@ -6,8 +6,15 @@
 const slot = () => document.getElementById('install-slot');
 const standalone = () =>
   matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const isIosSafari = () =>
-  /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios|edgios/i.test(navigator.userAgent);
+// iPhone/iPad (iPadOS Safari says "Macintosh", so touch points tell it apart) in a browser that
+// has Share -> Add to Home Screen: Safari, and Chrome/Edge/Firefox since iOS 16.4. Not in-app
+// browsers (LinkedIn, Instagram, Facebook, Google app): they have no such menu, and the footer
+// links to LinkedIn, so that is a likely way in (M6b review).
+export function iosInstallTip(ua = navigator.userAgent, platform = navigator.platform, touch = navigator.maxTouchPoints) {
+  const ios = /iphone|ipad|ipod/i.test(ua) || (platform === 'MacIntel' && touch > 1);
+  const inApp = /FBAN|FBAV|Instagram|LinkedInApp|GSA\//.test(ua);
+  return ios && !inApp;
+}
 
 export function setup() {
   // Only the production build has a dist/sw.js; the dev server must never get a stale worker
@@ -29,14 +36,19 @@ export function setup() {
     deferred = event;
     slot().innerHTML = '<button type="button" class="install-btn">Install app</button>';
     slot().querySelector('button').addEventListener('click', async () => {
-      deferred?.prompt();
-      await deferred?.userChoice;
+      try {
+        await deferred?.prompt();
+        await deferred?.userChoice;
+      } catch {
+        /* the browser refused (e.g. already shown once): nothing to do */
+      }
       deferred = null;
       slot().replaceChildren();
+      document.getElementById('main')?.focus({ preventScroll: true }); // keyboard focus isn't lost
     });
   });
   addEventListener('appinstalled', () => slot().replaceChildren());
-  if (isIosSafari()) {
+  if (iosInstallTip()) {
     slot().textContent = 'iPhone: tap Share, then "Add to Home Screen" to install.';
   }
 }

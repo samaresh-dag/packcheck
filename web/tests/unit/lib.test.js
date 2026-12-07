@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   NA, matchShelf, brandOf, shortLabel, doubtful, missingEverywhere, relativeMaxes, winCounts, esc, fingerprint, formatValue, looksLikeBarcode, normalizeBarcode, perServing, winners, parseSorts, toggleSort, sortRows, searchDefaultSort,
 } from '../../src/lib.js';
+import { iosInstallTip } from '../../src/pwa.js';
 
 describe('formatValue: missing is N/A, never 0', () => {
   it.each([null, undefined, '', 'abc', Number.NaN])('%s -> N/A', (v) => {
@@ -239,5 +240,28 @@ describe('energy sort (user request)', () => {
     expect(parseSorts('kcal_asc,protein_desc')).toEqual(['kcal_asc', 'protein_desc']);
     const rows = [{ name: 'a', kcal_100g: 500, dq_warnings: [] }, { name: 'b', kcal_100g: 120, dq_warnings: [] }];
     expect(sortRows(rows, ['kcal_asc']).map((r) => r.name)).toEqual(['b', 'a']);
+  });
+});
+
+
+describe('iPhone install tip (M6b)', () => {
+  const ua = {
+    safari: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+    chromeIos: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1',
+    linkedin: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [LinkedInApp]',
+    instagram: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 350.0',
+    ipad: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    android: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
+  };
+  it('shows on iPhone Safari and Chrome, and on iPad (which says Macintosh)', () => {
+    expect(iosInstallTip(ua.safari, 'iPhone', 5)).toBe(true);
+    expect(iosInstallTip(ua.chromeIos, 'iPhone', 5)).toBe(true);
+    expect(iosInstallTip(ua.ipad, 'MacIntel', 5)).toBe(true);
+  });
+  it('never in in-app browsers, on a real Mac, or on Android', () => {
+    expect(iosInstallTip(ua.linkedin, 'iPhone', 5)).toBe(false);
+    expect(iosInstallTip(ua.instagram, 'iPhone', 5)).toBe(false);
+    expect(iosInstallTip(ua.ipad, 'MacIntel', 0)).toBe(false);
+    expect(iosInstallTip(ua.android, 'Linux armv8l', 5)).toBe(false);
   });
 });
