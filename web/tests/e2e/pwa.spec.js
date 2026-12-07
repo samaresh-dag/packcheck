@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import AxeBuilder from '@axe-core/playwright';
 import { API, mockApi } from './mock-api.js';
 
 test.use({ serviceWorkers: 'allow' });
@@ -87,10 +88,19 @@ test('the footer offers "Install app" when the browser can install, and opens it
 
 test.describe('iPhone Safari', () => {
   test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
-  test('gets the Add to Home Screen tip instead of a button', async ({ page }) => {
+  test('gets the same "Install app" button, which opens a step-by-step guide', async ({ page }) => {
     await mockApi(page);
     await page.goto('/');
-    await expect(page.locator('#install-slot')).toContainText('Add to Home Screen');
+    await page.getByRole('button', { name: 'Install app' }).click();
+    const guide = page.getByRole('dialog', { name: 'Install PackCheck' });
+    await expect(guide).toBeVisible();
+    await expect(guide.getByRole('listitem')).toHaveCount(3);
+    await expect(guide).toContainText('Add to Home Screen');
+    const a11y = await new AxeBuilder({ page }).include('#install-guide').analyze();
+    expect(a11y.violations).toEqual([]);
+    await guide.getByRole('button', { name: 'Got it' }).click();
+    await expect(guide).toBeHidden();
+    expect(page.cspViolations).toEqual([]);
   });
 });
 

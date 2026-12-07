@@ -451,3 +451,19 @@ html.about-mode .site-footer { margin-top: 0; scroll-snap-align: end; }
   box-shadow: var(--shadow);
 }
 .install-btn:active { transform: translate(4px, 4px); box-shadow: none; }
+
+/* iPhone install guide: Apple has no install prompt, so "Install app" opens these 3 steps */
+.install-guide {
+  max-width: min(420px, calc(100vw - 32px)); padding: 22px 20px; border: var(--line);
+  border-radius: var(--radius); background: var(--paper); color: var(--ink); box-shadow: var(--shadow);
+}
+.install-guide::backdrop { background: rgb(27 16 53 / 0.45); }
+.install-guide h2 { margin: 0 0 6px; font-size: 22px; }
+.install-guide ol { list-style: none; margin: 14px 0 18px; padding: 0; display: grid; gap: 14px; }
+.install-guide li { display: flex; gap: 12px; align-items: flex-start; font-size: 16px; line-height: 1.45; }
+.install-guide .icon {
+  flex: none; width: 40px; height: 40px; display: grid; place-items: center;
+  border: var(--line); border-radius: 12px; background: var(--ground);
+}
+.install-guide .app-dot { font-weight: 900; font-size: 18px; }
+.install-guide form { display: flex; justify-content: flex-end; }
