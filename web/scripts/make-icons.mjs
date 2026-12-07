@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
-const INK = '#1B1035';
+const TILE = '#FFD93D'; // the logo's yellow tile, matching the manifest's background_color
 const logo = readFileSync(new URL('../public/favicon.svg', import.meta.url), 'utf8');
 // The logo's marks without its rounded tile, for icons where the platform does the shaping
 const marks = logo.replace(/<rect[^>]*\/>/, '').replace(/<svg[^>]*>|<\/svg>/g, '');
@@ -14,18 +14,18 @@ const icons = [
   // "any": the logo as drawn (rounded tile, transparent corners)
   { file: 'icon-192.png', size: 192, svg: logo },
   { file: 'icon-512.png', size: 512, svg: logo },
-  // "maskable": full-bleed ink, marks inside the central 80% safe zone, so Android can crop it
-  // to a circle, squircle or square without cutting the "p."
+  // "maskable": full-bleed yellow, marks inside the central 80% safe zone, so Android can crop it
+  // to a circle, squircle or square without cutting the eyes
   {
     file: 'icon-maskable-512.png',
     size: 512,
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${INK}"/><g transform="translate(12.8 12.8) scale(0.6)">${marks}</g></svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${TILE}"/><g transform="translate(6.4 6.4) scale(0.8)">${marks}</g></svg>`,
   },
   // iPhone rounds the corners itself and shows transparency as black: full-bleed, no rounding
   {
     file: 'apple-touch-icon.png',
     size: 180,
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${INK}"/><g transform="translate(6.4 6.4) scale(0.8)">${marks}</g></svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${TILE}"/><g transform="translate(6.4 6.4) scale(0.8)">${marks}</g></svg>`,
   },
 ];
 
