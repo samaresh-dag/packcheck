@@ -36,7 +36,7 @@ async function call(promise) {
 
 // Columns a list row needs (the product page reads the full row).
 const LIST = 'code,name,brand,category,aisle,is_liquid,protein_100g,fiber_100g,sugars_100g,'
-  + 'sodium_mg_100g,sat_fat_100g,fat_100g,kcal_100g,red_flags,unknown_flags,good_flags,dq_warnings,'
+  + 'sodium_mg_100g,fat_100g,trans_fat_100g,kcal_100g,red_flags,unknown_flags,good_flags,dq_warnings,'
   + 'is_incomplete,category_source,family_id,family_size,is_family_rep,subtype';
 
 export const shelves = () =>

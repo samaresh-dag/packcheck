@@ -102,13 +102,13 @@ describe('fingerprint', () => {
 });
 
 describe('winCounts', () => {
-  const a = { protein_100g: 31, sugars_100g: null, sat_fat_100g: null };
-  const b = { protein_100g: 28, sugars_100g: 5.6, sat_fat_100g: 2 };
-  const c = { protein_100g: 28, sugars_100g: 4.5, sat_fat_100g: 3 };
+  const a = { protein_100g: 31, sugars_100g: null, fat_100g: null };
+  const b = { protein_100g: 28, sugars_100g: 5.6, fat_100g: 2 };
+  const c = { protein_100g: 28, sugars_100g: 4.5, fat_100g: 3 };
   it('counts crowns per product out of the nutrients that had a winner', () => {
     expect(winCounts([a, b, c])).toEqual([
       { wins: 1, of: 3 }, // protein
-      { wins: 1, of: 3 }, // sat fat
+      { wins: 1, of: 3 }, // fat
       { wins: 1, of: 3 }, // sugar
     ]);
   });
@@ -127,12 +127,12 @@ describe('missingEverywhere', () => {
 });
 
 describe('relativeMaxes (Compare scales each spoke to the products shown)', () => {
-  const a = { protein_100g: 31, sat_fat_100g: null };
-  const b = { protein_100g: 28, sat_fat_100g: 2, sodium_mg_100g: 0, dq_warnings: ['implausible_low_sodium'] };
+  const a = { protein_100g: 31, fat_100g: null };
+  const b = { protein_100g: 28, fat_100g: 2, sodium_mg_100g: 0, dq_warnings: ['implausible_low_sodium'] };
   it('takes the highest trusted value per spoke', () => {
     const m = relativeMaxes([a, b]);
     expect(m.protein_100g).toBe(31);
-    expect(m.sat_fat_100g).toBe(2);
+    expect(m.fat_100g).toBe(2);
     expect(m.sodium_mg_100g).toBeNull(); // only a doubtful value: keep the fixed scale
   });
   it('makes the top product reach the rim', () => {

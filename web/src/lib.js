@@ -35,7 +35,8 @@ export const NUTRIENTS = [
   { field: 'protein_100g', label: 'Protein', unit: 'g', better: 'higher' },
   { field: 'sugars_100g', label: 'Sugar', unit: 'g', better: 'lower' },
   { field: 'sodium_mg_100g', label: 'Sodium', unit: 'mg', better: 'lower' },
-  { field: 'sat_fat_100g', label: 'Sat fat', unit: 'g', better: 'lower' },
+  { field: 'fat_100g', label: 'Fat', unit: 'g', better: 'lower' },
+  { field: 'trans_fat_100g', label: 'Trans fat', unit: 'g', better: 'lower' },
   { field: 'fiber_100g', label: 'Fibre', unit: 'g', better: 'higher' },
   { field: 'kcal_100g', label: 'Energy', unit: 'kcal', better: null },
 ];
@@ -256,14 +257,15 @@ export function missingEverywhere(products) {
 
 // ---------------------------------------------------------------------------- fingerprint
 
-// Five spokes, each scaled to a fixed "a lot" so shapes are comparable across products.
-// Solids use these; liquids halve the red-flag spokes (per-100 ml thresholds, DESIGN §6.3).
+// Five spokes, each scaled to a fixed "a lot" (about 2x the solid "high" level) so shapes are
+// comparable across products. Solids use these; liquids halve the "less is better" spokes
+// (per-100 ml thresholds, DESIGN §6.3). Fat: 2x the UK front-of-pack "high" of 17.5 g/100 g.
 export const FINGERPRINT_AXES = [
   { field: 'protein_100g', label: 'Protein', max: 40 },
   { field: 'fiber_100g', label: 'Fibre', max: 12 },
   { field: 'sugars_100g', label: 'Sugar', max: 45 },
   { field: 'sodium_mg_100g', label: 'Sodium', max: 1200 },
-  { field: 'sat_fat_100g', label: 'Sat fat', max: 10 },
+  { field: 'fat_100g', label: 'Fat', max: 35 },
 ];
 
 const R = 80;

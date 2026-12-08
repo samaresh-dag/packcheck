@@ -9,7 +9,7 @@ export const KEY = 'test-anon-key';
 const base = {
   aisle: 'Dairy', category: 'Paneer', category_source: 'off_tag', is_liquid: false,
   red_flags: [], unknown_flags: [], good_flags: [], dq_warnings: [], is_incomplete: false,
-  fiber_100g: null, sat_fat_100g: null, kcal_100g: null, serving_size: null, serving_quantity_g: null,
+  fiber_100g: null, sat_fat_100g: null, fat_100g: null, trans_fat_100g: null, kcal_100g: null, serving_size: null, serving_quantity_g: null,
   countries: ['en:india'], data_source: 'openfoodfacts', is_active: true,
   family_id: null, family_size: 1, is_family_rep: true,
 };
@@ -47,7 +47,8 @@ export const PRODUCTS = [
     unknown_flags: ['high_sugar', 'high_sodium', 'high_sat_fat'], dq_warnings: ['implausible_energy_density'],
     family_id: '8901058000017', family_size: 2, is_family_rep: false },
   { ...base, code: '8901000000099', name: 'Cow Ghee', brand: 'Amul', category: 'Ghee',
-    protein_100g: 0, sugars_100g: 0, sodium_mg_100g: 0, sat_fat_100g: 60, kcal_100g: 897 },
+    protein_100g: 0, sugars_100g: 0, sodium_mg_100g: 0, sat_fat_100g: 60, fat_100g: 99.7, trans_fat_100g: 2.5,
+    kcal_100g: 897, red_flags: ['high_sat_fat', 'contains_trans_fat'] },
   // M7c: Protein Powders with a protein source (subtype); one source unknown
   ...[['8906100000001', 'Raw Whey Isolate', 'Whey', 90], ['8906100000002', 'Pea Protein', 'Plant', 80],
     ['8906100000003', 'Fermented Yeast Protein', 'Yeast', 78], ['8906100000004', 'Gourmet Protein Powder', null, 75]]

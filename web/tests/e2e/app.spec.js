@@ -159,6 +159,19 @@ test('product: the name links to a Google search for brand + name (user request)
   await expect(link).toHaveAttribute('rel', /noopener/);
 });
 
+test('product: shows total fat and trans fat (not sat fat) in facts and radar; missing trans fat is N/A', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/p/8901000000099'); // ghee: fat 99.7 g, trans fat 2.5 g
+  const fact = (label) => page.locator('.facts > div', { has: page.locator('dt', { hasText: new RegExp(`^${label}$`) }) }).locator('dd');
+  await expect(fact('Fat')).toHaveText('99.7 g');
+  await expect(fact('Trans fat')).toHaveText('2.5 g');
+  await expect(page.locator('.facts dt', { hasText: /^Sat fat$/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Fat:/ })).toHaveCount(1); // radar spoke is total fat
+  await expect(page.getByRole('button', { name: /^Sat fat:/ })).toHaveCount(0);
+  await page.goto('/#/p/8906000000044'); // trans fat not on the label
+  await expect(fact('Trans fat')).toHaveText('N/A');
+});
+
 test('product: N/A for missing values; per-serving; spoke, rank sticker, unverified flip', async ({ page }) => {
   await mockApi(page);
   await page.goto('/#/p/8906000000020');
@@ -392,9 +405,9 @@ test.describe('compare, improved', () => {
 
   test('rows nobody reports fold into one note (no wall of N/A)', async ({ page }) => {
     await mockApi(page);
-    await page.goto('/#/compare?c=8906000000013,8906000000020'); // neither lists sodium or fibre
+    await page.goto('/#/compare?c=8906000000013,8906000000020'); // neither lists sodium, fat, trans fat or fibre
     await expect(page.locator('tr', { hasText: 'Sodium' })).toHaveCount(0);
-    await expect(page.getByText(/Not on any of these labels: sodium, fibre/)).toBeVisible();
+    await expect(page.getByText(/Not on any of these labels: sodium, fat, trans fat, fibre/)).toBeVisible();
   });
 
   test('flags are named, unverified ones expandable', async ({ page }) => {
