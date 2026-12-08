@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PackCheck · label review</title>
+<style>
+  :root { --ink: #1d1b16; --muted: #6b665c; --line: #ddd6c8; --bg: #faf7f0; --accent: #2f6b3a; --warn: #a2461d; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; padding: .6rem 1rem; border-bottom: 1px solid var(--line); background: #fff; position: sticky; top: 0; z-index: 2; }
+  header h1 { font-size: 1rem; margin: 0 1rem 0 0; }
+  .progress { flex: 1; min-width: 160px; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--accent); width: 0; }
+  button { font: inherit; padding: .4rem .8rem; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #e0a52b; outline-offset: 1px; }
+  main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 1rem; padding: 1rem; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .photo { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .5rem; }
+  .photo .tools { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; align-items: center; }
+  .viewport { height: calc(100vh - 170px); min-height: 360px; overflow: auto; background: #f2eee4; border-radius: 6px; display: grid; place-items: center; }
+  .viewport img { max-width: 100%; max-height: 100%; transition: transform .15s; cursor: zoom-in; }
+  .viewport.zoomed { place-items: start; }
+  .viewport.zoomed img { max-width: none; max-height: none; cursor: zoom-out; }
+  form { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
+  .who { margin: 0 0 .25rem; color: var(--muted); font-size: .85rem; }
+  h2 { margin: 0 0 .75rem; font-size: 1.15rem; }
+  fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 .9rem; padding: .5rem .75rem .75rem; }
+  legend { font-weight: 600; padding: 0 .25rem; }
+  .radios label { display: inline-flex; gap: .3rem; margin: .2rem 1rem .2rem 0; align-items: center; }
+  .grid { display: grid; grid-template-columns: 1fr 7.5rem; gap: .35rem .75rem; align-items: center; }
+  .grid label { font-size: .95rem; }
+  .grid .sub { padding-left: 1rem; color: var(--muted); }
+  input[type=text] { font: inherit; width: 100%; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 5px; text-align: right; }
+  input.bad { border-color: var(--warn); background: #fff4ee; }
+  .hint { color: var(--muted); font-size: .82rem; margin: .25rem 0 0; }
+  .err { color: var(--warn); font-size: .9rem; min-height: 1.2rem; margin: .25rem 0; }
+  .nav { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .done-tag { font-size: .8rem; padding: .1rem .45rem; border-radius: 4px; background: #e5f0e6; color: var(--accent); margin-left: .5rem; }
+  textarea { font: inherit; width: 100%; min-height: 3rem; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 5px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Label review</h1>
+  <div class="progress" aria-live="polite"><span id="count"></span><div class="bar"><i id="fill"></i></div></div>
+  <button type="button" id="next-todo">Next not done</button>
+  <button type="button" id="export" class="primary">Export CSV</button>
+  <label class="sr-only" for="import">Import a CSV exported earlier</label>
+  <button type="button" id="import-btn">Import CSV</button>
+  <input type="file" id="import" accept=".csv,text/csv" hidden>
+</header>
+<main>
+  <section class="photo" aria-label="Label photo">
+    <div class="tools">
+      <button type="button" id="rotate" title="Rotate 90°">Rotate ↻</button>
+      <button type="button" id="zoom">Zoom</button>
+      <button type="button" id="use-raw">Show uncropped photo</button>
+      <a id="open-photo" target="_blank" rel="noopener noreferrer">Open photo in a new tab ↗</a>
+      <span class="hint" id="uploaded"></span>
+    </div>
+    <div class="viewport" id="viewport"><img id="img" alt="Nutrition label photo"></div>
+  </section>
+
+  <form id="form" novalidate>
+    <p class="who"><span id="pos"></span> · barcode <span id="code"></span><span id="done"></span></p>
+    <h2 id="title"></h2>
+
+    <fieldset>
+      <legend>Can you read a nutrition table?</legend>
+      <div class="radios">
+        <label><input type="radio" name="status" value="readable" checked> Yes</label>
+        <label><input type="radio" name="status" value="partial"> Partly (cut off or blurry)</label>
+        <label><input type="radio" name="status" value="unreadable"> No / not a nutrition table</label>
+      </div>
+    </fieldset>
+
+    <fieldset id="basis-set">
+      <legend>Which column are you typing?</legend>
+      <div class="radios">
+        <label><input type="radio" name="basis" value="100g"> per 100 g</label>
+        <label><input type="radio" name="basis" value="100ml"> per 100 ml</label>
+        <label><input type="radio" name="basis" value="serving"> per serving only</label>
+      </div>
+      <p class="hint">If the label prints both, type the per 100 g / 100 ml column. "per serving only" when that is all it prints.</p>
+      <div class="grid" id="serving-row" hidden>
+        <label for="serving_size">Serving size (g or ml)</label><input type="text" id="serving_size" inputmode="decimal" autocomplete="off">
+      </div>
+    </fieldset>
+
+    <fieldset id="values-set">
+      <legend>Values exactly as printed</legend>
+      <div class="grid">
+        <label for="energy_kcal">Energy (kcal)</label><input type="text" id="energy_kcal" inputmode="decimal" autocomplete="off">
+        <label for="energy_kj">Energy (kJ), if no kcal</label><input type="text" id="energy_kj" inputmode="decimal" autocomplete="off">
+        <label for="protein_g">Protein (g)</label><input type="text" id="protein_g" inputmode="decimal" autocomplete="off">
+        <label for="carbs_g">Carbohydrate (g)</label><input type="text" id="carbs_g" inputmode="decimal" autocomplete="off">
+        <label for="sugars_g" class="sub">of which total sugars (g)</label><input type="text" id="sugars_g" inputmode="decimal" autocomplete="off">
+        <label for="fat_g">Total fat (g)</label><input type="text" id="fat_g" inputmode="decimal" autocomplete="off">
+        <label for="sat_fat_g" class="sub">of which saturated (g)</label><input type="text" id="sat_fat_g" inputmode="decimal" autocomplete="off">
+        <label for="fiber_g">Dietary fibre (g)</label><input type="text" id="fiber_g" inputmode="decimal" autocomplete="off">
+        <label for="sodium_mg">Sodium (mg)</label><input type="text" id="sodium_mg" inputmode="decimal" autocomplete="off">
+        <label for="salt_g">Salt (g), if no sodium</label><input type="text" id="salt_g" inputmode="decimal" autocomplete="off">
+      </div>
+      <p class="hint">Leave a box empty when the label doesn't print it (empty ≠ 0). "&lt;0.5" is fine. Sodium printed in g? Type it ×1000 in mg.</p>
+    </fieldset>
+
+    <label for="note">Note (optional)</label>
+    <textarea id="note" placeholder="e.g. two tables, typed the plain one; value smudged"></textarea>
+
+    <p class="err" id="err" role="alert"></p>
+    <div class="nav">
+      <button type="button" id="prev">← Previous</button>
+      <button type="submit" class="primary">Save &amp; next →</button>
+      <button type="button" id="skip">Skip for now</button>
+    </div>
+    <p class="hint">Enter = save &amp; next · Alt+← / Alt+→ move without saving. Saved in this browser automatically; Export CSV when done.</p>
+  </form>
+</main>
+
+<script>
+const ITEMS = /*__ITEMS__*/[];
+const KEY = 'packcheck-label-review-v1';
+const VALUE_FIELDS = ['energy_kcal', 'energy_kj', 'protein_g', 'carbs_g', 'sugars_g', 'fat_g', 'sat_fat_g', 'fiber_g', 'sodium_mg', 'salt_g'];
+const COLUMNS = ['code', 'status', 'basis', 'serving_size', ...VALUE_FIELDS, 'note', 'photo_url', 'transcribed_at'];
+const NUMBER = /^<?\s*\d+(\.\d+)?$/;
+
+const $ = (id) => document.getElementById(id);
+let saved = load();
+let index = Math.max(0, ITEMS.findIndex((it) => !saved[it.code]));
+let rotation = 0;
+let showRaw = false;
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
+}
+function persist() { localStorage.setItem(KEY, JSON.stringify(saved)); }
+
+function radio(name) { return document.querySelector(`input[name=${name}]:checked`)?.value || ''; }
+function setRadio(name, value) {
+  document.querySelectorAll(`input[name=${name}]`).forEach((r) => { r.checked = r.value === value; });
+}
+function clean(v) { return v.trim().replace(',', '.').replace(/\s+/g, ''); }
+
+function show() {
+  const it = ITEMS[index];
+  const rec = saved[it.code] || {};
+  $('pos').textContent = `${index + 1} of ${ITEMS.length}`;
+  $('code').textContent = it.code;
+  $('title').textContent = [it.brand, it.name].filter(Boolean).join(' · ') || 'Unnamed product';
+  $('done').innerHTML = saved[it.code] ? '<span class="done-tag">saved</span>' : '';
+  $('uploaded').textContent = `photo uploaded ${it.photo_uploaded_at}`;
+  rotation = 0; showRaw = false;
+  $('viewport').classList.remove('zoomed');
+  setPhoto();
+  setRadio('status', rec.status || 'readable');
+  setRadio('basis', rec.basis || '');
+  $('serving_size').value = rec.serving_size || '';
+  VALUE_FIELDS.forEach((f) => { $(f).value = rec[f] || ''; $(f).classList.remove('bad'); });
+  $('note').value = rec.note || '';
+  $('err').textContent = '';
+  sync();
+  progress();
+}
+
+function setPhoto() {
+  const it = ITEMS[index];
+  const url = showRaw ? it.photo_raw_url : it.photo_url;
+  $('img').src = url;
+  $('img').style.transform = `rotate(${rotation}deg)`;
+  $('open-photo').href = url;
+  $('use-raw').textContent = showRaw ? 'Show cropped table' : 'Show uncropped photo';
+}
+
+function sync() {
+  const unreadable = radio('status') === 'unreadable';
+  $('basis-set').disabled = unreadable;
+  $('values-set').disabled = unreadable;
+  $('serving-row').hidden = radio('basis') !== 'serving';
+}
+
+function progress() {
+  const done = ITEMS.filter((it) => saved[it.code]).length;
+  $('count').textContent = `${done} of ${ITEMS.length} done`;
+  $('fill').style.width = `${(100 * done) / ITEMS.length}%`;
+}
+
+function validate() {
+  const status = radio('status');
+  if (status === 'unreadable') return '';
+  let problem = '';
+  VALUE_FIELDS.concat('serving_size').forEach((f) => {
+    const v = clean($(f).value);
+    const bad = v !== '' && !NUMBER.test(v);
+    $(f).classList.toggle('bad', bad);
+    if (bad) problem = 'Numbers only (a leading "<" is fine).';
+  });
+  if (problem) return problem;
+  if (!radio('basis')) return 'Pick which column you typed.';
+  if (radio('basis') === 'serving' && !clean($('serving_size').value)) return 'Per serving needs the serving size.';
+  if (VALUE_FIELDS.every((f) => !clean($(f).value))) return 'No values typed. If nothing is readable, choose "No".';
+  return '';
+}
+
+function save() {
+  const problem = validate();
+  $('err').textContent = problem;
+  if (problem) return false;
+  const it = ITEMS[index];
+  const status = radio('status');
+  const rec = { code: it.code, status, photo_url: showRaw ? it.photo_raw_url : it.photo_url, transcribed_at: new Date().toISOString() };
+  if (status !== 'unreadable') {
+    rec.basis = radio('basis');
+    rec.serving_size = rec.basis === 'serving' ? clean($('serving_size').value) : '';
+    VALUE_FIELDS.forEach((f) => { rec[f] = clean($(f).value); });
+  }
+  rec.note = $('note').value.trim();
+  saved[it.code] = rec;
+  persist();
+  return true;
+}
+
+function go(i) { index = (i + ITEMS.length) % ITEMS.length; show(); $('title').scrollIntoView({ block: 'nearest' }); }
+
+function csvCell(v) {
+  const s = v == null ? '' : String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function exportCsv() {
+  const rows = ITEMS.filter((it) => saved[it.code]).map((it) => COLUMNS.map((c) => csvCell(saved[it.code][c])).join(','));
+  const blob = new Blob([[COLUMNS.join(','), ...rows].join('\n') + '\n'], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'label_check_golden.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function parseCsv(text) {
+  const rows = []; let row = []; let cell = ''; let quoted = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (ch !== '\r') cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+async function importCsv(file) {
+  const [header, ...rows] = parseCsv(await file.text());
+  const known = new Set(ITEMS.map((it) => it.code));
+  let n = 0;
+  rows.forEach((r) => {
+    const rec = Object.fromEntries(header.map((h, i) => [h, r[i] ?? '']));
+    if (known.has(rec.code)) { saved[rec.code] = rec; n += 1; }
+  });
+  persist();
+  show();
+  $('err').textContent = `Imported ${n} saved products.`;
+}
+
+$('form').addEventListener('submit', (e) => { e.preventDefault(); if (save()) go(index + 1); });
+$('form').addEventListener('change', sync);
+$('prev').addEventListener('click', () => go(index - 1));
+$('skip').addEventListener('click', () => go(index + 1));
+$('next-todo').addEventListener('click', () => {
+  for (let k = 1; k <= ITEMS.length; k += 1) {
+    const j = (index + k) % ITEMS.length;
+    if (!saved[ITEMS[j].code]) { go(j); return; }
+  }
+  $('err').textContent = 'All done. Export CSV.';
+});
+$('rotate').addEventListener('click', () => { rotation = (rotation + 90) % 360; setPhoto(); });
+$('zoom').addEventListener('click', () => $('viewport').classList.toggle('zoomed'));
+$('img').addEventListener('click', () => $('viewport').classList.toggle('zoomed'));
+$('use-raw').addEventListener('click', () => { showRaw = !showRaw; setPhoto(); });
+$('export').addEventListener('click', exportCsv);
+$('import-btn').addEventListener('click', () => $('import').click());
+$('import').addEventListener('change', (e) => { if (e.target.files[0]) importCsv(e.target.files[0]); });
+document.addEventListener('keydown', (e) => {
+  if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); go(index + 1); }
+  if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); go(index - 1); }
+});
+
+if (ITEMS.length) show(); else document.body.textContent = 'No products in the sample.';
+</script>
+</body>
+</html>
