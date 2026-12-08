@@ -95,7 +95,7 @@ Keep these current as modules land.
 - [x] **M5 Schedule:** `etl.yml` with secrets, cron, and a backfill input.
 - [x] **M6 Web:** search/scan, leaderboard, comparator, **Data Health page**, "help fill this in on OFF" link on incomplete products, OFF attribution plus disclaimer. Design bar: Awwwards food & drink level (study the references, propose a visual direction for approval before building; ask before adding any animation/UI library). Deploy to Cloudflare Pages.
 - [ ] **M6b Installable app (PWA):** manifest, icons, offline app shell, install button; zero cost, no store listing.
-- [ ] **M7 Stretch:** SCD2 reformulation tracker → publish the Gold dataset → LLM category labels (reviewed seed, see DESIGN.md §12) → read OFF nutrition-label photos and contribute values back to OFF. OFF delta incremental loads are deferred (decision log).
+- [ ] **M7 Stretch:** ~~SCD2 reformulation tracker~~ (dropped, user call) → M7a publish the Gold dataset (done) → M7c finer shelves + LLM category labels → M7d label check: verify every product's numbers once against its label photo, correct with evidence and contribute fixes back to OFF (DESIGN.md §12.1). OFF delta incremental loads are deferred (decision log).
 
 ## Working rules for Claude
 - **One module at a time.** For each module: check [docs/QUALITY_BAR.md](docs/QUALITY_BAR.md) → build → tests → **second-AI review** (reviewer subagent grades against QUALITY_BAR) → fix → walkthrough in the QUALITY_BAR §4 format → **stop and wait** for the user before starting the next module.

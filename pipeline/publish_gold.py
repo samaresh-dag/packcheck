@@ -76,7 +76,7 @@ COLUMNS: tuple[Column, ...] = (
     Column(
         "category_source",
         "VARCHAR",
-        "How the shelf was chosen: off_tag | name_rule | manual | cap_reroute | none.",
+        "How the shelf was chosen: off_tag | name_rule | manual | cap_reroute | llm | none.",
     ),
     Column(
         "is_liquid", "BOOLEAN", "Liquid shelf: nutrient values are per 100 ml instead of per 100 g."

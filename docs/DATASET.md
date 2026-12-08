@@ -27,7 +27,7 @@ the `gold-latest` release always holds what the website serves).
 | `brand` | VARCHAR | Brand(s) as listed on Open Food Facts, comma-separated. |
 | `aisle` | VARCHAR | Navigation group (Dairy, Snacks, ...). Never used for ranking. |
 | `category` | VARCHAR | PackCheck shelf. Products are only comparable within one category; 'Other' is unranked. |
-| `category_source` | VARCHAR | How the shelf was chosen: off_tag | name_rule | manual | cap_reroute | none. |
+| `category_source` | VARCHAR | How the shelf was chosen: off_tag | name_rule | manual | cap_reroute | llm | none. |
 | `is_liquid` | BOOLEAN | Liquid shelf: nutrient values are per 100 ml instead of per 100 g. |
 | `countries` | VARCHAR[] | Open Food Facts country tags (e.g. en:india). |
 | `kcal_100g` | DOUBLE | Energy, kcal per 100 g/ml. NULL = not on the label (never 0). |

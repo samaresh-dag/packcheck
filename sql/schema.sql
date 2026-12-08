@@ -17,7 +17,7 @@ create table if not exists public.products (
   is_liquid            boolean not null default false,
   category_source      text not null default 'none'
                        -- manual = a reviewed per-barcode fix (transform/seeds/category_overrides.csv)
-                       check (category_source in ('off_tag', 'name_rule', 'manual', 'cap_reroute', 'none')),
+                       check (category_source in ('off_tag', 'name_rule', 'manual', 'cap_reroute', 'llm', 'none')),
   countries            text[] not null default '{}',  -- OFF countries_tags; scope is config-driven
 
   -- Core macros per 100 g (per 100 ml when is_liquid). Plain numeric on purpose:
@@ -150,17 +150,18 @@ alter table public.products add column if not exists subtype text;
 alter table public.products_staging add column if not exists subtype text;
 
 -- category_source gained 'manual' (podium audit) and 'cap_reroute' (M6 review: a product the fat
--- or protein cap moved was labelled 'name_rule' though no name rule fired). Re-create the CHECK
+-- or protein cap moved was labelled 'name_rule' though no name rule fired) and 'llm' (M7c: a
+-- reviewed LLM label from the llm_category_labels seed). Re-create the CHECK
 -- only when it lacks the newest value (same pattern as etl_runs_status_check below: no daily
 -- exclusive lock on products).
 do $$
 begin
   if not exists (select 1 from pg_constraint
                  where conname = 'products_category_source_check'
-                   and pg_get_constraintdef(oid) like '%cap_reroute%') then
+                   and pg_get_constraintdef(oid) like '%''llm''%') then
     alter table public.products drop constraint if exists products_category_source_check;
     alter table public.products add constraint products_category_source_check
-      check (category_source in ('off_tag', 'name_rule', 'manual', 'cap_reroute', 'none'));
+      check (category_source in ('off_tag', 'name_rule', 'manual', 'cap_reroute', 'llm', 'none'));
   end if;
 end
 $$;

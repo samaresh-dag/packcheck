@@ -321,6 +321,103 @@ flowchart LR
    - **Needs approval at build time:** the `llm_category_labels` seed, plus `category_source` and override schema changes.
 5. **Read nutrition-label photos and contribute the values to OFF.** M0: 989 India products missing protein or kcal have an OFF nutrition-label photo (`image_nutrition_url`). Claude reads the table from the photo in a session. A human checks each value against the photo. The values are submitted **to OFF**, not stored in our DB, so they reach PackCheck through the normal daily CSV with no special provenance.
    - **Before building:** check OFF's rules for automated or bulk edits.
+6. **Label check (M7d): verify every product's numbers once, against its label photo.** Designed in §12.1 (user call, 8 Dec 2026: "a sustainable solution … accuracy matters, the goal is global"). It supersedes item 5: the photo reader both checks complete products and fills in incomplete ones.
+
+### 12.1 Label check (M7d)
+
+**Why.** OFF's numbers are typed in by volunteers, so some are wrong in ways that pass every physics rule. User report: AS-IT-IS "Protein powder" (`8904221699291`) shows 93.3 g protein/100 g. OFF holds 28 g per 30 g serving, so the serving size or the protein figure is wrong. Protein + carbs + fat = 101.7 g, which squeaks under the mass-balance rule's +5 g rounding margin. Per-shelf caps ("no protein powder above 88 g") fix one symptom on one shelf and don't scale to a global catalogue. The fix has to be **per product, per value, with evidence**.
+
+**Ground truth = the photo of the printed label.** Measured on 7 Dec 2026 (snapshot `india_raw_2026-12-07`, family representatives):
+
+| Products | Count | With an OFF nutrition-label photo |
+|---|---|---|
+| Ranked (on a shelf, complete) | 6,671 | 4,529 (68%) |
+| Complete, on "Other" | 3,664 | 2,141 (58%) |
+| Incomplete | 14,666 | 954 (6.5%) |
+
+```mermaid
+flowchart TD
+  G["Gold product<br/>(values_hash = hash of its 8 label values)"] --> T0["T0 physics rules (§6.2)<br/>daily, deterministic"]
+  T0 --> T1["T1 odd-for-its-shelf score<br/>robust z (median / MAD) per shelf per nutrient<br/>daily, deterministic → orders the queue, never a verdict"]
+  T1 --> Q{"verdict in label_checks<br/>for this code + values_hash?"}
+  Q -->|"yes"| U["use it"]
+  Q -->|"no (new product or OFF changed a value)"| QU["queue (Data Health page)<br/>ranked as today until checked"]
+  QU --> S["labelling session (Claude Code)"]
+  S -->|"has a nutrition photo"| T2["T2 read the photo<br/>reader A: Claude · reader B: Robotoff nutrient_extraction"]
+  S -->|"no photo"| T3["T3 plausibility from product knowledge<br/>can say 'suspect', never changes a number"]
+  T2 --> V["verdict + evidence → label_checks seed<br/>(git diff, human-reviewed)"]
+  T3 --> V
+  V --> U
+  V -->|"corrected values"| OFF["sent back to OFF<br/>(Robotoff annotation or product edit)"]
+```
+
+**Tiers.**
+
+| Tier | Runs | Input | Can do | Cost |
+|---|---|---|---|---|
+| T0 physics | every run | the row | quarantine (exists, §6.2) | free |
+| T1 shelf outlier | every run | the shelf's distribution | rank the check queue (most suspicious first) | free |
+| T2 photo | once per product version | OFF nutrition photo | confirm, or correct with evidence | session quota |
+| T3 knowledge | once per product version, only without a photo | name, brand, shelf, values | mark suspect, with a reason | session quota |
+
+T1 never removes a product on its own. Protein chips (40 g), soya crunchies (50 g) and high-protein atta (46 g) are real products that sit far above their shelf's median, so a statistical rule alone would hide true data. T1 only decides what gets checked first.
+
+**Verdicts (one per product version).**
+
+| Verdict | When | Effect in Gold / on the site (ranking policy 1a, user call) |
+|---|---|---|
+| `confirmed` | the photo matches OFF on every readable core value, within label tolerance | ranked; ✓ "checked against the label photo" with the date |
+| `corrected` | the photo disagrees and the correction is trusted (rules below) | **corrected values used** (`data_source = 'label_photo'`), ranked, "corrected from the label photo" with a link to the photo; the values go back to OFF (policy 2a, user call) |
+| `mismatch_unresolved` | the photo disagrees but the correction isn't trusted (readers disagree, photo older than OFF's values, a value unreadable) | **not ranked**, reason shown; OFF's values are kept and the product is queued for a human |
+| `suspect` | T3 without a photo: the values don't fit this product | **not ranked**, the reason shown ("93 g protein is above what a whey powder can hold") |
+| `plausible` | T3 without a photo: nothing contradicts the values | ranked as today, without the ✓ |
+| `unreadable` | a photo exists but no table can be read from it (blurry, wrong image) | treated as no photo → T3 |
+
+**When a correction is trusted** (auto-accepted into the seed; anything else is `mismatch_unresolved` for a human):
+1. Two independent readers agree on the corrected value within tolerance: Claude (model chosen by the pilot) **and** Robotoff's `nutrient_extraction` insight for the same image. Without a Robotoff insight, a human confirms against the photo.
+2. The corrected row passes every T0 rule. Corrections are applied in Silver **before** quarantine, so every rule runs on them (tested).
+3. The photo is not older than OFF's current values. Otherwise the label may simply have changed (a new recipe), and the photo is the stale one.
+4. The basis is explicit: the reader reports whether the column is per 100 g, per serving or per 100 ml, plus the serving size, and per-serving values are converted. Per-serving values in a per-100 g field is the commonest error class (§6, `implausible_energy_density`).
+
+**Tolerance** follows label-rounding practice, not exact equality: protein, carbs, fat, sugars and fibre within max(0.5 g, 3%); sodium within max(10 mg, 5%); energy within max(2 kcal, 3%). The numbers are confirmed on the golden set before the first session.
+
+**Once per product version.** `label_checks` is keyed by `(code, values_hash)`. `values_hash` covers the 8 label values as OFF has them (kcal, protein, carbs, sugars, fat, sat fat, fibre, sodium) plus the serving size. While OFF's values stay the same, the verdict stands and the product costs zero further checks. When OFF changes a value, the hash changes, the old verdict stops applying (tested: a stale verdict can never correct new numbers), and the product re-enters the queue. Daily new or changed products are a small delta, so after the one-time backlog this is a short periodic session.
+
+**Seeds.**
+- `transform/seeds/label_checks.csv`: `code, values_hash, verdict, method (photo | knowledge), photo_id, photo_uploaded_at, basis, serving_g, kcal_100g, protein_100g, carbs_100g, sugars_100g, fat_100g, sat_fat_100g, fiber_100g, sodium_mg_100g` (corrected values, NULL unless `corrected`), `robotoff_agrees, reason, reader_model, checked_at, reviewed_by (auto | human), contributed_at`. ~10k rows × ~25 columns ≈ 2–3 MB, reviewed as a git diff.
+- `transform/seeds/llm_category_labels.csv`: produced in **the same session pass** (one look per product: shelf for products on "Other" or a family catch-all, protein source for powders without one; `category_source = 'llm'`, approved 8 Dec 2026).
+
+**Contributing to OFF (policy 2a).** We use corrections at once and also send them upstream, so every app built on OFF benefits.
+- Preferred route: where Robotoff already proposed the value, vote on its insight (`POST /insights/annotate`, a registered account's vote applies directly). This is OFF's own human-in-the-loop path.
+- Otherwise: an edit through OFF's product API with an edit comment citing the photo.
+- Only `corrected` rows reviewed by a human or agreed by both readers are sent. Each is logged (`contributed_at`). A dry run is the default.
+- **Before the first edit:** read OFF's rules for automated and bulk edits (the wiki pages returned a bot challenge to automated fetching on 8 Dec 2026, so a human reads them), use the user's own OFF account, and get the user's sign-off.
+
+**Measured, not assumed (golden set first).** Before any verdict reaches the site, `transform/seeds/label_check_golden.csv` holds ≥ 100 products whose label photos the user transcribes by hand, **blind** (OFF's values hidden). At least 20 are known-wrong, found by T1 and the podium audit. It measures:
+- each reader's per-value accuracy;
+- mismatch detection precision and recall;
+- T3's false-suspect rate on products known to be right.
+
+The pilot also picks the model (Haiku vs Sonnet) on accuracy per quota used. As with the category golden set, labels used to tune prompts become `dev`, and only `holdout` counts toward the gate.
+
+**Schema changes (approve at build time):**
+- `products.label_check` (verdict) and `products.label_checked_at`;
+- `shelf_ranking` excludes `mismatch_unresolved` and `suspect`, as it already does `implausible_energy_density`;
+- the Gold dataset contract becomes 1.2.0 (new columns, `data_source` gains `label_photo`).
+
+**Cost.** India runs in Claude Code sessions (subscription quota) plus Robotoff's free public API, called politely (~1 request/s, generic User-Agent), so the cost stays zero.
+
+**Scale path (global).** Millions of products don't fit in sessions:
+- **Readers:** the Batch API (paid, needs approval) plus Robotoff alone wherever it has insights.
+- **Storage:** `label_checks` moves from a seed to a warehouse table.
+- **Volume:** the `(code, values_hash)` key keeps the steady-state work proportional to OFF's daily changes, not to the catalogue.
+- **Order:** T1 sends the most suspicious products first, so a fixed budget buys the most accuracy.
+
+**Not verified yet:**
+- whether Robotoff's nutrient insights are auto-applied or human-validated (docs: insights "can either be applied automatically or require a human annotation"; assumed human until checked);
+- OFF's photo upload timestamp field for rule 3;
+- OFF's bot-edit rules.
+
 
 ## 13. Licensing
 
@@ -423,3 +520,7 @@ OFF data is **ODbL**: attribution is required, and a public derived database mus
 | Fat vs energy (M6 review) | Quarantine `fat_exceeds_energy` when 9 × fat > 1.15 × kcal + 10, the protein rule's twin | A warning that makes fat unknown and keeps the row | Fat carries 9 kcal per gram, so Sprite at 9.8 g fat and 40 kcal, sauces at 23 g fat and 104 kcal, or corn flakes at 86.9 g fat and 378 kcal are self-contradictory, and either number could be the wrong one, so no value on the label can be trusted (unlike the fibre case, where the bad number is known). Same tolerance as protein (15% + 10 kcal) so real labels with rounding pass. Real data: 30 products quarantined, 21 of them shown on a shelf before. Cost: they disappear from search until fixed on OFF, like every other quarantined label. |
 | Publish the Gold dataset (M7a) | After every **published** run, `pipeline/publish_gold.py` exports the Gold rows that went live as Parquet (zstd, typed lists) + gzipped CSV (lists joined with `\|`) + a manifest (rows, sha256 per file, schema version, contract fingerprint, run id, git sha, OFF export sha256) + a generated data dictionary; `scripts/gold_release.sh` uploads them to GitHub Releases: monthly `gold-YYYY-MM` (dated files) and `gold-latest` (fixed names, a stable link) | Kaggle / Hugging Face; export from Postgres; publish on every run | GitHub Releases is free, needs no new account or secret (the Bronze archive already uses it), and keeps data next to the code that made it; Kaggle or Hugging Face can mirror `gold-latest` later. Exporting from the DuckDB warehouse after the publish commits means the files are exactly the staged rows that passed every gate, with no extra load on Supabase. Only `published` runs release, so a failed audit can't leak and an unchanged-export skip doesn't re-upload. The column list is a **versioned contract** (semver; a fingerprint per version is tested, and every Gold column must be published or declared internal), because downstream code breaks on renames. Files are byte-identical for the same input (one thread, ordered by barcode, no timestamps), so re-runs are no-ops in content. Unlike immutable Bronze, Gold assets are replaced on re-run: Gold is derived, and newer code legitimately re-derives a day. Licence: ODbL share-alike with OFF attribution in every release, as OFF's licence requires. **M7a review:** the CSV wrote timestamps in the host's time zone (a Mac in IST and CI in UTC made different bytes): the export now pins UTC and a test exports under `TZ=Asia/Kolkata`; a truncated manifest used to verify nothing (a bash process substitution hides its failure) and upload anyway: the script now captures and checks it, releases exactly one export (publish_gold clears older ones, so a stale local file can't become `gold-latest`), and uploads each manifest after its files. Recovery: a release that fails after the data went live is not retried by the next unchanged-export day; re-run etl with `snapshot` = the live snapshot's file (same date passes `snapshot_not_older`), which republishes identical data and releases it. Real data: 26,241 rows, 1.9 MB Parquet, 2.1 MB CSV, 110 MB peak RSS. Cost: shelf ranks aren't in the files (Postgres computes them; duplicating that ORDER BY would create a second definition), and a released file can't be fixed silently: corrections ship as a new run. |
 | Installable app (M6b) | A PWA: web app manifest + a hand-written service worker (`web/src/sw.js`, file list generated by a 40-line Vite plugin in `vite.config.js`); icons rendered from the logo with the Playwright Chromium already in devDependencies | `vite-plugin-pwa` / Workbox; a native or Capacitor app; Play Store (TWA) or App Store listings | Zero cost and no new dependency: the store routes add yearly or one-time developer fees and native builds, and Workbox brings a large generated runtime for what is ~70 lines here. **Caching rules:** the app shell of one build is cached atomically at install, so an offline page can never reference a chunk that isn't cached; pages are network-first with a 3 s timeout (a deploy shows at once, a slow line still opens); hashed assets cache-first; Supabase data is another origin and is **never** touched, so data is always live and an offline view says so instead of showing stale numbers. Updates follow the default lifecycle (no `skipWaiting`): a tab open during a deploy keeps the chunks it was built with. Found while testing: the preview server's `Vary: Origin` made every offline lookup miss (fixed with `ignoreVary`, safe for content-hashed files), and supabase-js retries a failed read 1 + 2 + 4 s, so an offline user waited ~7 s: `offlineFastFetch` fails at once when `navigator.onLine === false` (an abort is the one error it never retries). The worker registers after `load` so caching the ~300 KB shell never competes with a first visit. **M6b review fixes:** the version now hashes the public files' bytes too (a new icon alone left `sw.js` identical, so installed apps never saw it); a real `404.html` stops Cloudflare Pages answering a missing file with the home page and a 200, and the worker refuses to cache HTML under a script's name or a redirected/failed response, checking every precache response before storing any (install is all-or-nothing); a browser test now runs a real two-build deploy (an open tab keeps loading its own chunks, the new worker waits, and once the tab closes only build 2's caches remain) plus Chrome's own installability check (no errors); the iPhone tip skips in-app browsers (LinkedIn, Instagram, Facebook) and covers iPad and Chrome on iPhone. Lighthouse after the fixes, this machine: Home 94–100, About 93–98, shelf and product 100, Accessibility 100 everywhere. Cost: Apple lets no website install itself, so iPhone gets the same "Install app" button opening a 3-step picture guide to Share → Add to Home Screen (user call: that phrase alone is jargon), and the barcode decoder (~990 KB) is cached only after a first online scan. |
+| Wrong OFF numbers (M7d design, user call) | Check every product's values once against its label photo (§12.1), keyed by `(code, values_hash)` | Per-shelf ceilings ("no protein powder above 88 g") | Ceilings patch one symptom on one shelf: real outliers (40 g protein chips) look the same as typos, and a global catalogue can't be tuned shelf by shelf. A per-product verdict with the photo as evidence scales, and the hash means each label version costs one check, ever. Cost: a one-time backlog of ~6.7k photos in sessions; 32% of ranked products have no photo and can only be marked suspect. |
+| Two readers for a correction (M7d design) | A value is auto-corrected only when Claude and Robotoff's `nutrient_extraction` agree; otherwise a human decides | One LLM read | One model's misread would silently become "the truth" on the site and in OFF. Robotoff is an independent model (LayoutLMv3 + OCR), free and run by OFF itself. Cost: corrections without a Robotoff insight wait for a human. |
+| Ranking policy for checks (M7d, user call 1a) | Rank everything that passes; `suspect` and `mismatch_unresolved` leave the ranking with the reason shown; checked products get a ✓ | Rank only photo-confirmed products | Strict mode would shrink shelves to ~68% and punish products for OFF lacking a photo, not for being wrong. Cost: unchecked products still rank until the backlog is done. |
+| Where corrections live (M7d, user call 2a) | Reviewed `label_checks` seed used at once (`data_source = 'label_photo'`) **and** sent upstream to OFF | Contribute to OFF only, wait for the daily export | Fixes reach users the same day, and the git diff is the review record. Upstream still gets them (ODbL spirit, every OFF app benefits). Cost: two copies of a fix until OFF absorbs it; the `values_hash` key retires ours automatically once OFF's values change. |
