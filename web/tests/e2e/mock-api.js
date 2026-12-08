@@ -37,7 +37,8 @@ export const PRODUCTS = [
   { ...base, code: '0012345678905', name: '<img src=x onerror=alert(1)> Masala Noodles', brand: 'Wai Wai',
     aisle: 'Breakfast & Staples', category: 'Noodles', protein_100g: 10, sugars_100g: 2.3,
     sodium_mg_100g: 0, sat_fat_100g: 9.3, kcal_100g: 484, red_flags: ['high_sat_fat'],
-    unknown_flags: ['high_sodium'], dq_warnings: ['implausible_low_sodium'] },
+    unknown_flags: ['high_sodium'], dq_warnings: ['implausible_low_sodium'],
+    category_source: 'llm' }, // no rule placed it; an LLM picked the shelf (M7c badge test)
   { ...base, code: '8901058000017', name: 'Atta Noodles', brand: 'Maggi', aisle: 'Breakfast & Staples',
     category: 'Noodles', protein_100g: 9, sugars_100g: 2, sodium_mg_100g: 900, kcal_100g: 400,
     red_flags: ['high_sodium'], family_id: '8901058000017', family_size: 2 },

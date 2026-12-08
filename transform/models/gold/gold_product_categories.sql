@@ -5,10 +5,15 @@
 --   1. override name rules (applies_to = 'all'): brand/safety knowledge beats OFF tags
 --   2. OFF tag map: highest match_priority wins (unique, so no ties)
 --   3. fallback name rules (applies_to = 'untagged'): only when no tag matched
---   4. 'Other' (category_source = 'none')
+--   4. llm_category_labels seed (M7c): an LLM's pick from the leaf shelves, only while the
+--      name, brand and ingredients still hash to what it saw (input_md5; the same expression as
+--      scripts/llm_shelf_labels.py, tested), so an edited product falls back to 'Other'.
+--      category_source = 'llm'
+--   5. 'Other' (category_source = 'none')
 -- Then, only when the winner is a LIQUID category ("form beats category"):
 --   a. a form-redirect tag (it's the powder, not the drink) -> redirect_category
---   b. kcal above the category's cap -> best SOLID name rule, else 'Other', + dq_warning
+--   b. kcal above the category's cap -> best SOLID name rule, else a SOLID llm label, else
+--      'Other', + dq_warning
 -- (a before b: the redirect tag says what the product is; the cap only says what it isn't.)
 -- Finally, a FAT cap ("form beats category" for solids): fried dal namkeen carries the same OFF
 -- tags as raw dal (en:pulses) but has ~30 g fat vs ~1 g, so ranking it against raw lentils
@@ -18,7 +23,8 @@
 -- biscuit rule, but no biscuit has ~70 g protein. Above max_protein_100g -> protein_cap_category.
 
 with products as (
-    select code, name_text, category_tags, kcal_100g, fat_100g, protein_100g from {{ ref('silver_products') }}
+    select code, name_text, brand, ingredients_text, category_tags, kcal_100g, fat_100g, protein_100g
+    from {{ ref('silver_products') }}
 ),
 
 categories as (
@@ -52,6 +58,14 @@ fallback_rule as (
     from rule_hits where applies_to = 'untagged' group by code
 ),
 
+llm_label as (
+    select l.code, l.category
+    from {{ ref('llm_category_labels') }} as l
+    inner join products as s on l.code = s.code
+    where l.category <> 'Other'
+        and l.input_md5 = md5(s.name_text || '|' || coalesce(s.brand, '') || '|' || coalesce(s.ingredients_text, ''))
+),
+
 best_solid_rule as (
     select code, arg_max(category, rule_priority) as category
     from rule_hits where not is_liquid group by code
@@ -71,17 +85,19 @@ first_pick as (
         p.kcal_100g,
         p.fat_100g,
         p.protein_100g,
-        coalesce(o.category, t.category, f.category, 'Other') as category,
+        coalesce(o.category, t.category, f.category, l.category, 'Other') as category,
         case
             when o.category is not null then 'name_rule'
             when t.category is not null then 'off_tag'
             when f.category is not null then 'name_rule'
+            when l.category is not null then 'llm'
             else 'none'
         end as category_source
     from products as p
     left join override_rule as o on p.code = o.code
     left join tag_match as t on p.code = t.code
     left join fallback_rule as f on p.code = f.code
+    left join llm_label as l on p.code = l.code
 ),
 
 after_liquid as (
@@ -91,13 +107,18 @@ select
     fp.protein_100g,
     case
         when c.is_liquid and r.category is not null then r.category
-        when c.is_liquid and fp.kcal_100g > c.max_kcal_100g then coalesce(s.category, 'Other')
+        when c.is_liquid and fp.kcal_100g > c.max_kcal_100g
+            then coalesce(s.category, ls.category, 'Other')
         else fp.category
     end as category,
     case
         when c.is_liquid and r.category is not null then 'off_tag'
         when c.is_liquid and fp.kcal_100g > c.max_kcal_100g
-            then case when s.category is not null then 'name_rule' else 'none' end
+            then case
+                when s.category is not null then 'name_rule'
+                when ls.category is not null then 'llm'
+                else 'none'
+            end
         else fp.category_source
     end as category_source,
     coalesce(c.is_liquid and r.category is null and fp.kcal_100g > c.max_kcal_100g, false)
@@ -106,6 +127,12 @@ from first_pick as fp
 inner join categories as c on fp.category = c.category
 left join form_redirect as r on fp.code = r.code
 left join best_solid_rule as s on fp.code = s.code
+-- a tag or rule's liquid pick failed the kcal cap and no solid rule matches: an LLM label for a SOLID
+-- shelf may still place it (Rol-a-Cola is a candy, not a cola). A liquid LLM pick can't, so a
+-- 463 kcal "Red Bull" stays on Other.
+left join llm_label as ls
+    on fp.code = ls.code
+    and ls.category in (select category from categories where not is_liquid)
 ),
 
 after_fat as (

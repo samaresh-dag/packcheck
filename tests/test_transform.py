@@ -7,6 +7,7 @@ has a row whose expected outcome is written here by hand, not computed by the SQ
 
 from __future__ import annotations
 
+import csv
 import os
 import subprocess
 from pathlib import Path
@@ -654,11 +655,82 @@ SCENARIOS: dict[str, dict[str, str]] = {
     },
 }
 IDS = {name: code(i) for i, name in enumerate(SCENARIOS)}
+KATAK_BATAK_INGREDIENTS = (
+    "Peanut (52%), Wheat Flour (Atta), Corn Starch, Edible Vegetable Oil (Palmolein, Rice Bran), "
+    "Sugar, Maltodextrin, Edible Common Salt, Chilli Powder (2.0%), Black Salt, Dehydrated "
+    "Vegetable Powder (Garlic, Onion, Lemon (0.4%)), Hydrolyzed Vegetable Protein (Soya), Acidity "
+    "Regulator (INS 330), Flavour Enhancer (INS 627, INS 631), Yeast Extract, Oregano, Natural & "
+    "Nature Identical Flavouring Substances (Chilli, Lemon), Paprika Extract (INS 160C)"
+)
+RED_BULL_INGREDIENTS = (
+    "Water, Sucrose, Glucose, Acidifier (Citric Acid), Carbon Dioxide, Taurine (0.4%), Acidity "
+    "Regulators (Sodium Bicarbonate, Magnesium Carbonate), Flavourings, Colours (Caramel, "
+    "Riboflavin), Caffeine (0.03%), Vitamins (Niacin, Pantothenic Acid, B6, B12)."
+)
 # Barcode edge cases, keyed by the raw code they need.
 BARCODE_ROWS = {
     "bad_check_digit": ("8900000009990", COMPLETE),
     "long_barcode": ("8900000000000123", COMPLETE),
     "missing_barcode": ("n/a", COMPLETE),
+    # M7c LLM shelf labels. These rows depend on REAL rows of transform/seeds/llm_category_labels.csv:
+    # each label's input_md5 was computed from Silver's name_text (lowercased product + generic
+    # name), brand and ingredients_text, so the fields below must match that data exactly. If a
+    # relabel changes one of these codes, update the row here.
+    "llm_shelved": (
+        "8906010502164",
+        {
+            **DENSE,
+            "product_name": "Katak Batak - Chilli Lemon",
+            "brands": "Balaji Wafers",
+            "ingredients_text": KATAK_BATAK_INGREDIENTS,
+        },
+    ),
+    # same barcode, new name: the label was made for "good day (chocochip)"
+    "llm_renamed": (
+        "8901063004092",
+        {**DENSE, "product_name": "Good Day Zing", "brands": "Britannia"},
+    ),
+    # same name and brand, edited ingredients: the label no longer matches what the LLM saw
+    "llm_ingredients_changed": (
+        "8906035641350",
+        {
+            **DENSE,
+            "product_name": "Kangla Bujiya",
+            "brands": "Kangla food products",
+            "ingredients_text": "Besan, Salt, Mirchi, Garlic, Edible Oil",
+        },
+    ),
+    # labelled Sweets, but OFF now tags it: a tag always beats the LLM
+    "llm_tag_wins": (
+        "8904004405712",
+        {
+            **DENSE,
+            "product_name": "Haldiram's Rasagulla",
+            "brands": "Haldiram's",
+            "ingredients_text": "Refined Sugar, Water, Milk Solids (Chhana) & Rose Water.",
+            "categories_tags": "en:dry-biscuits",
+        },
+    ),
+    "llm_after_liquid_cap": (
+        "8901719117060",
+        {
+            "energy-kcal_100g": "385",
+            "proteins_100g": "0",
+            "product_name": "Rol a cola",
+            "brands": "Parle",
+        },
+    ),
+    "llm_liquid_blocked": (
+        "90162602",
+        {
+            "energy-kcal_100g": "463",
+            "proteins_100g": "0",
+            "product_name": "Red Bull Energy Drink",
+            "generic_name": "Energy drink",
+            "brands": "Red Bull",
+            "ingredients_text": RED_BULL_INGREDIENTS,
+        },
+    ),
     "dup_old": (
         "8900000009983",
         {**COMPLETE, "product_name": "Older", "last_modified_t": "1600000000"},
@@ -1143,6 +1215,59 @@ def test_manual_override_is_final_and_labelled(warehouse) -> None:
         "SELECT category, category_source FROM gold.gold_products WHERE code = ?", params=[override]
     ).fetchall()
     assert row == [("Soft Drinks", "manual")]
+
+
+def shelf(wh: duckdb.DuckDBPyConnection, barcode: str) -> tuple[str, str]:
+    rows = wh.sql(
+        "SELECT category, category_source FROM gold.gold_products WHERE code = ?", params=[barcode]
+    ).fetchall()
+    assert len(rows) == 1, barcode
+    return rows[0]
+
+
+@pytest.mark.parametrize(
+    ("scenario", "expected"),
+    [
+        # no tag or rule places it: the LLM's shelf, labelled as such
+        ("llm_shelved", ("Namkeen", "llm")),
+        # OFF renamed the product since it was labelled: the label no longer applies
+        ("llm_renamed", ("Other", "none")),
+        # same name and brand, edited ingredients: the LLM never saw this evidence
+        ("llm_ingredients_changed", ("Other", "none")),
+        # OFF tagged it since: a tag beats an LLM label
+        ("llm_tag_wins", ("Everyday Biscuits", "off_tag")),
+        # the 'cola' rule's liquid pick fails the kcal cap; the LLM's SOLID shelf may place it
+        ("llm_after_liquid_cap", ("Sweets", "llm")),
+        # a LIQUID LLM pick can't rescue a 463 kcal "energy drink": still a data error
+        ("llm_liquid_blocked", ("Other", "none")),
+    ],
+)
+def test_llm_shelf_label(warehouse, scenario: str, expected: tuple[str, str]) -> None:
+    assert shelf(warehouse, BARCODE_ROWS[scenario][0]) == expected
+
+
+def test_llm_scenarios_have_a_seed_row() -> None:
+    """The 'falls back' scenarios only prove something if a label exists for the code."""
+    with (ROOT / "transform" / "seeds" / "llm_category_labels.csv").open() as f:
+        seeded = {r["code"]: r["category"] for r in csv.DictReader(f)}
+    for scenario in (
+        "llm_renamed",
+        "llm_ingredients_changed",
+        "llm_tag_wins",
+        "llm_liquid_blocked",
+    ):
+        assert seeded.get(BARCODE_ROWS[scenario][0], "Other") != "Other", scenario
+
+
+@pytest.mark.parametrize("scenario", ["llm_after_liquid_cap", "llm_liquid_blocked"])
+def test_llm_cap_reroute_is_still_flagged(warehouse, scenario: str) -> None:
+    """An LLM label that rescues a cap reroute doesn't hide the data warning."""
+    (warnings, rerouted) = warehouse.sql(
+        "SELECT g.dq_warnings, c.rerouted_above_liquid_cap FROM gold.gold_products AS g "
+        "JOIN gold.gold_product_categories AS c USING (code) WHERE g.code = ?",
+        params=[BARCODE_ROWS[scenario][0]],
+    ).fetchone()
+    assert "liquid_kcal_above_cap" in warnings and rerouted
 
 
 def test_too_little_energy_for_the_shelf_makes_the_whole_label_untrusted(warehouse) -> None:

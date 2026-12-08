@@ -307,6 +307,37 @@ seeds:
       - name: reason
         data_tests: [not_null]
 
+  - name: llm_category_labels
+    description: >
+      M7c: a shelf picked by an LLM (closed list of leaf shelves) for complete products no tag or
+      name rule places (category_source 'none'). Applied after tags and rules, before caps, so
+      every liquid/fat/protein cap and refine rule still checks it; category_source = 'llm'.
+      Valid only while the evidence it was made from is unchanged (input_md5 = md5 of Silver
+      name_text, brand and ingredients_text): an edited product drops back to 'Other' and the
+      queue. 'Other' rows record "looked at, no
+      shelf fits". Built by scripts/llm_shelf_labels.py; reviewed as a git diff.
+    config:
+      column_types:
+        code: varchar
+        category: varchar
+        input_md5: varchar
+        labelled_by: varchar
+        label_version: varchar
+    columns:
+      - name: code
+        data_tests: [unique, not_null]
+      - name: category
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+      - name: input_md5
+        data_tests: [not_null]
+      - name: labelled_by
+        data_tests: [not_null]
+
   - name: golden_categories
     description: >
       Evaluation set, not reference data: real products with a category labelled BLIND
