@@ -19,3 +19,6 @@ code,same_as,reason
 80177173,3017620425035,Top-20 audit 10 Dec 2026: Nutella: same name and label (EAN-8 and EAN-13)
 1905228600140,0105228600140,"Top-20 audit 10 Dec 2026: Sticksy Orange Sorbet: same name and label; brand typed ""Sricksy"""
 8904043501017,8904043500263,Top-20 audit 10 Dec 2026: Baker's Loaf High Protein Bread: same name and label; brand lists differ in order
+8906005713520,8906005611352,Rusks shelf review 10 Dec 2026: Lite Bite Mini Toast: same name and label; OFF's brand field holds the maker's address
+8901063325760,8901063325609,Rusks shelf review 10 Dec 2026: Britannia Toastea Premium Bake Rusk: same label; the name is typed two ways
+8906017861318,8906017861769,"Rusks shelf review 10 Dec 2026: Bisk Farm Ruskit: one product, two label versions (420 and 430 kcal); one barcode has no brand"

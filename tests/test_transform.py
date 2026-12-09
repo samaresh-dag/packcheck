@@ -512,6 +512,9 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "categories_tags": "en:puffed-salty-snacks",
     },
     "cheese_momo": {**COMPLETE, "product_name": "Chicken Cheese Momo"},
+    "cake_rusk": {**DENSE, "product_name": "Eggless Cake Rusk"},
+    "milk_toast": {**DENSE, "product_name": "Chakote Milk Toast", "categories_tags": "en:breads"},
+    "toast_cereal": {**DENSE, "product_name": "Cinnamon Toast Crunch Cereal"},
     # a name that is only the brand, same label on two barcodes (Sprite, Nutella)
     "bare_name_a": {**JAM_LABEL, "brands": "Jamco", "product_name": "Jamco"},
     "bare_name_b": {**JAM_LABEL, "brands": "JAMCO", "product_name": "JAMCO"},
@@ -1236,10 +1239,13 @@ def test_name_spacing_does_not_split_a_product(warehouse, x: str, y: str) -> Non
         ("ice_cream_soda", "Soft Drinks"),
         ("paneer_soda", "Soft Drinks"),
         ("ice_candy", "Ice Cream & Frozen Desserts"),
-        ("rusk_tagged_bread", "Biscuits"),  # every rusk on one shelf, whatever OFF tags it
+        ("rusk_tagged_bread", "Rusks"),  # user call: rusks are their own shelf, whatever OFF tags
         ("choco_pie", "Cakes & Bakery"),
         ("taka_tak_tagged_puffs", "Chips & Nachos"),  # user call
         ("cheese_momo", "Ready-to-Eat & Instant Mixes"),
+        ("cake_rusk", "Rusks"),
+        ("milk_toast", "Rusks"),  # Indian "toast" is a rusk
+        ("toast_cereal", "Breakfast Cereals"),
     ],
 )
 def test_top_20_audit_classes(warehouse, scenario: str, shelf: str) -> None:

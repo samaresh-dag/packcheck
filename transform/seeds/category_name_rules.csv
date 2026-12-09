@@ -68,6 +68,6 @@ ready_meal,Ready-to-Eat & Instant Mixes,untagged,\b(ready to eat|instant mix|dal
 sauce,Sauces & Ketchup,untagged,\b(ketchup|sauce|chutney|mayonnaise|mayo|dip|pichk\w*)\b,pasta|noodles,28
 soft_drink,Soft Drinks,untagged,\b(soft drinks?|cold drinks?|soda|cola|energy drinks?|fizz|sparkling|carbonated|tonic water|ginger ale|lemonade|limonata|kombucha|thums up|sprite|fanta|limca|mirinda|pepsi|7 ?up|mountain dew|red bull|sting|monster|bovonto|campa)\b,powder|concentrate mix|glucon|baking|bicarbonate|cooking soda|candy|toffee|chips|cake|biscuit,21
 juice_drink,Juices,untagged,\b(juices?|nimbu pani|sharbat|aam panna|jaljeera|coconut water|maaza|frooti|slice|tropicana|minute maid)\b,powder|concentrate mix|glucon|baking|bicarbonate|soda|fizz|sparkling|carbonated|\bcola\b|kombucha|jelly|pizza|sandwich|spread|bread|cake|cheese|moisturi|cream|lotion|serum|shampoo|syrup|squash|concentrate,20
-rusk,Biscuits & Cookies,all,\brusks?\b,cake|ice\s*cream,54
+rusk,Biscuits & Cookies,all,\b(rusk(s|y|it)?|toasts?)\b,ice\s*cream|cereal|crunch|french|garlic|toaster|toasted\s+(almonds?|coconut|muesli|oats?|nuts?|seeds?),54
 chips_brand,Namkeen & Chips,all,"\b(taka\s*-?\s*tak|pringles|uncle\s*chipps)\b",,56
 chocolate_brand,Chocolates,untagged,"\b(silk|temptations|exotic\s+dark|munch\s+(nuts|max)|^munch$|bournville|fruit\s*(and|&|n)\s*nut\s+chocolate)\b",tofu|milk\b|biscuit|cookie|wafer roll|ice\s*cream|cake|powder|drink,47

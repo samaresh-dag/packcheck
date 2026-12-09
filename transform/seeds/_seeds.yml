@@ -80,7 +80,7 @@ seeds:
       - name: is_family
         description: >
           M7c: an intermediate shelf that is split into finer ones (Biscuits & Cookies ->
-          Cream Biscuits, Cookies, Biscuits). Tags, name rules and
+          Cream Biscuits, Cookies, Biscuits, Rusks). Tags, name rules and
           caps may still point at it; category_refine_rules then move every product to a child.
           Never published, never a final category (tested).
         data_tests: [not_null]
