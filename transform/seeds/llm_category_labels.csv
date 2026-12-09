@@ -13,7 +13,7 @@ code,category,input_md5,labelled_by,label_version
 0000590009543,Other,ea02316392cd6bd7f11818b1233eedd8,claude-opus-5-5,v1
 00007533,Other,0c0ee8aafce32bee4461735a4edbd4ef,claude-opus-5-5,v1
 00009891,Health Drink Mixes,c647b107f518a3529e2743e04d4a9a99,claude-opus-5-5,v1
-0001203333018,Everyday Biscuits,c000bc1b095740c51e8dd801381bcd72,claude-opus-5-5,v1
+0001203333018,Biscuits,c000bc1b095740c51e8dd801381bcd72,claude-opus-5-5,v1
 00015755,Other,0cdb70f809addfa1a82a13fa59b0aa3e,claude-opus-5-5,v1
 0001719139734,Cookies,5dd384a9ef9dcf08c1e880624143139d,claude-opus-5-5,v1
 00024858,Other,1656c6aa2d85d8865178e98215efc3e6,claude-opus-5-5,v1
@@ -31,7 +31,7 @@ code,category,input_md5,labelled_by,label_version
 0012345678905,Other,24c59db8331513c975c4ac79dc3af701,claude-opus-5-5,v1
 0012345678912,Other,deb8ec068d2f3c959b1f85ca0608f2d0,claude-opus-5-5,v1
 00150502,Other,063f04cb072fe0da55c8062d455136b2,claude-opus-5-5,v1
-00200109,Everyday Biscuits,34701527babf295480205a5206abb692,claude-opus-5-5,v1
+00200109,Biscuits,34701527babf295480205a5206abb692,claude-opus-5-5,v1
 0027917001883,Other,070eab6496ff78e00ca367751b78a25c,claude-opus-5-5,v1
 0031290143009,Chocolates,744f83c066cac710d812cef51a4169aa,claude-opus-5-5,v1
 0035988971028,Flavoured Milk,19d7a458d2c351dc85f16e8b884fe239,claude-opus-5-5,v1
@@ -339,13 +339,13 @@ code,category,input_md5,labelled_by,label_version
 3924754000093,Other,892980c33330aff84f2b0c2ee51a5ef9,claude-opus-5-5,v1
 3940076132779,Breads,69db9ff4f178a45ff91960b1427417d6,claude-opus-5-5,v1
 3948058005752,Other,b6dee32813f0409b14179bd15607e4f4,claude-opus-5-5,v1
-3948063017634,Crackers & Savoury,d4c0b880c5dfc9734fec4dda0f055570,claude-opus-5-5,v1
-3948063028227,Everyday Biscuits,1588db02d38c304f968a921b5000de4f,claude-opus-5-5,v1
+3948063017634,Biscuits,d4c0b880c5dfc9734fec4dda0f055570,claude-opus-5-5,v1
+3948063028227,Biscuits,1588db02d38c304f968a921b5000de4f,claude-opus-5-5,v1
 3948063029460,Cream Biscuits,6cc5a577abfd40a57c3c6fe12f56a614,claude-opus-5-5,v1
 3948063139190,Cream Biscuits,174a43bd585c9d58cb2f0e830b886ef5,claude-opus-5-5,v1
-3948063155619,Everyday Biscuits,5d71c83b077bd8512c3a7d115536dfcd,claude-opus-5-5,v1
+3948063155619,Biscuits,5d71c83b077bd8512c3a7d115536dfcd,claude-opus-5-5,v1
 3948063160293,Cream Biscuits,04417b1cf8c59ea4b0a13f1771c17a45,claude-opus-5-5,v1
-3948063367319,Crackers & Savoury,d5c1ef16be6492d1a41559852e082786,claude-opus-5-5,v1
+3948063367319,Biscuits,d5c1ef16be6492d1a41559852e082786,claude-opus-5-5,v1
 3948262152334,Flavoured Milk,639edf3e41623bbc2c215a3e619c6bfb,claude-opus-5-5,v1
 3948262153201,Flavoured Milk,5c57bb06c58ac1ab1919b3db54f5f362,claude-opus-5-5,v1
 3948725013790,Namkeen,b702ee7f5626645f0e97156936c31c1f,claude-opus-5-5,v1
@@ -377,7 +377,7 @@ code,category,input_md5,labelled_by,label_version
 4901167152068,Flavoured Milk,a9d6323aec8592264b1c631b08717bdb,claude-opus-5-5,v1
 4901260004479,Soft Drinks,4d2c7ab97d648dd722cbe21ea5fbf9bb,claude-opus-5-5,v1
 4901265094147,Cookies,d1691722d8922f7969f0db5f89cb4449,claude-opus-5-5,v1
-4901269412619,Everyday Biscuits,5ae0dadc139777831b0f846e3af46e94,claude-opus-5-5,v1
+4901269412619,Biscuits,5ae0dadc139777831b0f846e3af46e94,claude-opus-5-5,v1
 4901452005666,Noodles,1f66a968035af14da9dea573b5aa8463,claude-opus-5-5,v1
 4902057468917,Pickles,88726dd9303f76906eae88204805c24e,claude-opus-5-5,v1
 4902777219691,Other,12f93edd0e686f1d8b9ce5d29fd6138d,claude-opus-5-5,v1
@@ -692,29 +692,29 @@ code,category,input_md5,labelled_by,label_version
 8901058905571,Chocolates,09e82cde57904f3bf76e6d8433471039,claude-opus-5-5,v1
 8901063004092,Cookies,4450ff5135fb2c2ab742a7a9717b348c,claude-opus-5-5,v1
 8901063004177,Cookies,f680ec6b33874cb5693ef4f4d071feda,claude-opus-5-5,v1
-8901063007826,Crackers & Savoury,cd0d0b8bd91697ef28389bb14ccc56a3,claude-opus-5-5,v1
-8901063012431,Everyday Biscuits,678b72e5e52d50ed617ead70abad2786,claude-opus-5-5,v1
+8901063007826,Biscuits,cd0d0b8bd91697ef28389bb14ccc56a3,claude-opus-5-5,v1
+8901063012431,Biscuits,678b72e5e52d50ed617ead70abad2786,claude-opus-5-5,v1
 8901063012448,Other,277c5744288d42e71ee3499f1a1dffd9,claude-opus-5-5,v1
 8901063012639,Other,61cb8e9e0c19c9177bbf707c2bb510c0,claude-opus-5-5,v1
-8901063012653,Everyday Biscuits,3efc0291795a7901e8d25beb0bc7d24f,claude-opus-5-5,v1
-8901063012738,Everyday Biscuits,9be6dbe3e7b92d0ce356845a107c880e,claude-opus-5-5,v1
-8901063012882,Everyday Biscuits,fef25d2f2e62811b21591a5018655b11,claude-opus-5-5,v1
-8901063014152,Everyday Biscuits,44bf09b0ffd362bdd83ccde363f4548d,claude-opus-5-5,v1
-8901063014206,Everyday Biscuits,aecdbfca4370a864cfda677ff0518ff3,claude-opus-5-5,v1
-8901063014312,Everyday Biscuits,61f151effab5d72499b6068b31459fc5,claude-opus-5-5,v1
-8901063016606,Crackers & Savoury,1a206ace75f1407621e79816e8fc0edb,claude-opus-5-5,v1
-8901063017252,Crackers & Savoury,a297c57ec1a71b62c52a345a4da58f74,claude-opus-5-5,v1
-8901063017504,Crackers & Savoury,ceb9820c32b7f86efee69245abfb4e05,claude-opus-5-5,v1
-8901063017566,Crackers & Savoury,aaeb40342b83fc7ee8ff62cc7b60a224,claude-opus-5-5,v1
-8901063017696,Crackers & Savoury,28c88cb02a40c3cf5198b2e574eeed5c,claude-opus-5-5,v1
-8901063018297,Crackers & Savoury,dfc2c35ffd0b3d9afb15a472a81f08e9,claude-opus-5-5,v1
-8901063018341,Crackers & Savoury,7482bdf4248a76987e300bdfa8987ff1,claude-opus-5-5,v1
-8901063019089,Everyday Biscuits,997956f3d238eeab884a94a5aad59a84,claude-opus-5-5,v1
-8901063019140,Everyday Biscuits,997956f3d238eeab884a94a5aad59a84,claude-opus-5-5,v1
-8901063023956,Everyday Biscuits,bc00e95f672b49e1989d5a19cf1df030,claude-opus-5-5,v1
-8901063025509,Everyday Biscuits,31360fcf791d5c6dfcf0c84ebc0eb313,claude-opus-5-5,v1
-8901063028166,Everyday Biscuits,a7f5e72212feccc182d66e671172f43d,claude-opus-5-5,v1
-8901063028821,Everyday Biscuits,2a92bd3634615447aa17765c4925646e,claude-opus-5-5,v1
+8901063012653,Biscuits,3efc0291795a7901e8d25beb0bc7d24f,claude-opus-5-5,v1
+8901063012738,Biscuits,9be6dbe3e7b92d0ce356845a107c880e,claude-opus-5-5,v1
+8901063012882,Biscuits,fef25d2f2e62811b21591a5018655b11,claude-opus-5-5,v1
+8901063014152,Biscuits,44bf09b0ffd362bdd83ccde363f4548d,claude-opus-5-5,v1
+8901063014206,Biscuits,aecdbfca4370a864cfda677ff0518ff3,claude-opus-5-5,v1
+8901063014312,Biscuits,61f151effab5d72499b6068b31459fc5,claude-opus-5-5,v1
+8901063016606,Biscuits,1a206ace75f1407621e79816e8fc0edb,claude-opus-5-5,v1
+8901063017252,Biscuits,a297c57ec1a71b62c52a345a4da58f74,claude-opus-5-5,v1
+8901063017504,Biscuits,ceb9820c32b7f86efee69245abfb4e05,claude-opus-5-5,v1
+8901063017566,Biscuits,aaeb40342b83fc7ee8ff62cc7b60a224,claude-opus-5-5,v1
+8901063017696,Biscuits,28c88cb02a40c3cf5198b2e574eeed5c,claude-opus-5-5,v1
+8901063018297,Biscuits,dfc2c35ffd0b3d9afb15a472a81f08e9,claude-opus-5-5,v1
+8901063018341,Biscuits,7482bdf4248a76987e300bdfa8987ff1,claude-opus-5-5,v1
+8901063019089,Biscuits,997956f3d238eeab884a94a5aad59a84,claude-opus-5-5,v1
+8901063019140,Biscuits,997956f3d238eeab884a94a5aad59a84,claude-opus-5-5,v1
+8901063023956,Biscuits,bc00e95f672b49e1989d5a19cf1df030,claude-opus-5-5,v1
+8901063025509,Biscuits,31360fcf791d5c6dfcf0c84ebc0eb313,claude-opus-5-5,v1
+8901063028166,Biscuits,a7f5e72212feccc182d66e671172f43d,claude-opus-5-5,v1
+8901063028821,Biscuits,2a92bd3634615447aa17765c4925646e,claude-opus-5-5,v1
 8901063029163,Cream Biscuits,c47378b6c9f5c3f273b1d4d7ff8e30d8,claude-opus-5-5,v1
 8901063029170,Cream Biscuits,0fca81af29eb1eb1deae9950a60a1f74,claude-opus-5-5,v1
 8901063031807,Cream Biscuits,b57ac4e6a298951f145a04dca3810598,claude-opus-5-5,v1
@@ -729,29 +729,29 @@ code,category,input_md5,labelled_by,label_version
 8901063092785,Other,f90fc1fc83324b927927664314116763,claude-opus-5-5,v1
 8901063093713,Cookies,85050efc416d3bc09bf25e842d63ee3b,claude-opus-5-5,v1
 8901063094154,Cookies,09eff88928b9fcbded35b50b3ba9e5d0,claude-opus-5-5,v1
-8901063138131,Everyday Biscuits,ed15ac0662edd4ea7a6a23a955bda024,claude-opus-5-5,v1
+8901063138131,Biscuits,ed15ac0662edd4ea7a6a23a955bda024,claude-opus-5-5,v1
 8901063139343,Cream Biscuits,501bf0d5c662a1e0e36f402fa92f6df9,claude-opus-5-5,v1
 8901063139350,Cream Biscuits,10888a62951d70cc2a556fa64fe4e484,claude-opus-5-5,v1
 8901063146334,Flavoured Milk,f712c16375614edf655aa5d3396a7966,claude-opus-5-5,v1
-8901063155572,Everyday Biscuits,dd73166b4c394880d8f2aaab6e1c0b19,claude-opus-5-5,v1
+8901063155572,Biscuits,dd73166b4c394880d8f2aaab6e1c0b19,claude-opus-5-5,v1
 8901063160088,Cream Biscuits,c42fc91b8586b60ee316ef9be8ae79ce,claude-opus-5-5,v1
 8901063161429,Cream Biscuits,3afb2e6ddb87b695d71903fccc7e5374,claude-opus-5-5,v1
-8901063162303,Everyday Biscuits,2b4cf45065453d8c4af0b23ab8a114d0,claude-opus-5-5,v1
-8901063162327,Everyday Biscuits,4586b05f333b123251014ace6813c98e,claude-opus-5-5,v1
-8901063162501,Everyday Biscuits,65fed6f80ac2110fb9a1aaf79c375da1,claude-opus-5-5,v1
-8901063162976,Everyday Biscuits,6b316eba025d8413d47096b9dc833870,claude-opus-5-5,v1
-8901063325074,Everyday Biscuits,8c4e0b66ae6e50a67e968464cbd084e1,claude-opus-5-5,v1
-8901063325463,Everyday Biscuits,6ceadcd5541ca3a984ed636d39695d69,claude-opus-5-5,v1
-8901063325616,Everyday Biscuits,5545e2cdb3f7400d3759396f2248d30f,claude-opus-5-5,v1
+8901063162303,Biscuits,2b4cf45065453d8c4af0b23ab8a114d0,claude-opus-5-5,v1
+8901063162327,Biscuits,4586b05f333b123251014ace6813c98e,claude-opus-5-5,v1
+8901063162501,Biscuits,65fed6f80ac2110fb9a1aaf79c375da1,claude-opus-5-5,v1
+8901063162976,Biscuits,6b316eba025d8413d47096b9dc833870,claude-opus-5-5,v1
+8901063325074,Biscuits,8c4e0b66ae6e50a67e968464cbd084e1,claude-opus-5-5,v1
+8901063325463,Biscuits,6ceadcd5541ca3a984ed636d39695d69,claude-opus-5-5,v1
+8901063325616,Biscuits,5545e2cdb3f7400d3759396f2248d30f,claude-opus-5-5,v1
 8901063337718,Breads,bcd34a93d35c810699cbca64eb35317c,claude-opus-5-5,v1
 8901063363281,Cakes & Bakery,b7b0f62dbcf10c0ac1ee17ea2b352039,claude-opus-5-5,v1
 8901063365063,Cakes & Bakery,d97bb17e40addaed73924a0e918f08b8,claude-opus-5-5,v1
 8901063365506,Cakes & Bakery,cf400cc22b91da1d4492dfdabc71dd51,claude-opus-5-5,v1
 8901063368323,Cakes & Bakery,eafde97d0dc34cdad6261feb1e465d20,claude-opus-5-5,v1
 8901063369030,Other,4cd513ecd5c2bae07beaa62f13b43ec8,claude-opus-5-5,v1
-8901063369061,Crackers & Savoury,647777269e82deffc5625ad5f77cd625,claude-opus-5-5,v1
+8901063369061,Biscuits,647777269e82deffc5625ad5f77cd625,claude-opus-5-5,v1
 8901063370135,Cookies,c07e3a8ec4ee31bbad04c4a6d742cfb0,claude-opus-5-5,v1
-8901063371071,Everyday Biscuits,c5c6926c06d28c8d23c1335d6ef59274,claude-opus-5-5,v1
+8901063371071,Biscuits,c5c6926c06d28c8d23c1335d6ef59274,claude-opus-5-5,v1
 8901066813943,Cream Biscuits,e2e5af76f1a64dc00d2e894a88a2ff36,claude-opus-5-5,v1
 8901071701983,Chocolates,150ed0a3dba70e051a852d4e9e537eff,claude-opus-5-5,v1
 8901071702249,Chocolates,a531d786127e4659b649fedac63b6365,claude-opus-5-5,v1
@@ -996,35 +996,35 @@ code,category,input_md5,labelled_by,label_version
 8901689031014,Other,6256603a862ebc815a29b81b8b641768,claude-opus-5-5,v1
 8901689100765,Other,1c3a0bee8a7f4c444a40b7a457dd1568,claude-opus-5-5,v1
 8901709008828,Other,6fd201033302b384f81c190ec4050ae1,claude-opus-5-5,v1
-8901719107092,Crackers & Savoury,8c7ff4ce43de3f6c4d87a915a68095e2,claude-opus-5-5,v1
-8901719107771,Crackers & Savoury,7288448da7f257b943fb356fe81e9743,claude-opus-5-5,v1
+8901719107092,Biscuits,8c7ff4ce43de3f6c4d87a915a68095e2,claude-opus-5-5,v1
+8901719107771,Biscuits,7288448da7f257b943fb356fe81e9743,claude-opus-5-5,v1
 8901719117060,Sweets,e0a3063b7e9eb62b8a7e236b974000ab,claude-opus-5-5,v1
-8901719120732,Crackers & Savoury,c1957fc6757f700dc2e924c57d8948a1,claude-opus-5-5,v1
-8901719120756,Crackers & Savoury,16466fc1e8fd5df366abde3e52d65ea2,claude-opus-5-5,v1
-8901719122217,Crackers & Savoury,7b493d362f2d0a43997f20e0fc0f6eab,claude-opus-5-5,v1
+8901719120732,Biscuits,c1957fc6757f700dc2e924c57d8948a1,claude-opus-5-5,v1
+8901719120756,Biscuits,16466fc1e8fd5df366abde3e52d65ea2,claude-opus-5-5,v1
+8901719122217,Biscuits,7b493d362f2d0a43997f20e0fc0f6eab,claude-opus-5-5,v1
 8901719122798,Sweets,8f86347d51af55a958bb666480ac264a,claude-opus-5-5,v1
-8901719124716,Crackers & Savoury,bcc10d89d0311864b4752a1d5cab272e,claude-opus-5-5,v1
-8901719124723,Everyday Biscuits,7cd9fe1789fc591eb44ff9082353655a,claude-opus-5-5,v1
+8901719124716,Biscuits,bcc10d89d0311864b4752a1d5cab272e,claude-opus-5-5,v1
+8901719124723,Biscuits,7cd9fe1789fc591eb44ff9082353655a,claude-opus-5-5,v1
 8901719125799,Cookies,01fd01b48ec8309ee6eac6c22d33e692,claude-opus-5-5,v1
-8901719127410,Crackers & Savoury,5dca1c3b261345f1edbd73bfc5f5db13,claude-opus-5-5,v1
+8901719127410,Biscuits,5dca1c3b261345f1edbd73bfc5f5db13,claude-opus-5-5,v1
 8901719127748,Other,7d010443693eec253a121e2aa2ba177c,claude-opus-5-5,v1
 8901719128226,Sweets,852fc4ee425d432fe0b7fc17c856c55b,claude-opus-5-5,v1
 8901719128288,Other,3d44921e628a306644a4d7b5a029bbcc,claude-opus-5-5,v1
-8901719128608,Everyday Biscuits,a1648e417553a6e0cf2ccdb7b4c6a9b0,claude-opus-5-5,v1
+8901719128608,Biscuits,a1648e417553a6e0cf2ccdb7b4c6a9b0,claude-opus-5-5,v1
 8901719129575,Other,fa77c35b36ce538f8a0a1eea59327f3e,claude-opus-5-5,v1
 8901719130397,Other,36d0b33147ca739398739dc36e0d3761,claude-opus-5-5,v1
 8901719133121,Cream Biscuits,7b43c6e1a4c523c168eb323f9ff7e077,claude-opus-5-5,v1
-8901719135088,Crackers & Savoury,16466fc1e8fd5df366abde3e52d65ea2,claude-opus-5-5,v1
-8901719135163,Crackers & Savoury,62e64824a5c6ba3af5b42e11d36a6772,claude-opus-5-5,v1
-8901719135330,Crackers & Savoury,6fb433414a08e497d70f1358aa3cf93c,claude-opus-5-5,v1
+8901719135088,Biscuits,16466fc1e8fd5df366abde3e52d65ea2,claude-opus-5-5,v1
+8901719135163,Biscuits,62e64824a5c6ba3af5b42e11d36a6772,claude-opus-5-5,v1
+8901719135330,Biscuits,6fb433414a08e497d70f1358aa3cf93c,claude-opus-5-5,v1
 8901719135842,Other,42bee0505ec82dea96598b187f04f831,claude-opus-5-5,v1
 8901719136801,Cookies,0d84cee1aa1f798caa0f889531a8a6e1,claude-opus-5-5,v1
 8901719137044,Cookies,4639759b37f95d283c983a4984ad9880,claude-opus-5-5,v1
-8901719138232,Crackers & Savoury,8d7023fc320d33c1a84e5ae18049bbda,claude-opus-5-5,v1
-8901719138720,Everyday Biscuits,f87ef763a00612882fa71a2407ef1b04,claude-opus-5-5,v1
+8901719138232,Biscuits,8d7023fc320d33c1a84e5ae18049bbda,claude-opus-5-5,v1
+8901719138720,Biscuits,f87ef763a00612882fa71a2407ef1b04,claude-opus-5-5,v1
 8901719258619,Cream Biscuits,d7e89ff2f42122df6e667e1eb6158be2,claude-opus-5-5,v1
 8901719258633,Cream Biscuits,cfc71fd1ae819a963b9f12ef90acc94f,claude-opus-5-5,v1
-8901719703058,Crackers & Savoury,76778fdda0b1891732dbe8f12d4319c5,claude-opus-5-5,v1
+8901719703058,Biscuits,76778fdda0b1891732dbe8f12d4319c5,claude-opus-5-5,v1
 8901721000237,Namkeen,fb86d1614d509935ec2d8f316082c06d,claude-opus-5-5,v1
 8901721000329,Other,53d06f3c79e3e3929bd0bd5ed1d54d96,claude-opus-5-5,v1
 8901721000626,Namkeen,c1452720252a7ccef8c2991f433a457a,claude-opus-5-5,v1
@@ -1050,8 +1050,8 @@ code,category,input_md5,labelled_by,label_version
 8901725111526,Puffs & Extruded Snacks,e0ef3d40609a6cdaddd70d7240068064,claude-opus-5-5,v1
 8901725112202,Chocolates,04e11a5c797c7696bd9031191cbd0542,claude-opus-5-5,v1
 8901725114350,Other,ae444efb76d2fe5101b9d66901e7967d,claude-opus-5-5,v1
-8901725114862,Everyday Biscuits,836518da2ce319ea85c4814c40d36637,claude-opus-5-5,v1
-8901725115029,Everyday Biscuits,836518da2ce319ea85c4814c40d36637,claude-opus-5-5,v1
+8901725114862,Biscuits,836518da2ce319ea85c4814c40d36637,claude-opus-5-5,v1
+8901725115029,Biscuits,836518da2ce319ea85c4814c40d36637,claude-opus-5-5,v1
 8901725115784,Other,7bd5c9ea27cb1a925dadd0f26d43cbd6,claude-opus-5-5,v1
 8901725118846,Pasta,3c44085b9d37039ae3b0a83ec53db2fb,claude-opus-5-5,v1
 8901725118891,Cookies,7754228a44dddc5486ecd92f5f837f3f,claude-opus-5-5,v1
@@ -1167,7 +1167,7 @@ code,category,input_md5,labelled_by,label_version
 8902080100071,Soft Drinks,746d87be90e5233ed0604ffdac5c00d9,claude-opus-5-5,v1
 8902080504046,Other,704fb5260875d6101754db96e1139ad8,claude-opus-5-5,v1
 8902080504060,Other,d3788ce58493cd38c6596eb18ed82427,claude-opus-5-5,v1
-8902082805004,Juices,7854c3ad66f400d15a7c923b87ea21c2,claude-opus-5-5,v1
+8902082805004,Other,7854c3ad66f400d15a7c923b87ea21c2,claude-opus-5-5,v1
 8902167000065,Other,3810237c092e73011351e31bf3efa892,claude-opus-5-5,v1
 8902167000140,Other,16aa1aea08fe8cc3125073762e12bd75,claude-opus-5-5,v1
 8902167000317,Other,6d2ab6b993814c8bb8ec34b3912487bf,claude-opus-5-5,v1
@@ -1306,7 +1306,7 @@ code,category,input_md5,labelled_by,label_version
 8904004410617,Sweets,8f35bbb1da15f4bfc69d55b48f3b3f82,claude-opus-5-5,v1
 8904004414509,Other,23236e48b36cfa6594c57fee81705266,claude-opus-5-5,v1
 8904004416619,Buttermilk,6b86c90a6790b48796445c495298f68a,claude-opus-5-5,v1
-8904004417319,Everyday Biscuits,a9262ac999a76a4b3be9dfc2e40a8749,claude-opus-5-5,v1
+8904004417319,Biscuits,a9262ac999a76a4b3be9dfc2e40a8749,claude-opus-5-5,v1
 8904004417524,Namkeen,a0d5b36f488470e444ab8c7d720ac7b8,claude-opus-5-5,v1
 8904004422221,Other,7d010443693eec253a121e2aa2ba177c,claude-opus-5-5,v1
 8904004442816,Ready-to-Eat & Instant Mixes,5409cfe922a44af06737018f81724852,claude-opus-5-5,v1
@@ -1378,7 +1378,7 @@ code,category,input_md5,labelled_by,label_version
 8904063213884,Namkeen,7753234501c7636bc6a19f712ddc4577,claude-opus-5-5,v1
 8904063214348,Namkeen,851034020e16c900cfbf75918fa8fc4f,claude-opus-5-5,v1
 8904063214560,Chips & Nachos,3bcdfe18b71b1a08f1b588df2a126d23,claude-opus-5-5,v1
-8904063215154,Puffs & Extruded Snacks,1632e501a36df680c68729ad02206075,claude-opus-5-5,v1
+8904063215154,Chips & Nachos,1632e501a36df680c68729ad02206075,claude-opus-5-5,v1
 8904063218421,Namkeen,c9bcd4b279db7e40f1c8da9c146de966,claude-opus-5-5,v1
 8904063220295,Other,b580f58d91fc03e28c82e2963558e0e8,claude-opus-5-5,v1
 8904063223036,Chips & Nachos,8cad5b0c350a58d26ae14e5adab206cd,claude-opus-5-5,v1
@@ -1544,10 +1544,10 @@ code,category,input_md5,labelled_by,label_version
 8904296903071,Pickles,1d4718812cdc1ec4e1aa1941dc1f483c,claude-opus-5-5,v1
 8904296910840,Chips & Nachos,c544e19442b3b258914c96eece035e2d,claude-opus-5-5,v1
 8904300201018,Cookies,d4ed2e003ef195a3df4cdf6a3b4c8acf,claude-opus-5-5,v1
-8904300201568,Everyday Biscuits,593079a3ddec5e3bbcf753ac4b94483e,claude-opus-5-5,v1
+8904300201568,Biscuits,593079a3ddec5e3bbcf753ac4b94483e,claude-opus-5-5,v1
 8904304421917,Other,c2a4a9799ed805c000c17f855728e04d,claude-opus-5-5,v1
 8904304509684,Ready-to-Eat & Instant Mixes,5cf65de4ae67c36459f6aa1dbf912212,claude-opus-5-5,v1
-8904304652526,Crackers & Savoury,3b7ab8cac96f8bfb76606362909a1006,claude-opus-5-5,v1
+8904304652526,Biscuits,3b7ab8cac96f8bfb76606362909a1006,claude-opus-5-5,v1
 8904305602407,Other,d3a22ecea87235842eb04e9fd4de4bd5,claude-opus-5-5,v1
 8904305655311,Other,bf7e3aebaf7e56b15fc39f6df333b8a5,claude-opus-5-5,v1
 8904308401977,Other,82f007f3cb1bda5cb973154738615ab2,claude-opus-5-5,v1
@@ -1720,9 +1720,9 @@ code,category,input_md5,labelled_by,label_version
 8906007281980,Other,9360cb897feb288f828625822383326b,claude-opus-5-5,v1
 8906007289238,Other,4f63a7a802db64a6c547524da0e6701a,claude-opus-5-5,v1
 8906007611602,Cakes & Bakery,16604ed571513b63273fcff3305844b0,claude-opus-5-5,v1
-8906007611749,Crackers & Savoury,d89745a6f31b02c911dbf32f18a8553d,claude-opus-5-5,v1
+8906007611749,Biscuits,d89745a6f31b02c911dbf32f18a8553d,claude-opus-5-5,v1
 8906007701150,Breads,5519ef76fdf9bc725574cd76b70636ee,claude-opus-5-5,v1
-8906007717496,Crackers & Savoury,b6b2347117454deb6a7dba74b57882dd,claude-opus-5-5,v1
+8906007717496,Biscuits,b6b2347117454deb6a7dba74b57882dd,claude-opus-5-5,v1
 8906008351507,Other,0e8aa31bd94ae864dbe6ebb46a5fd7bd,claude-opus-5-5,v1
 8906008591354,Juices,d1e034099d173bd0c9c65670cb4e0320,claude-opus-5-5,v1
 8906008680645,Other,5039048c10ea76f2cf201876b84aee3f,claude-opus-5-5,v1
@@ -1736,9 +1736,9 @@ code,category,input_md5,labelled_by,label_version
 8906009011318,Other,cd9a4929ea7fdf36aa4f046296209877,claude-opus-5-5,v1
 8906009011448,Other,ed2c14bdeaceb6b326250973b917de73,claude-opus-5-5,v1
 8906009071848,Cookies,6b65f7827a23ce038f792ea7963d111b,claude-opus-5-5,v1
-8906009072654,Crackers & Savoury,ee8f08c065e010100de837ffcc5d527c,claude-opus-5-5,v1
-8906009072661,Crackers & Savoury,b81b77307a27b710d3426aa9d679955f,claude-opus-5-5,v1
-8906009073323,Crackers & Savoury,054a767e6aaa9d57268c3af894ee25b0,claude-opus-5-5,v1
+8906009072654,Biscuits,ee8f08c065e010100de837ffcc5d527c,claude-opus-5-5,v1
+8906009072661,Biscuits,b81b77307a27b710d3426aa9d679955f,claude-opus-5-5,v1
+8906009073323,Biscuits,054a767e6aaa9d57268c3af894ee25b0,claude-opus-5-5,v1
 8906009073460,Cookies,521c3979eb4321146eb7e92d3c941be7,claude-opus-5-5,v1
 8906009075273,Chips & Nachos,400bc51dbefb6dbea018bcde0fd110e1,claude-opus-5-5,v1
 8906009075884,Namkeen,7256a91c5aefaaafc2811af7d45f432f,claude-opus-5-5,v1
@@ -1777,7 +1777,7 @@ code,category,input_md5,labelled_by,label_version
 8906010501419,Puffs & Extruded Snacks,9559d76bb47edd4e50dad33e5d63ae16,claude-opus-5-5,v1
 8906010501860,Other,cf6e48c9035b5d53d936c9ebb4daf6d8,claude-opus-5-5,v1
 8906010502164,Namkeen,4b310348d8edc13295cada49458d336a,claude-opus-5-5,v1
-8906010502263,Other,7d010443693eec253a121e2aa2ba177c,claude-opus-5-5,v1
+8906010502263,Namkeen,7d010443693eec253a121e2aa2ba177c,claude-opus-5-5,v1
 8906010502508,Chips & Nachos,37563a375481fb8aab0ca4b817bb4d2a,claude-opus-5-5,v1
 8906010503062,Chips & Nachos,9d4d1bfa9697e9f5d5db8d763c349df4,claude-opus-5-5,v1
 8906010503277,Namkeen,c3181e63632789bfbaa355c57a78ada5,claude-opus-5-5,v1
@@ -2015,7 +2015,7 @@ code,category,input_md5,labelled_by,label_version
 8906064651108,Mayonnaise & Dips,86ea9da2362f3f579daf3b1ba7dc67f9,claude-opus-5-5,v1
 8906064651177,Mayonnaise & Dips,1dce4adabdf9c54bfd825a68b1386d15,claude-opus-5-5,v1
 8906064652228,Mayonnaise & Dips,a8a4c5c0044e4007faef76aaf09aa9d9,claude-opus-5-5,v1
-8906064654079,Crackers & Savoury,3ef09137a889076740ea43bb5c861a28,claude-opus-5-5,v1
+8906064654079,Biscuits,3ef09137a889076740ea43bb5c861a28,claude-opus-5-5,v1
 8906064655663,Cooking & Other Sauces,4999fa72ea4098d4586b8ceb6aecd9d7,claude-opus-5-5,v1
 8906064657476,Other,bf827baca3ecc881cf9496dfefc3f350,claude-opus-5-5,v1
 8906064658848,Cooking & Other Sauces,ae30f82ea6a07e5cd65fc61b4e2aabec,claude-opus-5-5,v1
@@ -2098,7 +2098,7 @@ code,category,input_md5,labelled_by,label_version
 8906075414198,Other,ce13c18ede569454f0937633c296a204,claude-opus-5-5,v1
 8906075590106,Namkeen,f0ac75995687d975b9474a2295408d8a,claude-opus-5-5,v1
 8906076131018,Breads,b320178c6826d563ccdbfbd2b4e2295c,claude-opus-5-5,v1
-8906076133234,Everyday Biscuits,313505705fa37df98ac3e1111c797df0,claude-opus-5-5,v1
+8906076133234,Biscuits,313505705fa37df98ac3e1111c797df0,claude-opus-5-5,v1
 8906076133241,Breads,8f2c5a5f8a30cad5204aa453329ce2f8,claude-opus-5-5,v1
 8906076133340,Other,6255a95c898ebb1450d135c0bf4e155f,claude-opus-5-5,v1
 8906076133531,Cookies,dbf0e809310f39c95e137e69af4c6c60,claude-opus-5-5,v1
@@ -2304,12 +2304,12 @@ code,category,input_md5,labelled_by,label_version
 8906116957899,Protein Powders,7d010443693eec253a121e2aa2ba177c,claude-opus-5-5,v1
 8906116959473,Protein Bars,78d3742bf91f08160dadea2e80511708,claude-opus-5-5,v1
 8906117001775,Other,23390b7e1feac94efa96e96101571ca8,claude-opus-5-5,v1
-8906117091509,Crackers & Savoury,48bd29b2f55cde54e9048bc790f91f2f,claude-opus-5-5,v1
+8906117091509,Biscuits,48bd29b2f55cde54e9048bc790f91f2f,claude-opus-5-5,v1
 8906117360452,Ready-to-Eat & Instant Mixes,1ae2d12180626886025b2484c35a575e,claude-opus-5-5,v1
 8906117360988,Ready-to-Eat & Instant Mixes,7d2c60065fa5fdb680c62a77c0bab76d,claude-opus-5-5,v1
 8906117361381,Milk,dc095e99d2b121bbaf852b8fe73a83eb,claude-opus-5-5,v1
 8906117403654,Peanut & Nut Butters,1874a27ba5667e87f35c3d9d46d3a75c,claude-opus-5-5,v1
-8906119370367,Everyday Biscuits,6f591feec60dd4442b8c1d3712f8edbb,claude-opus-5-5,v1
+8906119370367,Biscuits,6f591feec60dd4442b8c1d3712f8edbb,claude-opus-5-5,v1
 8906119641115,Other,494adc733335928d2de3d00b2284f052,claude-opus-5-5,v1
 8906120100632,Makhana,c83811201c2668edd9fe7365299d610c,claude-opus-5-5,v1
 8906121111170,Puffs & Extruded Snacks,c06f226a0a9db50f7e3cd85b652e8787,claude-opus-5-5,v1
@@ -2322,8 +2322,8 @@ code,category,input_md5,labelled_by,label_version
 8906125475582,Other,a84d423a178915055a836ac55997d5d4,claude-opus-5-5,v1
 8906125670246,Other,fe131d53af3bb3943f5fec01610c39b2,claude-opus-5-5,v1
 8906125670420,Other,8e9d6048bb884f1f2ea1a277f35e740b,claude-opus-5-5,v1
-8906125983254,Crackers & Savoury,dc7921f656e7a66edb43dd7007534cff,claude-opus-5-5,v1
-8906125983261,Crackers & Savoury,eebdd04f77bb48f205271808bd30133d,claude-opus-5-5,v1
+8906125983254,Biscuits,dc7921f656e7a66edb43dd7007534cff,claude-opus-5-5,v1
+8906125983261,Biscuits,eebdd04f77bb48f205271808bd30133d,claude-opus-5-5,v1
 8906128670380,Protein Powders,f0597a9a1862d5a7a16f1c9829966bec,claude-opus-5-5,v1
 8906128672568,Other,2867fb9820af6fddc2f9826a9d343b42,claude-opus-5-5,v1
 8906128910196,Namkeen,f4ec70f74cf2f809dff492020d5ca2b7,claude-opus-5-5,v1
@@ -2396,7 +2396,7 @@ code,category,input_md5,labelled_by,label_version
 8906151143318,Other,d8af4bbbafdc888a6ffd7b08134a8bb2,claude-opus-5-5,v1
 8906151230155,Puffs & Extruded Snacks,8437126c86ed2df7e64039253ab1c692,claude-opus-5-5,v1
 8906151230391,Puffs & Extruded Snacks,6c6b9e0555c64d667e8967e9f3437f43,claude-opus-5-5,v1
-8906151234498,Crackers & Savoury,d66d3a24c616773e5e9179defebee2bb,claude-opus-5-5,v1
+8906151234498,Biscuits,d66d3a24c616773e5e9179defebee2bb,claude-opus-5-5,v1
 8906151236607,Puffs & Extruded Snacks,e39bf19b59bb6bbc813cf3cd1e735e4e,claude-opus-5-5,v1
 8906151420280,Namkeen,1b4b853d855b6bdcb5ab48925e16d7f6,claude-opus-5-5,v1
 8906151421003,Other,52230bf99a04bb7657717494266f1364,claude-opus-5-5,v1
@@ -2484,8 +2484,8 @@ code,category,input_md5,labelled_by,label_version
 8906185240205,Other,ad38634364260238d927dc42e850bfc9,claude-opus-5-5,v1
 8906186410010,Other,50e2274c3f4773231f6972af827ab003,claude-opus-5-5,v1
 8906188120047,Other,65fef79900976f6fa957a44e75701d5d,claude-opus-5-5,v1
-8906188960155,Crackers & Savoury,e2603afa6761ef684857709e0942262e,claude-opus-5-5,v1
-8906188960162,Crackers & Savoury,6576969ffe73557badc697e650e003e8,claude-opus-5-5,v1
+8906188960155,Biscuits,e2603afa6761ef684857709e0942262e,claude-opus-5-5,v1
+8906188960162,Biscuits,6576969ffe73557badc697e650e003e8,claude-opus-5-5,v1
 8906189580857,Other,5ad1ce7966b5b197ec0717612f6abf3c,claude-opus-5-5,v1
 8906190000047,Health Drink Mixes,61c69329530b4324826377e6f6a06b56,claude-opus-5-5,v1
 8906190870176,Other,b6b54cd5c4fe342eff63899da1838872,claude-opus-5-5,v1
@@ -2508,7 +2508,7 @@ code,category,input_md5,labelled_by,label_version
 8906202520051,Puffs & Extruded Snacks,369e4bdbf7750bdd74477aeba21db095,claude-opus-5-5,v1
 8906202880773,Protein Powders,ea064c7ee17f778b16301c1fe5a774d3,claude-opus-5-5,v1
 8906202882029,Protein Powders,621c8006e71d4e5acee45d9f3a7f1994,claude-opus-5-5,v1
-8906213780260,Crackers & Savoury,42d16e36cc45a4998d42c7d3d9fe7c9a,claude-opus-5-5,v1
+8906213780260,Biscuits,42d16e36cc45a4998d42c7d3d9fe7c9a,claude-opus-5-5,v1
 8906214980447,Protein Powders,808da472bfc0ca35a617b68211f2b4db,claude-opus-5-5,v1
 8906216140498,Other,52e394598b1f481c64bb5ad2c46caff7,claude-opus-5-5,v1
 8906218210137,Sweets,686fd931888f58484f376787d20bbf63,claude-opus-5-5,v1
@@ -2687,7 +2687,7 @@ code,category,input_md5,labelled_by,label_version
 8908008988011,Ready-to-Eat & Instant Mixes,ffb8cba13973f4e6ceaf0eb6c66ad3bb,claude-opus-5-5,v1
 8908008998126,Other,00741d185d6104c83677eb92ba83093a,claude-opus-5-5,v1
 8908009059567,Breads,9cee59329bb4cd4c85a5868ac497895c,claude-opus-5-5,v1
-8908009059598,Everyday Biscuits,217e933876e1b0962b35d53080c715f4,claude-opus-5-5,v1
+8908009059598,Biscuits,217e933876e1b0962b35d53080c715f4,claude-opus-5-5,v1
 8908009193025,Other,d339f36749f6adbf0af98f86335971dd,claude-opus-5-5,v1
 8908009193063,Other,2a99728ca988450cdf7ef3d51b5f5ede,claude-opus-5-5,v1
 8908009275011,Other,f4633d5f6347d662fb6a75e39bd64b86,claude-opus-5-5,v1
@@ -2757,11 +2757,11 @@ code,category,input_md5,labelled_by,label_version
 8908013982912,Soft Drinks,22cfca330b3be278e2f5b94dc48d793d,claude-opus-5-5,v1
 8908014071196,Cooking & Other Sauces,623bc309aeb27f6e833ca5edcbc6db02,claude-opus-5-5,v1
 8908014080174,Namkeen,83d22377c50a8e704574ff97b8db4136,claude-opus-5-5,v1
-8908014201050,Puffs & Extruded Snacks,4c0dc01a4dce716569a70d94ae20df63,claude-opus-5-5,v1
+8908014201050,Other,4c0dc01a4dce716569a70d94ae20df63,claude-opus-5-5,v1
 8908014388034,Other,33c76a67930dcd6f99fabfd13c1f31c7,claude-opus-5-5,v1
 8908014450045,Other,714e730304a235b9086a06c43d3a8b23,claude-opus-5-5,v1
 8908014531065,Other,e106af62518fb421c5f708f1156a337c,claude-opus-5-5,v1
-8908014587031,Crackers & Savoury,82392b00dbb91de1151f8e50ce90b457,claude-opus-5-5,v1
+8908014587031,Other,82392b00dbb91de1151f8e50ce90b457,claude-opus-5-5,v1
 89080146,Other,2507f79983b81f5ad18ea050467c43cf,claude-opus-5-5,v1
 8908014602109,Ice Cream & Frozen Desserts,78bdebb4f36d7c6f5986cc28bae2a2f4,claude-opus-5-5,v1
 8908014665050,Other,707621182f235840fd8b3e751ab5ced8,claude-opus-5-5,v1
@@ -2882,7 +2882,7 @@ code,category,input_md5,labelled_by,label_version
 8908024066816,Other,756472423e3413401711d67f04ef3bf1,claude-opus-5-5,v1
 8908024066939,Other,2cbf2231de22384dfb1ea07f8ee7bbd3,claude-opus-5-5,v1
 8908024066946,Other,2cbf2231de22384dfb1ea07f8ee7bbd3,claude-opus-5-5,v1
-8908024143104,Dry Fruits,97ad388eb4ca41ea472e809dc16533c5,claude-opus-5-5,v1
+8908024143104,Other,97ad388eb4ca41ea472e809dc16533c5,claude-opus-5-5,v1
 8908024314238,Cooking & Other Sauces,6e0a07375a681cc4761b76700624b5ed,claude-opus-5-5,v1
 8908024361423,Milk,8c786f8b1d7660ca3087f41f94f428f6,claude-opus-5-5,v1
 8908024361478,Flavoured Milk,b468f80c49f26c0fdcd4ed969f1b9388,claude-opus-5-5,v1
@@ -2931,7 +2931,7 @@ code,category,input_md5,labelled_by,label_version
 89080504,Flavoured Milk,45218684d5070511b6a488530592d9f0,claude-opus-5-5,v1
 89080528,Flavoured Milk,ef5c4a732530c67cc17e2782ebfa88a1,claude-opus-5-5,v1
 89080924,Flavoured Milk,32126cab4473d1ecac3490a260951112,claude-opus-5-5,v1
-8909081001499,Jams,edf1a7c5ef76e31272d7e8dfd2902909,claude-opus-5-5,v1
+8909081001499,Sweets,edf1a7c5ef76e31272d7e8dfd2902909,claude-opus-5-5,v1
 8909081002380,Chocolates,c3a06b256b9a02249dc4ee1d09d62573,claude-opus-5-5,v1
 8909081002977,Chips & Nachos,fb7ac2186ebd905b39f475a258d79fe7,claude-opus-5-5,v1
 8909081003387,Cream Biscuits,4b4aa1cdc8622c5093aa9d1207dba05b,claude-opus-5-5,v1
@@ -3008,12 +3008,12 @@ code,category,input_md5,labelled_by,label_version
 8991001780539,Other,1fad4b37adfab19b3d4099537788cc2c,claude-opus-5-5,v1
 8991002105423,Other,9e50a9253191db810a252106efd658c2,claude-opus-5-5,v1
 8991749000005,Other,29476e5188f01b355f39f4fe9fc2cdd2,claude-opus-5-5,v1
-8992696525801,Health Drink Mixes,741ae3a2cb7b83313c708ca0ab0df5c5,claude-opus-5-5,v1
+8992696525801,Biscuits,741ae3a2cb7b83313c708ca0ab0df5c5,claude-opus-5-5,v1
 8992753700103,Flavoured Milk,e579344527f066c2c065b288f381f901,claude-opus-5-5,v1
 8995656320063,Other,b5e6435c80dc91a114f39e2fd15a3066,claude-opus-5-5,v1
 8996001312476,Other,42d972fe9d7a94f7130d7d2bae8db252,claude-opus-5-5,v1
 8996001524039,Other,83e50e207432768e5b93709cc214dd34,claude-opus-5-5,v1
-8996010500000,Crackers & Savoury,69b577097aec0223c932c37345521305,claude-opus-5-5,v1
+8996010500000,Biscuits,69b577097aec0223c932c37345521305,claude-opus-5-5,v1
 8997011930612,Other,b357526e563f28a42024a7657d33ba68,claude-opus-5-5,v1
 8998666003027,Other,ec110522b98c973873202a4b8d860885,claude-opus-5-5,v1
 8998866201711,Puffs & Extruded Snacks,843914ba8a0c81f8d8cfcb6e2ebee6da,claude-opus-5-5,v1
@@ -3040,7 +3040,7 @@ code,category,input_md5,labelled_by,label_version
 9825446439426,Other,c58bbdf3512b2cc6bc16cb11f2d816ab,claude-opus-5-5,v1
 9825809935039,Other,6d2044e90699e28588be0d5ef19519b0,claude-opus-5-5,v1
 9870200408064,Curd,dc81163b7fe73143566b7d7df8d7e360,claude-opus-5-5,v1
-9901410900069,Crackers & Savoury,f0bac7910bd4e11934968808a802e3a0,claude-opus-5-5,v1
+9901410900069,Other,f0bac7910bd4e11934968808a802e3a0,claude-opus-5-5,v1
 9901457021833,Pasta,99c8860a6ae93b744c2a1d3f4239c539,claude-opus-5-5,v1
 9901863200662,Namkeen,a316aa86c037f5659f14254a661538e6,claude-opus-5-5,v1
 9909010503444,Other,7320649e7dfa8428acefefb356bbc0d5,claude-opus-5-5,v1

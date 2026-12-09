@@ -1,13 +1,13 @@
 rule_id,from_category,to_category,pattern,exclude_pattern,rule_priority
 biscuit_namkeen,Biscuits & Cookies,Namkeen,\b(gathiya|ganthiya|farsan|nut\s*crackers?|dry\s*fruit\s*mix|bhujia|sev|chivda|mixture|chana|dal|daal|moong|crunchem|khakhra|mathri|chakli|namkeen)\b,,60
-biscuit_crackers,Biscuits & Cookies,Crackers & Savoury,\b(crackers?|monaco|krack\s*jack|20[- ]?20|50[- ]?50|5050|jeera|ajwain|methi|salted|salty|khari|savou?ry|masala|cheese)\b,nut\s*crackers?|sweet|cream\s+(biscuit|sandwich),50
+biscuit_savoury,Biscuits & Cookies,Biscuits,\b(crackers?|monaco|krack\s*jack|20[- ]?20|50[- ]?50|5050|jeera|ajwain|methi|salted|salty|khari|savou?ry|masala|cheese)\b,nut\s*crackers?|sweet|cream\s+(biscuit|sandwich),50
 biscuit_cream,Biscuits & Cookies,Cream Biscuits,\b(cream|creme|kreme|kreemz|bourbon|oreo|jim\s*-?\s*jam|sandwich|choco\s*fills|treat|fab|filled)\b,cream\s+crackers?,40
 biscuit_cookies,Biscuits & Cookies,Cookies,\b(cookies?|choco\s*chips?|chocochip|good\s*day|dark\s*fantasy|unibic|nan\s*khatai|nankhatai|hide\s*(&|and|\$)?\s*seek|butter|cashew|kaju|badam|almond|chunky|chunks?|protein|keto)\b,,30
-biscuit_everyday,Biscuits & Cookies,Everyday Biscuits,\b(marie|tiger|parle\s*-?\s*g|glucose|milk\s*bikis|arrowroot|digestive|rusk|toast|nutri\s*choice|oats?|fib(re|er)|multigrain|ragi|millet|bran|whole\s*wheat|atta|elaichi|coconut|nice|krack)\b,,20
-biscuit_default,Biscuits & Cookies,Everyday Biscuits,^,,1
+biscuit_everyday,Biscuits & Cookies,Biscuits,\b(marie|tiger|parle\s*-?\s*g|glucose|milk\s*bikis|arrowroot|digestive|rusk|toast|nutri\s*choice|oats?|fib(re|er)|multigrain|ragi|millet|bran|whole\s*wheat|atta|elaichi|coconut|nice|krack)\b,,20
+biscuit_default,Biscuits & Cookies,Biscuits,^,,1
 namkeen_popcorn,Namkeen & Chips,Popcorn,\bpop\s*corns?\b|\bpopcorns?\b,,50
 namkeen_puffs,Namkeen & Chips,Puffs & Extruded Snacks,\b(kurkure|puffs?|puffed|cheese\s*balls|rings|mad\s*angles|tedhe\s*medhe|curlz|fryums|wheels|cheetos|pellets|crunchex|corn\s*sticks|cheese\s*sticks)\b,potato|chips|wafers?|bhujia|sev|mixture,40
-namkeen_chips,Namkeen & Chips,Chips & Nachos,\b(chips?|crisps?|wafers?|nachos?|tortilla|doritos|lay'?s|pringles|potato|banana|tapioca|jackfruit|kale|veggie|beetroot|sweet\s*potato|takatak|bingo)\b,chana|dal|daal|moong|bhujia|sev\b|mixture|namkeen|soya,30
+namkeen_chips,Namkeen & Chips,Chips & Nachos,\b(chips?|crisps?|wafers?|nachos?|tortilla|doritos|lay'?s|pringles|potato|banana|tapioca|jackfruit|kale|veggie|beetroot|sweet\s*potato|taka\s*tak|bingo)\b,chana|dal|daal|moong|bhujia|sev\b|mixture|namkeen|soya,30
 namkeen_default,Namkeen & Chips,Namkeen,^,,1
 sauce_pickle,Sauces & Ketchup,Pickles,\b(pickles?|achaa?r|aachar|avakaya|thokku|pachadi)\b,chips|flavou?r|masala\s+powder,50
 sauce_chutney,Sauces & Ketchup,Chutneys,\b(chutneys?|thecha|imli|tamarind|saunth|sonth|meetha\s+chutney)\b,powder|podi,45

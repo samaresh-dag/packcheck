@@ -14,6 +14,10 @@ kept on purpose: "looked at, no shelf fits" is a decision, so the queue doesn't 
 
     uv run python -m scripts.llm_shelf_labels queue --out <dir>
     uv run python -m scripts.llm_shelf_labels merge <label files...>
+    uv run python -m scripts.llm_shelf_labels podium --out <file>
+
+    podium: every AI-shelved product in the top 20 of its shelf under any of the six sorts, for
+            review one by one (the M7c gate: leaderboards are judged by their top spots).
 """
 
 from __future__ import annotations
@@ -72,6 +76,54 @@ where g.category = 'Other' and g.category_source = 'none' and not g.is_incomplet
     and l.code is null
 order by g.code
 """
+
+
+PODIUM_SIZE = 20
+# The six leaderboard sorts (sql/schema.sql shelf_ranking), as ascending keys; unknown sorts last.
+# Close to the site's ranking, not identical (the site also drops doubtful values): it can only
+# list a few extra products, which costs a little review time, never a missed one.
+SORT_KEYS = (
+    "-protein_100g",
+    "-fiber_100g",
+    "sugars_100g",
+    "sodium_mg_100g",
+    "fat_100g",
+    "kcal_100g",
+)
+RANKED = """
+from gold.gold_products
+where not is_incomplete and is_family_rep and category <> 'Other'
+    and not list_contains(dq_warnings, 'implausible_energy_density')
+"""
+PODIUM_SQL = """
+select g.category, g.code, g.name, coalesce(g.brand, ''), coalesce(g.ingredients_text, ''),
+    g.kcal_100g, g.protein_100g, g.fat_100g, g.sugars_100g
+from gold.gold_products as g
+where g.category_source = 'llm' and g.code in ({podium})
+order by g.category, g.name
+"""
+
+
+def podium_sql() -> str:
+    tops = " union ".join(
+        f"select code from (select code, row_number() over (partition by category "
+        f"order by {key} asc nulls last, code) as rn {RANKED}) where rn <= {PODIUM_SIZE}"
+        for key in SORT_KEYS
+    )
+    return PODIUM_SQL.format(podium=tops)
+
+
+def podium(out: Path) -> None:
+    con = duckdb.connect(str(WAREHOUSE), read_only=True)
+    rows = con.sql(podium_sql()).fetchall()
+    lines, shelf = [], None
+    for category, code, name, brand, ingredients, *values in rows:
+        if category != shelf:
+            lines.append(f"\n## {category}")
+            shelf = category
+        lines.append(queue_line((code, name.lower(), name, brand, [], ingredients, *values)))
+    out.write_text("\n".join(line for line in lines if line) + "\n")
+    print(f"{len(rows)} AI-shelved products on a top-{PODIUM_SIZE} podium -> {out}")
 
 
 def queue_line(row: tuple) -> str | None:
@@ -167,8 +219,15 @@ def main() -> None:
     q.add_argument("--out", type=Path, required=True)
     m = sub.add_parser("merge", help="merge 'code,category' label files into the seed")
     m.add_argument("files", nargs="+", type=Path)
+    p = sub.add_parser("podium", help="AI-shelved products in any shelf's top 20, for review")
+    p.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    queue(args.out) if args.cmd == "queue" else merge(args.files)
+    if args.cmd == "queue":
+        queue(args.out)
+    elif args.cmd == "merge":
+        merge(args.files)
+    else:
+        podium(args.out)
 
 
 if __name__ == "__main__":

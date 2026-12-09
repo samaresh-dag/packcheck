@@ -126,3 +126,35 @@ def test_review_sample_is_codes_only() -> None:
         rows = list(csv.DictReader(f))
     assert len(rows) == 140 and list(rows[0]) == ["code"]  # no group column to peek at
     assert len({r["code"] for r in rows}) == 140
+
+
+def test_score_maps_retired_shelves(review_db, monkeypatch, tmp_path: Path, capsys) -> None:
+    monkeypatch.setattr(msr, "RETIRED", {"Old Namkeen": "Namkeen"})
+    sample = tmp_path / "sample.csv"
+    sample.write_text("code\n1\n")
+    monkeypatch.setattr(msr, "SAMPLE", sample)
+    golden = tmp_path / "g.csv"
+    golden.write_text("code,expected_category,note,labelled_at\n1,Old Namkeen,,\n")
+    assert msr.score(review_db, golden) is True
+
+
+def test_podium_lists_ai_shelved_products_in_any_top_20() -> None:
+    """Rule-placed products and AI-shelved ones outside every top 20 aren't listed."""
+    con = duckdb.connect()
+    con.sql("create schema gold")
+    rows = [  # 25 rule-placed biscuits with middling values
+        f"('{i:03d}', 'Biscuits', 'name_rule', 'b{i}', 400, 10, 2, 20, 300, 15)" for i in range(25)
+    ]
+    rows += [
+        "('top', 'Biscuits', 'llm', 'Sugar-free', 400, 10, 2, 0, 300, 15)",  # wins the sugar sort
+        "('mid', 'Biscuits', 'llm', 'Average', 420, 9, 1, 30, 400, 20)",  # last on every sort
+    ]
+    con.sql(
+        "create table gold.gold_products as select *, false as is_incomplete, true as is_family_rep,"
+        " []::varchar[] as dq_warnings, null::varchar as brand, null::varchar as ingredients_text"
+        " from (values "
+        + ", ".join(rows)
+        + ") t(code, category, category_source, name, kcal_100g, protein_100g, fiber_100g,"
+        " sugars_100g, sodium_mg_100g, fat_100g)"
+    )
+    assert [r[1] for r in con.sql(lsl.podium_sql()).fetchall()] == ["top"]

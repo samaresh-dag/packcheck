@@ -37,6 +37,8 @@ QUOTA = {"shelved": 100, "other": 40}
 SLOT = "/*__DATA__*/{}"
 PAGE_FIELDS = ("code", "name", "brand", "ingredients", "image_url")
 PRECISION_GATE = 0.85
+# Shelves merged after labelling began: an old label means the shelf it was merged into.
+RETIRED = {"Everyday Biscuits": "Biscuits", "Crackers & Savoury": "Biscuits"}
 
 # Which group a code is in, from what the site shows now (never stored in the sample).
 GROUP_SQL = """
@@ -106,7 +108,10 @@ def render(con: duckdb.DuckDBPyConnection, codes: list[str]) -> str:
 def score(con: duckdb.DuckDBPyConnection, golden: Path) -> bool:
     """Human labels vs. what the site shows. Returns True when the precision gate passes."""
     with golden.open() as f:
-        human = {r["code"]: r["expected_category"] for r in csv.DictReader(f)}
+        human = {
+            r["code"]: RETIRED.get(r["expected_category"], r["expected_category"])
+            for r in csv.DictReader(f)
+        }
     shown = {c: (g, cat) for c, g, cat in con.sql(GROUP_SQL).fetchall()}
     sample = set(read_sample())
     stray = sorted(set(human) - sample)
@@ -163,6 +168,7 @@ def main() -> None:
         write_sample(codes)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     (OUT_DIR / "index.html").write_text(render(con, codes))
+    con.close()  # the page is static: don't hold the warehouse lock while serving (blocks dbt)
     print(f"{len(codes)} products -> {OUT_DIR / 'index.html'}")
     if args.serve:
         serve(args.port)

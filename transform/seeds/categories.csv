@@ -46,8 +46,7 @@ Sauces & Ketchup,Condiments,false,28,903,,sodium_asc,,,,,100,vinegar|pur[eé]e|c
 Other,Other,false,100,999,,,,,,,,,,,,,,,false
 Cream Biscuits,Snacks,false,57,101,,sugar_asc,,,,,,,50,Protein Powders,2000,300,,,false
 Cookies,Snacks,false,58,102,,sugar_asc,,,,,,,50,Protein Powders,2000,300,,,false
-Crackers & Savoury,Snacks,false,59,103,,sodium_asc,,,,,,,50,Protein Powders,2000,300,,,false
-Everyday Biscuits,Snacks,false,54,104,,sugar_asc,,,,,,,50,Protein Powders,2000,300,,,false
+Biscuits,Snacks,false,54,104,,sugar_asc,,,,,,,50,Protein Powders,2000,300,,,false
 Namkeen,Snacks,false,64,110,,sodium_asc,,,,,100,pineapple|choco|compound|\bfries\b|frites|unsalted|no salt,,,3500,300,,,false
 Chips & Nachos,Snacks,false,65,111,,sodium_asc,,,,,100,pineapple|choco|compound|\bfries\b|frites|unsalted|no salt,,,3500,300,,,false
 Puffs & Extruded Snacks,Snacks,false,66,115,,sodium_asc,,,,,100,pineapple|choco|compound|\bfries\b|frites|unsalted|no salt,,,3500,300,,,false

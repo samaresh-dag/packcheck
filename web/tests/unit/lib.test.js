@@ -159,7 +159,7 @@ describe('brand first', () => {
 
 describe('matchShelf: a search that names a shelf opens its leaderboard', () => {
   const shelves = ['Oats', 'Muesli', 'Namkeen', 'Chips & Nachos', 'Popcorn', 'Cookies', 'Cream Biscuits',
-    'Everyday Biscuits', 'Flours & Atta', 'Curd', 'Butter', 'Peanut & Nut Butters', 'Protein Bars',
+    'Biscuits', 'Flours & Atta', 'Curd', 'Butter', 'Peanut & Nut Butters', 'Protein Bars',
     'Protein Powders', 'Milk', 'Flavoured Milk', 'Juices', 'Soft Drinks', 'Energy Drinks', 'Noodles',
     'Cup Noodles', 'Ketchup & Tomato Sauces', 'Pickles', 'Other'].map((category) => ({ category }));
   it.each([
@@ -173,8 +173,8 @@ describe('matchShelf: a search that names a shelf opens its leaderboard', () => 
     ['ketchup', 'Ketchup & Tomato Sauces'], ['pickle', 'Pickles'], ['achar', 'Pickles'],
     ['protein bars', 'Protein Bars'], ['protein powder', 'Protein Powders'],
   ])('%s -> %s', (q, shelf) => expect(matchShelf(q, shelves)).toBe(shelf));
-  it('"biscuits" names four shelves: a product search, not one of them', () => {
-    expect(matchShelf('biscuits', shelves)).toBeNull();
+  it('"biscuits" opens the shelf named Biscuits (plain and savoury, merged M7c); an exact name wins', () => {
+    expect(matchShelf('biscuits', shelves)).toBe('Biscuits');
   });
   it.each([
     ['whey protein', 'Whey'], ['whey', 'Whey'], ['plant protein', 'Plant'], ['vegan protein', 'Plant'],

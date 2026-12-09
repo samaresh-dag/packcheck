@@ -995,11 +995,11 @@ def test_warnings_keep_the_row(warehouse) -> None:
         ("override_bournvita", "Health Drink Mixes", "name_rule"),  # brand override beats en:milks
         ("override_infant", "Other", "name_rule"),  # infant food is never ranked
         ("fallback_name_rule", "Namkeen", "name_rule"),  # no tag -> name rule
-        ("tagged_beats_fallback", "Crackers & Savoury", "off_tag"),  # a tag beats a fallback rule
+        ("tagged_beats_fallback", "Biscuits", "off_tag"),  # a tag beats a fallback rule
         ("unmatched", "Other", "none"),
         ("unnormalised_tag", "Protein Powders", "off_tag"),  # 'en:Whey protein' -> en:whey-protein
         ("liquid_cap_to_other", "Other", "none"),  # 463 kcal "drink", no solid rule
-        ("liquid_cap_to_solid_rule", "Everyday Biscuits", "name_rule"),  # 400 kcal "milkshake"
+        ("liquid_cap_to_solid_rule", "Biscuits", "name_rule"),  # 400 kcal "milkshake"
         ("form_redirect", "Health Drink Mixes", "off_tag"),  # powder tag beats the drink tag
         ("dahi_tagged_yogurt", "Curd", "name_rule"),  # OFF tags most dahi en:yogurts
         ("ghee_tagged_butter", "Ghee", "name_rule"),  # OFF tags ghee en:butters
@@ -1235,7 +1235,7 @@ def shelf(wh: duckdb.DuckDBPyConnection, barcode: str) -> tuple[str, str]:
         # same name and brand, edited ingredients: the LLM never saw this evidence
         ("llm_ingredients_changed", ("Other", "none")),
         # OFF tagged it since: a tag beats an LLM label
-        ("llm_tag_wins", ("Everyday Biscuits", "off_tag")),
+        ("llm_tag_wins", ("Biscuits", "off_tag")),
         # the 'cola' rule's liquid pick fails the kcal cap; the LLM's SOLID shelf may place it
         ("llm_after_liquid_cap", ("Sweets", "llm")),
         # a LIQUID LLM pick can't rescue a 463 kcal "energy drink": still a data error
