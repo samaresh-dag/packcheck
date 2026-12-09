@@ -123,7 +123,8 @@ def test_first_publish_loads_everything(db: str, wh: Path, settings: Settings) -
     assert out.stats == load.PublishStats(gold_n, gold_n, 0, 0)
     assert q(db, "select count(*), bool_and(is_active) from products") == [(gold_n, True)]
     assert q(db, "select count(*) from categories")[0][0] == wh_scalar(
-        wh, "select count(*) from ref.categories"
+        wh,
+        "select count(*) from ref.categories where not is_family",  # families: never published
     )
     r = run_row(db, run_id)
     assert r["status"] == "published" and r["finished_at"] is not None

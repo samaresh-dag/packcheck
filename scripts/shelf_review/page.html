@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PackCheck · blind shelf labels</title>
+<style>
+  :root { --ink: #1d1d1b; --muted: #6b6b66; --line: #e2e0da; --bg: #faf9f6; --done: #2f7d4f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  header { position: sticky; top: 0; z-index: 1; background: #fff; border-bottom: 1px solid var(--line);
+           padding: 10px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; }
+  progress { width: 160px; }
+  button, label.btn { font: inherit; padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px;
+                      background: #fff; cursor: pointer; }
+  details { max-width: 900px; margin: 12px auto 0; padding: 0 16px; color: var(--muted); }
+  main { max-width: 900px; margin: 0 auto; padding: 12px 16px 80px; }
+  .card { display: grid; grid-template-columns: 120px 1fr; gap: 14px; background: #fff;
+          border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 10px 0; }
+  .card.done { border-color: var(--done); }
+  .card img { width: 120px; height: 120px; object-fit: contain; background: #f3f2ee; border-radius: 6px; }
+  .noimg { width: 120px; height: 120px; display: grid; place-items: center; background: #f3f2ee;
+           border-radius: 6px; color: var(--muted); font-size: 12px; }
+  .name { font-weight: 600; }
+  .brand, .ingr { color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  select { font: inherit; padding: 4px; min-width: 260px; }
+  input[type=text] { font: inherit; padding: 4px 6px; flex: 1; min-width: 160px; border: 1px solid var(--line);
+                     border-radius: 4px; }
+  a { color: inherit; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Blind shelf labels</h1>
+  <progress id="bar" value="0" max="1"></progress><span id="count"></span>
+  <label><input type="checkbox" id="todo"> show only unlabelled</label>
+  <button id="export">Export CSV</button>
+  <label class="btn">Import CSV <input type="file" id="import" accept=".csv" hidden></label>
+</header>
+<details>
+  <summary>How to label (read once)</summary>
+  <ul>
+    <li>Pick the shelf a shopper would look for this product on. Use the photo and the ingredients when the name is vague.</li>
+    <li><b>Other</b> = no shelf fits: tea, coffee, spices, masalas and jaljeera powders, oils, rice and grains, sugar and jaggery, eggs, meat and fish, frozen ready-to-cook snacks (fries, nuggets, tikkis), syrups and squash concentrates, plant milks, supplements, glucose and electrolyte powders.</li>
+    <li>Wet cooking pastes (ginger-garlic paste) go on <b>Cooking &amp; Other Sauces</b>; sweet drink powders like Tang on <b>Health Drink Mixes</b>.</li>
+    <li><b>Can't tell</b> = you genuinely can't tell what it is (counts as neither right nor wrong).</li>
+    <li>Answers save in this browser as you go. Click <b>Export CSV</b> when done and send me the file.</li>
+  </ul>
+</details>
+<main id="list"></main>
+<script>
+const DATA = /*__DATA__*/{};
+const KEY = "packcheck-shelf-review-v2";
+const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+const list = document.getElementById("list");
+
+function shelfSelect(value) {
+  const s = document.createElement("select");
+  s.add(new Option("— pick a shelf —", ""));
+  const groups = {};
+  for (const {category, aisle} of DATA.shelves) {
+    if (!groups[aisle]) { groups[aisle] = document.createElement("optgroup"); groups[aisle].label = aisle; s.add(groups[aisle]); }
+    groups[aisle].append(new Option(category, category));
+  }
+  const tail = document.createElement("optgroup"); tail.label = "No shelf";
+  tail.append(new Option("Other (no shelf fits)", "Other"), new Option("Can't tell", "unsure"));
+  s.add(tail);
+  s.value = value || "";
+  return s;
+}
+
+function save() { localStorage.setItem(KEY, JSON.stringify(saved)); progress(); }
+
+function progress() {
+  const n = DATA.items.filter(i => saved[i.code]?.label).length;
+  const bar = document.getElementById("bar");
+  bar.max = DATA.items.length; bar.value = n;
+  document.getElementById("count").textContent = `${n} / ${DATA.items.length}`;
+  const onlyTodo = document.getElementById("todo").checked;
+  for (const card of list.children) {
+    const done = !!saved[card.dataset.code]?.label;
+    card.classList.toggle("done", done);
+    card.hidden = onlyTodo && done;
+  }
+}
+
+function card(item, i) {
+  const c = document.createElement("section");
+  c.className = "card"; c.dataset.code = item.code;
+  const pic = item.image_url
+    ? Object.assign(document.createElement("img"), {src: item.image_url, loading: "lazy", alt: ""})
+    : Object.assign(document.createElement("div"), {className: "noimg", textContent: "no photo"});
+  const body = document.createElement("div");
+  const name = document.createElement("div"); name.className = "name";
+  name.textContent = `${i + 1}. ${item.name}`;
+  const brand = document.createElement("div"); brand.className = "brand";
+  const off = Object.assign(document.createElement("a"), {
+    href: `https://world.openfoodfacts.org/product/${encodeURIComponent(item.code)}`,
+    target: "_blank", rel: "noopener", textContent: "OFF page"});
+  brand.append(`${item.brand || "no brand"} · ${item.code} · `, off);
+  const ingr = document.createElement("div"); ingr.className = "ingr";
+  ingr.textContent = item.ingredients ? `Ingredients: ${item.ingredients}` : "No ingredients listed";
+  const row = document.createElement("div"); row.className = "row";
+  const sel = shelfSelect(saved[item.code]?.label);
+  const note = Object.assign(document.createElement("input"), {type: "text", placeholder: "note (optional)",
+                                                               value: saved[item.code]?.note || ""});
+  const update = () => {
+    saved[item.code] = {label: sel.value, note: note.value.trim(), at: new Date().toISOString()};
+    if (!sel.value && !note.value.trim()) delete saved[item.code];
+    save();
+  };
+  sel.addEventListener("change", update); note.addEventListener("change", update);
+  row.append(sel, note);
+  body.append(name, brand, ingr, row);
+  c.append(pic, body);
+  return c;
+}
+
+function csvCell(v) { v = String(v ?? ""); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }
+
+document.getElementById("export").addEventListener("click", () => {
+  const lines = [["code", "expected_category", "note", "labelled_at"].join(",")];
+  for (const i of DATA.items) {
+    const s = saved[i.code];
+    if (s?.label) lines.push([i.code, s.label, s.note, s.at].map(csvCell).join(","));
+  }
+  const a = Object.assign(document.createElement("a"), {
+    href: URL.createObjectURL(new Blob([lines.join("\n") + "\n"], {type: "text/csv"})),
+    download: "shelf_golden.csv"});
+  a.click();
+});
+
+document.getElementById("import").addEventListener("change", async e => {
+  const text = await e.target.files[0].text();
+  for (const line of text.trim().split("\n").slice(1)) {
+    const cells = line.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map(c => c.replace(/,$/, "").replace(/^"|"$/g, "").replace(/""/g, '"'));
+    if (cells[0] && cells[1]) saved[cells[0]] = {label: cells[1], note: cells[2] || "", at: cells[3] || ""};
+  }
+  save(); location.reload();
+});
+
+document.getElementById("todo").addEventListener("change", progress);
+DATA.items.forEach((item, i) => list.append(card(item, i)));
+progress();
+</script>
+</body>
+</html>

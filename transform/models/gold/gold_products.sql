@@ -26,10 +26,24 @@ with products as (
     inner join {{ ref('categories') }} as c on g.category = c.category
 ),
 
+-- M7c: a finer type within one shelf, for filtering and search (Protein Powders: Whey, Plant,
+-- Casein, Yeast). From the NAME only: ingredient lists mislead (whey powders list "soy
+-- lecithin"). No rule hit = NULL, never a guess: an unknown source is not whey.
+subtypes as (
+    select p.code, arg_max(r.subtype, r.rule_priority) as subtype
+    from products as p
+    inner join {{ ref('subtype_rules') }} as r
+        on r.category = p.category
+        and regexp_matches(p.name_text, r.pattern)
+        and (r.exclude_pattern is null or not regexp_matches(p.name_text, r.exclude_pattern))
+    group by p.code
+),
+
 with_family as (
-    select p.*, f.family_id, f.family_size, f.is_family_rep
+    select p.*, f.family_id, f.family_size, f.is_family_rep, st.subtype
     from products as p
     inner join {{ ref('gold_product_families') }} as f on p.code = f.code
+    left join subtypes as st on p.code = st.code
 ),
 
 thresholds as (
@@ -170,7 +184,9 @@ final as (
         -- pack sizes of one product share a family; only the representative is ranked (M6)
         family_id,
         family_size,
-        is_family_rep
+        is_family_rep,
+        -- M7c: protein source etc.; NULL = not known from the name
+        subtype
     from flagged
 ),
 

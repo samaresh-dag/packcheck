@@ -7,6 +7,7 @@ has a row whose expected outcome is written here by hand, not computed by the SQ
 
 from __future__ import annotations
 
+import csv
 import os
 import subprocess
 from pathlib import Path
@@ -456,6 +457,33 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "product_name": "Marie gold 5*117g (4)",
         "proteins_100g": "7.9",  # a different (older or newer) label: a label version
     },
+    # one brand spelt two ways (user report: "Super You" and "Superyou" ranked twice)
+    "brand_spaced": {
+        **GLUCO_LABEL,
+        "brands": "Super You",
+        "product_name": "Choco Hazelnut Wafer Mini",
+    },
+    "brand_joined": {
+        **GLUCO_LABEL,
+        "brands": "SUPERYOU",
+        "product_name": "Choco Hazelnut Wafer Mini",
+    },
+    # one owner, two brands (Mars: Snickers, Bounty); fixture barcodes all share one stem, and
+    # with the brand word stripped both names read "miniatures"
+    "owner_snickers": {**GLUCO_LABEL, "brands": "Snickers", "product_name": "Snickers Miniatures"},
+    "owner_bounty": {**GLUCO_LABEL, "brands": "Bounty", "product_name": "Bounty Miniatures"},
+    # OFF lost the brand on one barcode; the barcode stem says it's the same owner
+    "brand_missing": {
+        **JAM_LABEL,
+        "proteins_100g": "0.4",
+        "product_name": "Kissan Orange Marmalade",
+    },
+    "brand_present": {
+        **JAM_LABEL,
+        "proteins_100g": "0.4",
+        "brands": "Kissan",
+        "product_name": "Orange Marmalade",
+    },
     # misshelved products the energy-density flag surfaced (M6): the kind decides the shelf
     "ice_cream_sandwich": {
         **COMPLETE,
@@ -654,11 +682,82 @@ SCENARIOS: dict[str, dict[str, str]] = {
     },
 }
 IDS = {name: code(i) for i, name in enumerate(SCENARIOS)}
+KATAK_BATAK_INGREDIENTS = (
+    "Peanut (52%), Wheat Flour (Atta), Corn Starch, Edible Vegetable Oil (Palmolein, Rice Bran), "
+    "Sugar, Maltodextrin, Edible Common Salt, Chilli Powder (2.0%), Black Salt, Dehydrated "
+    "Vegetable Powder (Garlic, Onion, Lemon (0.4%)), Hydrolyzed Vegetable Protein (Soya), Acidity "
+    "Regulator (INS 330), Flavour Enhancer (INS 627, INS 631), Yeast Extract, Oregano, Natural & "
+    "Nature Identical Flavouring Substances (Chilli, Lemon), Paprika Extract (INS 160C)"
+)
+RED_BULL_INGREDIENTS = (
+    "Water, Sucrose, Glucose, Acidifier (Citric Acid), Carbon Dioxide, Taurine (0.4%), Acidity "
+    "Regulators (Sodium Bicarbonate, Magnesium Carbonate), Flavourings, Colours (Caramel, "
+    "Riboflavin), Caffeine (0.03%), Vitamins (Niacin, Pantothenic Acid, B6, B12)."
+)
 # Barcode edge cases, keyed by the raw code they need.
 BARCODE_ROWS = {
     "bad_check_digit": ("8900000009990", COMPLETE),
     "long_barcode": ("8900000000000123", COMPLETE),
     "missing_barcode": ("n/a", COMPLETE),
+    # M7c LLM shelf labels. These rows depend on REAL rows of transform/seeds/llm_category_labels.csv:
+    # each label's input_md5 was computed from Silver's name_text (lowercased product + generic
+    # name), brand and ingredients_text, so the fields below must match that data exactly. If a
+    # relabel changes one of these codes, update the row here.
+    "llm_shelved": (
+        "8906010502164",
+        {
+            **DENSE,
+            "product_name": "Katak Batak - Chilli Lemon",
+            "brands": "Balaji Wafers",
+            "ingredients_text": KATAK_BATAK_INGREDIENTS,
+        },
+    ),
+    # same barcode, new name: the label was made for "good day (chocochip)"
+    "llm_renamed": (
+        "8901063004092",
+        {**DENSE, "product_name": "Good Day Zing", "brands": "Britannia"},
+    ),
+    # same name and brand, edited ingredients: the label no longer matches what the LLM saw
+    "llm_ingredients_changed": (
+        "8906035641350",
+        {
+            **DENSE,
+            "product_name": "Kangla Bujiya",
+            "brands": "Kangla food products",
+            "ingredients_text": "Besan, Salt, Mirchi, Garlic, Edible Oil",
+        },
+    ),
+    # labelled Sweets, but OFF now tags it: a tag always beats the LLM
+    "llm_tag_wins": (
+        "8904004405712",
+        {
+            **DENSE,
+            "product_name": "Haldiram's Rasagulla",
+            "brands": "Haldiram's",
+            "ingredients_text": "Refined Sugar, Water, Milk Solids (Chhana) & Rose Water.",
+            "categories_tags": "en:dry-biscuits",
+        },
+    ),
+    "llm_after_liquid_cap": (
+        "8901719117060",
+        {
+            "energy-kcal_100g": "385",
+            "proteins_100g": "0",
+            "product_name": "Rol a cola",
+            "brands": "Parle",
+        },
+    ),
+    "llm_liquid_blocked": (
+        "90162602",
+        {
+            "energy-kcal_100g": "463",
+            "proteins_100g": "0",
+            "product_name": "Red Bull Energy Drink",
+            "generic_name": "Energy drink",
+            "brands": "Red Bull",
+            "ingredients_text": RED_BULL_INGREDIENTS,
+        },
+    ),
     "dup_old": (
         "8900000009983",
         {**COMPLETE, "product_name": "Older", "last_modified_t": "1600000000"},
@@ -922,12 +1021,12 @@ def test_warnings_keep_the_row(warehouse) -> None:
         ("tag_priority", "Flavoured Milk", "off_tag"),  # flavoured-milks (85) beats milks (70)
         ("override_bournvita", "Health Drink Mixes", "name_rule"),  # brand override beats en:milks
         ("override_infant", "Other", "name_rule"),  # infant food is never ranked
-        ("fallback_name_rule", "Namkeen & Chips", "name_rule"),  # no tag -> name rule
-        ("tagged_beats_fallback", "Biscuits & Cookies", "off_tag"),  # a tag beats a fallback rule
+        ("fallback_name_rule", "Namkeen", "name_rule"),  # no tag -> name rule
+        ("tagged_beats_fallback", "Biscuits", "off_tag"),  # a tag beats a fallback rule
         ("unmatched", "Other", "none"),
         ("unnormalised_tag", "Protein Powders", "off_tag"),  # 'en:Whey protein' -> en:whey-protein
         ("liquid_cap_to_other", "Other", "none"),  # 463 kcal "drink", no solid rule
-        ("liquid_cap_to_solid_rule", "Biscuits & Cookies", "name_rule"),  # 400 kcal "milkshake"
+        ("liquid_cap_to_solid_rule", "Biscuits", "name_rule"),  # 400 kcal "milkshake"
         ("form_redirect", "Health Drink Mixes", "off_tag"),  # powder tag beats the drink tag
         ("dahi_tagged_yogurt", "Curd", "name_rule"),  # OFF tags most dahi en:yogurts
         ("ghee_tagged_butter", "Ghee", "name_rule"),  # OFF tags ghee en:butters
@@ -935,7 +1034,7 @@ def test_warnings_keep_the_row(warehouse) -> None:
         ("chaas_masala_spice", "Other", "none"),  # a spice blend, not the drink
         ("chaas_drink", "Buttermilk", "name_rule"),
         ("classic_dahi", "Curd", "name_rule"),  # 'lassi' must not match inside 'classic'
-        ("fried_moong_dal", "Namkeen & Chips", "cap_reroute"),  # fat cap: fried, not raw dal
+        ("fried_moong_dal", "Namkeen", "cap_reroute"),  # fat cap: fried, not raw dal
         ("raw_moong_dal", "Dal & Pulses", "off_tag"),
         # podium audit (M6)
         ("whey_cookies_flavour", "Protein Powders", "name_rule"),  # 'cookies' is the flavour
@@ -946,11 +1045,11 @@ def test_warnings_keep_the_row(warehouse) -> None:
         ("noodle_seasoning", "Other", "name_rule"),  # the seasoning sachet is not
         ("dahi_tikki", "Other", "none"),  # a frozen snack, not curd
         ("paneer_paratha", "Breads", "name_rule"),
-        ("cheese_flavour_snack", "Namkeen & Chips", "name_rule"),
+        ("cheese_flavour_snack", "Namkeen", "name_rule"),
         ("raw_poha_tagged_cereal", "Other", "name_rule"),  # raw poha: no apples-to-apples shelf
         ("instant_poha", "Ready-to-Eat & Instant Mixes", "name_rule"),
         ("papad_tagged_bread", "Papad", "name_rule"),  # its own shelf, ranked by sodium
-        ("fried_papad_snack", "Namkeen & Chips", "cap_reroute"),  # Papad fat cap: 35 g > 10
+        ("fried_papad_snack", "Namkeen", "cap_reroute"),  # Papad fat cap: 35 g > 10
         ("aam_papad", "Sweets", "name_rule"),  # mango leather, not papad
         ("pb_powder", "Other", "name_rule"),  # defatted powder is not peanut butter
         ("cocoa_powder_tagged_drink_mix", "Other", "name_rule"),  # a baking ingredient
@@ -1064,6 +1163,25 @@ def test_multipack_count_in_a_name_is_not_part_of_the_name(warehouse) -> None:
     )
 
 
+def test_brand_spelling_does_not_split_a_product(warehouse) -> None:
+    """User report: "Super You" and "Superyou", same product and label, ranked twice."""
+    a, b = gold(warehouse, "brand_spaced"), gold(warehouse, "brand_joined")
+    assert a["family_id"] == b["family_id"] and a["family_size"] == 2
+
+
+def test_same_barcode_owner_needs_a_lookalike_brand(warehouse) -> None:
+    """A shared barcode prefix links a product whose brand OFF lost, but never two different
+    brands of one owner (Snickers and Bounty Miniatures: same label numbers, same "miniatures")."""
+    assert (
+        gold(warehouse, "brand_missing")["family_id"]
+        == gold(warehouse, "brand_present")["family_id"]
+    )
+    assert (
+        gold(warehouse, "owner_snickers")["family_id"]
+        != gold(warehouse, "owner_bounty")["family_id"]
+    )
+
+
 def test_one_word_name_never_absorbs_a_variant(warehouse) -> None:
     """Brand stripped, "Parle-G" is just {g}: it must not swallow "Parle-G Gold", a different
     biscuit, even with a copied label."""
@@ -1143,6 +1261,59 @@ def test_manual_override_is_final_and_labelled(warehouse) -> None:
         "SELECT category, category_source FROM gold.gold_products WHERE code = ?", params=[override]
     ).fetchall()
     assert row == [("Soft Drinks", "manual")]
+
+
+def shelf(wh: duckdb.DuckDBPyConnection, barcode: str) -> tuple[str, str]:
+    rows = wh.sql(
+        "SELECT category, category_source FROM gold.gold_products WHERE code = ?", params=[barcode]
+    ).fetchall()
+    assert len(rows) == 1, barcode
+    return rows[0]
+
+
+@pytest.mark.parametrize(
+    ("scenario", "expected"),
+    [
+        # no tag or rule places it: the LLM's shelf, labelled as such
+        ("llm_shelved", ("Namkeen", "llm")),
+        # OFF renamed the product since it was labelled: the label no longer applies
+        ("llm_renamed", ("Other", "none")),
+        # same name and brand, edited ingredients: the LLM never saw this evidence
+        ("llm_ingredients_changed", ("Other", "none")),
+        # OFF tagged it since: a tag beats an LLM label
+        ("llm_tag_wins", ("Biscuits", "off_tag")),
+        # the 'cola' rule's liquid pick fails the kcal cap; the LLM's SOLID shelf may place it
+        ("llm_after_liquid_cap", ("Sweets", "llm")),
+        # a LIQUID LLM pick can't rescue a 463 kcal "energy drink": still a data error
+        ("llm_liquid_blocked", ("Other", "none")),
+    ],
+)
+def test_llm_shelf_label(warehouse, scenario: str, expected: tuple[str, str]) -> None:
+    assert shelf(warehouse, BARCODE_ROWS[scenario][0]) == expected
+
+
+def test_llm_scenarios_have_a_seed_row() -> None:
+    """The 'falls back' scenarios only prove something if a label exists for the code."""
+    with (ROOT / "transform" / "seeds" / "llm_category_labels.csv").open() as f:
+        seeded = {r["code"]: r["category"] for r in csv.DictReader(f)}
+    for scenario in (
+        "llm_renamed",
+        "llm_ingredients_changed",
+        "llm_tag_wins",
+        "llm_liquid_blocked",
+    ):
+        assert seeded.get(BARCODE_ROWS[scenario][0], "Other") != "Other", scenario
+
+
+@pytest.mark.parametrize("scenario", ["llm_after_liquid_cap", "llm_liquid_blocked"])
+def test_llm_cap_reroute_is_still_flagged(warehouse, scenario: str) -> None:
+    """An LLM label that rescues a cap reroute doesn't hide the data warning."""
+    (warnings, rerouted) = warehouse.sql(
+        "SELECT g.dq_warnings, c.rerouted_above_liquid_cap FROM gold.gold_products AS g "
+        "JOIN gold.gold_product_categories AS c USING (code) WHERE g.code = ?",
+        params=[BARCODE_ROWS[scenario][0]],
+    ).fetchone()
+    assert "liquid_kcal_above_cap" in warnings and rerouted
 
 
 def test_too_little_energy_for_the_shelf_makes_the_whole_label_untrusted(warehouse) -> None:

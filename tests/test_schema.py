@@ -73,20 +73,21 @@ def test_category_source_rejects_unknown_value(fresh_db: str) -> None:
     [
         "'name_rule', 'none'",  # before category_overrides
         "'name_rule', 'manual', 'none'",  # before cap_reroute (M6 review)
+        "'name_rule', 'manual', 'cap_reroute', 'none'",  # before llm (M7c)
     ],
 )
 def test_category_source_gains_new_values_on_an_old_database(
     fresh_db: str, old_values: str
 ) -> None:
-    """An older database gets 'manual' and 'cap_reroute' added on the next apply."""
-    old = SCHEMA.replace("'name_rule', 'manual', 'cap_reroute', 'none'", old_values)
+    """An older database gets 'manual', 'cap_reroute' and 'llm' added on the next apply."""
+    old = SCHEMA.replace("'name_rule', 'manual', 'cap_reroute', 'llm', 'none'", old_values)
     assert old != SCHEMA
     with psycopg.connect(fresh_db, autocommit=True) as conn:
         conn.execute(ROLES_SHIM)
         conn.execute(old)
     apply(fresh_db)
     with psycopg.connect(fresh_db) as conn:
-        for i, source in enumerate(("manual", "cap_reroute")):
+        for i, source in enumerate(("manual", "cap_reroute", "llm")):
             conn.execute(
                 "insert into public.products (code, name, aisle, category, row_hash, category_source)"
                 " values (%s, 'x', 'Dairy', 'Milk', 'h', %s)",
@@ -243,3 +244,20 @@ def test_categories_display_order_swap_in_one_transaction(fresh_db: str) -> None
         with pytest.raises(psycopg.errors.UniqueViolation):
             conn.execute("update public.categories set display_order = 20 where category = 'Curd'")
             conn.commit()
+
+
+def test_old_default_sort_check_is_migrated(fresh_db: str) -> None:
+    """A database created before kcal_asc (production) gets the wider CHECK on the next apply."""
+    apply(fresh_db)
+    with psycopg.connect(fresh_db, autocommit=True) as conn:
+        conn.execute("alter table public.categories drop constraint categories_default_sort_check")
+        conn.execute(
+            "alter table public.categories add constraint categories_default_sort_check"
+            " check (default_sort in ('protein_desc', 'fibre_desc', 'sugar_asc', 'sodium_asc'))"
+        )
+    apply(fresh_db)
+    with psycopg.connect(fresh_db) as conn:
+        conn.execute(
+            "insert into public.categories (category, aisle, is_liquid, display_order, default_sort)"
+            " values ('Milk', 'Dairy', true, 10, 'kcal_asc')"
+        )

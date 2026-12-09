@@ -20,7 +20,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: [off_tag, name_rule, manual, cap_reroute, none]
+                values: [off_tag, name_rule, manual, cap_reroute, llm, none]
 
   - name: gold_products
     description: >
@@ -35,7 +35,7 @@ models:
       - name: aisle
         data_tests: [not_null]
       - name: category_source
-        description: off_tag | name_rule | manual (category_overrides seed) | cap_reroute (moved by the shelf's fat or protein cap) | none. The UI marks name_rule and cap_reroute "auto-shelved".
+        description: off_tag | name_rule | manual (category_overrides seed) | cap_reroute (moved by the shelf's fat or protein cap) | llm (reviewed LLM label, llm_category_labels seed) | none. The UI marks name_rule and cap_reroute "auto-shelved" and llm "AI-shelved".
       - name: red_flags
         description: Flags whose input is known and over the threshold.
         data_tests: [not_null]

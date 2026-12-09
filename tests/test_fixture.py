@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import csv
+from pathlib import Path
 
+import duckdb
 import pytest
 
 from tests.conftest import FIXTURE_TSV, ROOT
@@ -57,14 +59,17 @@ def test_contains_in_scope_and_out_of_scope_rows(rows: list[dict[str, str]]) -> 
     assert len(india) < len(rows), "need non-India rows to test the country filter"
 
 
-def test_every_category_is_represented(rows: list[dict[str, str]]) -> None:
-    """Ties the fixture to the taxonomy seed: each category has >= 1 tagged fixture row."""
-    with (ROOT / "transform/seeds/category_tag_map.csv").open() as fh:
-        tag_to_cat = {r["off_tag"]: r["category"] for r in csv.DictReader(fh)}
+def test_every_category_is_represented(built: tuple[Path, Path]) -> None:
+    """Ties the fixture to the taxonomy: once classified, every published shelf holds at least
+    one fixture product, so every tag, name rule and refine rule path runs in CI. Checked on
+    the classified output (M7c): shelves like Cup Noodles are reached by name, not by tag."""
     with (ROOT / "transform/seeds/categories.csv").open() as fh:
-        all_cats = {r["category"] for r in csv.DictReader(fh)}
-    seen = {tag_to_cat[t] for r in rows for t in r["categories_tags"].split(",") if t in tag_to_cat}
-    assert all_cats - seen == set()
+        shelves = {r["category"] for r in csv.DictReader(fh) if r["is_family"] != "true"}
+    with duckdb.connect(str(built[1]), read_only=True) as con:
+        seen = {
+            r[0] for r in con.sql("select distinct category from gold.gold_products").fetchall()
+        }
+    assert shelves - seen == set()
 
 
 def _num(r: dict[str, str], col: str) -> float | None:

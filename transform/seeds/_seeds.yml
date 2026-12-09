@@ -27,6 +27,7 @@ seeds:
         min_kcal_100g: double
         kcal_floor_exempt_pattern: varchar
         min_sugar_share_of_carbs: double
+        is_family: boolean
     columns:
       - name: category
         description: Leaderboards rank only within one category (apples-to-apples).
@@ -55,14 +56,13 @@ seeds:
           Must be set for every liquid category and only for liquids (tested).
       - name: default_sort
         description: >
-          The leaderboard's first sort: the nutrient that best separates healthier from less
-          healthy products on THIS shelf (sugar for honey, sodium for namkeen, fibre for oats,
-          protein for paneer). Users can switch to any sort. NULL only where no nutrient
-          separates the products (Ghee) or nothing is ranked (Other) - tested.
+          The leaderboard's first sort: kcal_asc (lowest calories first) on every ranked shelf
+          (user call, 10 Dec 2026; was a per-shelf nutrient before). Users can switch to any
+          sort. NULL only on Other, where nothing is ranked - tested.
         data_tests:
           - accepted_values:
               arguments:
-                values: [protein_desc, fibre_desc, sugar_asc, sodium_asc]
+                values: [protein_desc, fibre_desc, sugar_asc, sodium_asc, fat_asc, kcal_asc]
       - name: min_sugars_100g
         description: >
           Sanity floor for sugar on shelves where a near-zero value is physically implausible
@@ -77,6 +77,13 @@ seeds:
           (Jams: sugar-free claims; Dry Fruits: nuts / trail mix / panchmeva; Soft Drinks: energy
           gels, kombucha). Per shelf on purpose: "sugar free" can't explain a 0 g honey. Only
           where a floor or a sugar share is set (tested).
+      - name: is_family
+        description: >
+          M7c: an intermediate shelf that is split into finer ones (Biscuits & Cookies ->
+          Cream Biscuits, Cookies, Biscuits). Tags, name rules and
+          caps may still point at it; category_refine_rules then move every product to a child.
+          Never published, never a final category (tested).
+        data_tests: [not_null]
       - name: min_sugar_share_of_carbs
         description: >
           Sugar sanity check relative to carbs (M6 review), for shelves where a fixed floor can't
@@ -173,6 +180,72 @@ seeds:
       - name: reason
         data_tests: [not_null]
 
+  - name: subtype_rules
+    description: >
+      M7c: a finer type within one shelf, from the product NAME (Protein Powders: Whey, Plant,
+      Casein, Yeast), used to filter a shelf and by search ("whey protein" shows only Whey).
+      Highest rule_priority wins; no hit leaves subtype NULL (unknown, never assumed).
+    config:
+      column_types:
+        rule_id: varchar
+        category: varchar
+        subtype: varchar
+        pattern: varchar
+        exclude_pattern: varchar
+        rule_priority: integer
+    columns:
+      - name: rule_id
+        data_tests: [unique, not_null]
+      - name: category
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+      - name: subtype
+        data_tests: [not_null]
+      - name: pattern
+        data_tests: [not_null]
+
+  - name: category_refine_rules
+    description: >
+      M7c shelf split. SCOPED name rules: each moves a product only FROM one shelf TO another,
+      applied after every other classification step (tags, name rules, caps, overrides). Scope
+      is the point: "cream" means a cream biscuit only on the biscuit family, never on ice cream
+      or a "cookies & cream" whey. A family (categories.is_family) is an intermediate shelf: its
+      rules must end in a catch-all ('^', which matches even an empty name) so nothing is left on it (tested). Highest
+      rule_priority wins within a from_category.
+    config:
+      column_types:
+        rule_id: varchar
+        from_category: varchar
+        to_category: varchar
+        pattern: varchar
+        exclude_pattern: varchar
+        rule_priority: integer
+    columns:
+      - name: rule_id
+        data_tests: [unique, not_null]
+      - name: from_category
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+      - name: to_category
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+      - name: pattern
+        data_tests: [not_null]
+      - name: rule_priority
+        data_tests: [not_null]
+
   - name: category_name_rules
     description: >
       Regex over lowercased product_name + generic_name; exclude_pattern vetoes a match;
@@ -231,6 +304,37 @@ seeds:
                 to: ref('categories')
                 field: category
       - name: reason
+        data_tests: [not_null]
+
+  - name: llm_category_labels
+    description: >
+      M7c: a shelf picked by an LLM (closed list of leaf shelves) for complete products no tag or
+      name rule places (category_source 'none'). Applied after tags and rules, before caps, so
+      every liquid/fat/protein cap and refine rule still checks it; category_source = 'llm'.
+      Valid only while the evidence it was made from is unchanged (input_md5 = md5 of Silver
+      name_text, brand and ingredients_text): an edited product drops back to 'Other' and the
+      queue. 'Other' rows record "looked at, no
+      shelf fits". Built by scripts/llm_shelf_labels.py; reviewed as a git diff.
+    config:
+      column_types:
+        code: varchar
+        category: varchar
+        input_md5: varchar
+        labelled_by: varchar
+        label_version: varchar
+    columns:
+      - name: code
+        data_tests: [unique, not_null]
+      - name: category
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('categories')
+                field: category
+      - name: input_md5
+        data_tests: [not_null]
+      - name: labelled_by
         data_tests: [not_null]
 
   - name: golden_categories

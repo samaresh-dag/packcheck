@@ -75,14 +75,19 @@ const googleHref = (p) => `https://www.google.com/search?q=${encodeURIComponent(
 
 // Shelves not taken from OFF's own category tags or a human review get a badge saying why.
 const AUTO_SHELVED = {
-  name_rule: 'Shelf picked from the product name',
-  cap_reroute: "Moved here because its fat or protein is beyond what the tagged shelf's products contain",
+  name_rule: ['auto-shelved', 'Shelf picked from the product name'],
+  cap_reroute: ['auto-shelved', "Moved here because its fat or protein is beyond what the tagged shelf's products contain"],
+  llm: ['AI-shelved', 'No rule or OFF tag places this product; an AI picked the shelf from its name, brand and ingredients'],
+};
+const shelvedBadge = (p) => {
+  const why = AUTO_SHELVED[p.category_source];
+  return why ? `<span class="badge warn" title="${why[1]}">${why[0]}</span>` : '';
 };
 
 function header(p) {
   return `<p class="crumbs"><a href="#/">Home</a> <span aria-hidden="true">→</span>
       ${p.category === 'Other' ? '<span>Unranked</span>' : `<a href="${shelfHref(p.category)}">${esc(p.category)}</a>`}
-      ${AUTO_SHELVED[p.category_source] ? `<span class="badge warn" title="${AUTO_SHELVED[p.category_source]}">auto-shelved</span>` : ''}</p>
+      ${shelvedBadge(p)}</p>
     ${brandOf(p) ? `<p class="brand-big">${esc(brandOf(p))}</p>` : ''}
     <h1 class="product-title ${brandOf(p) ? 'under-brand' : ''}"><a class="title-link" href="${googleHref(p)}"
       target="_blank" rel="noopener noreferrer" title="Search Google for this product (opens a new tab)">${esc(p.name)}<span

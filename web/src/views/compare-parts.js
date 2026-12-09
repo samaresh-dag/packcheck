@@ -62,7 +62,7 @@ export function overlay(list) {
   const describe = list.map((p, i) => `${i + 1}: ${SERIES[i].name}`).join(', ');
   return `<section class="overlay-card" aria-labelledby="ov-h">
     <h2 id="ov-h" class="ov-title">Nutrient shapes</h2>
-    <p class="note">Each spoke is scaled to the highest value among these products, so the shapes show who has more of what. Reaching out on protein and fibre is good; on sugar, sodium and sat fat it is bad. A missing value sits at the centre.</p>
+    <p class="note">Each spoke is scaled to the highest value among these products, so the shapes show who has more of what. Reaching out on protein and fibre is good; on sugar, sodium and fat it is bad. A missing value sits at the centre.</p>
     <svg class="ov" viewBox="-24 -16 248 232" role="img" aria-label="Fingerprints overlaid, ${esc(describe)}. Same numbers as the table below.">
       <polygon points="${ring}" fill="#FFF6D6" stroke="#E8DDB5" stroke-width="1.5"></polygon>
       ${rim.spokes.map((s) => `<line x1="100" y1="100" x2="${s.tipX}" y2="${s.tipY}" stroke="#E8DDB5" stroke-width="1.5"></line>`).join('')}

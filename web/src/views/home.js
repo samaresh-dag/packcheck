@@ -4,7 +4,10 @@ import { leaderboard, shelves } from '../api.js';
 import { esc } from '../lib.js';
 import { errorBox, listLoading, productRow, reducedMotion, shelfHref } from '../ui.js';
 
-const FEATURED = 'Paneer';
+// The shelf shown on home (user call, 10 Dec 2026: Ice Cream, was Paneer), with its short name.
+const FEATURED = 'Ice Cream & Frozen Desserts';
+const FEATURED_LABEL = 'Ice cream';
+const FEATURED_SORT = 'kcal_asc'; // every shelf opens on lowest calories first
 const MARQUEE_PX_PER_S = 45;
 const RESUME_AFTER_MS = 2500; // after a swipe, let people read before drifting again
 
@@ -17,11 +20,11 @@ export async function render(main) {
     if (q) location.hash = `#/search?q=${encodeURIComponent(q)}`;
   });
 
-  const [cats, top] = await Promise.allSettled([shelves(), leaderboard(FEATURED, ['protein_desc'])]);
+  const [cats, top] = await Promise.allSettled([shelves(), leaderboard(FEATURED, [FEATURED_SORT])]);
   const stopBand = fillShelves(main, cats);
   const list = main.querySelector('#featured');
   list.innerHTML = top.status === 'fulfilled'
-    ? top.value.slice(0, 3).map((p, i) => productRow(p, { rank: i + 1, sort: 'protein_desc' })).join('')
+    ? top.value.slice(0, 3).map((p, i) => productRow(p, { rank: i + 1, sort: FEATURED_SORT })).join('')
       || '<li class="empty">No ranked products on this shelf yet.</li>'
     : `<li>${errorBox(top.reason)}</li>`;
   return () => stopBand?.();
@@ -111,9 +114,9 @@ const markup = () => `<div class="wrap">
         <svg class="i-play" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1.5v11l9.5-5.5z"></path></svg>
       </button></div>
     <section aria-labelledby="featured-h">
-      <div class="section-head"><h2 id="featured-h">${FEATURED} shelf</h2><span>most protein first</span></div>
+      <div class="section-head"><h2 id="featured-h">${FEATURED_LABEL} shelf</h2><span>fewest calories first</span></div>
       <ol class="rows" id="featured">${listLoading('the shelf')}</ol>
-      <p style="margin-top:14px"><a class="btn" href="${shelfHref(FEATURED)}">See all ${FEATURED} →</a></p>
+      <p style="margin-top:14px"><a class="btn" href="${shelfHref(FEATURED)}">See all ${FEATURED_LABEL.toLowerCase()} →</a></p>
     </section>
     <section aria-labelledby="aisles-h">
       <div class="section-head"><h2 id="aisles-h">Browse shelves</h2><span>apples to apples only</span></div>

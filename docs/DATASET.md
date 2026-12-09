@@ -13,7 +13,7 @@ the `gold-latest` release always holds what the website serves).
   manifest inside still lists them under their dated names (its `snapshot_date` says which).
 - **Versions:** each monthly release's `DATASET.md` describes the newest schema in it; every
   manifest carries the `schema_version` its files follow.
-- **Schema version:** 1.0.0 (semver: a removed, renamed or retyped column bumps the
+- **Schema version:** 1.1.0 (semver: a removed, renamed or retyped column bumps the
   major version; an added column bumps the minor version).
 - **Rows:** one per barcode, ordered by `code`. Compare products only within one `category`.
 - **Missing is not zero:** a NULL nutrient (an empty cell in the CSV) means the label doesn't
@@ -27,7 +27,7 @@ the `gold-latest` release always holds what the website serves).
 | `brand` | VARCHAR | Brand(s) as listed on Open Food Facts, comma-separated. |
 | `aisle` | VARCHAR | Navigation group (Dairy, Snacks, ...). Never used for ranking. |
 | `category` | VARCHAR | PackCheck shelf. Products are only comparable within one category; 'Other' is unranked. |
-| `category_source` | VARCHAR | How the shelf was chosen: off_tag | name_rule | manual | cap_reroute | none. |
+| `category_source` | VARCHAR | How the shelf was chosen: off_tag | name_rule | manual | cap_reroute | llm | none. |
 | `is_liquid` | BOOLEAN | Liquid shelf: nutrient values are per 100 ml instead of per 100 g. |
 | `countries` | VARCHAR[] | Open Food Facts country tags (e.g. en:india). |
 | `kcal_100g` | DOUBLE | Energy, kcal per 100 g/ml. NULL = not on the label (never 0). |
@@ -57,3 +57,4 @@ the `gold-latest` release always holds what the website serves).
 | `is_family_rep` | BOOLEAN | The one barcode of the family that leaderboards rank. |
 | `off_url` | VARCHAR | This product on Open Food Facts (attribution; fix wrong data there). |
 | `snapshot_date` | DATE | Date of the Open Food Facts export this row came from. |
+| `subtype` | VARCHAR | Finer type within the shelf (Protein Powders: Whey, Plant, Casein, Yeast); NULL = unknown. |

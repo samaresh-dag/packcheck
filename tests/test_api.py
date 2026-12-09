@@ -191,6 +191,24 @@ def test_protein_leaderboard_ranks_known_values_only(api: psycopg.Connection) ->
     ]  # fmt: skip
 
 
+def test_subtype_filter_keeps_one_type_in_shelf_order(api: psycopg.Connection) -> None:
+    """M7c: "whey protein" opens the shelf filtered to Whey. Order is still the whole shelf's;
+    a product whose subtype is unknown (NULL) never matches a filter, and no filter shows all."""
+    api.execute("reset role")
+    api.execute(
+        "update products set subtype = 'Whey' where code in ('8901000000001', '8901000000005')"
+    )
+    api.execute("update products set subtype = 'Plant' where code = '8901000000003'")
+    api.execute("set role anon")
+    full = board(api, "Paneer", "protein_desc")
+    assert board(api, "Paneer", "protein_desc", sub="Whey") == [
+        c for c in full if c in ("8901000000001", "8901000000005")
+    ]
+    assert board(api, "Paneer", "protein_desc", sub="Plant") == ["8901000000003"]
+    assert board(api, "Paneer", "protein_desc", sub="Yeast") == []
+    assert board(api, "Paneer", "protein_desc", sub=None) == full
+
+
 def test_implausible_value_never_wins_an_ascending_sort(api: psycopg.Connection) -> None:
     """0 mg sodium flagged implausible sorts after every verified value, not first; and a unit
     slip (9,000 mg, flagged too high) is unknown too, not the saltiest real value."""

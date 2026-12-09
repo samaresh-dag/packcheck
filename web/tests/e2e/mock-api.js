@@ -9,7 +9,7 @@ export const KEY = 'test-anon-key';
 const base = {
   aisle: 'Dairy', category: 'Paneer', category_source: 'off_tag', is_liquid: false,
   red_flags: [], unknown_flags: [], good_flags: [], dq_warnings: [], is_incomplete: false,
-  fiber_100g: null, sat_fat_100g: null, kcal_100g: null, serving_size: null, serving_quantity_g: null,
+  fiber_100g: null, sat_fat_100g: null, fat_100g: null, trans_fat_100g: null, kcal_100g: null, serving_size: null, serving_quantity_g: null,
   countries: ['en:india'], data_source: 'openfoodfacts', is_active: true,
   family_id: null, family_size: 1, is_family_rep: true,
 };
@@ -37,7 +37,8 @@ export const PRODUCTS = [
   { ...base, code: '0012345678905', name: '<img src=x onerror=alert(1)> Masala Noodles', brand: 'Wai Wai',
     aisle: 'Breakfast & Staples', category: 'Noodles', protein_100g: 10, sugars_100g: 2.3,
     sodium_mg_100g: 0, sat_fat_100g: 9.3, kcal_100g: 484, red_flags: ['high_sat_fat'],
-    unknown_flags: ['high_sodium'], dq_warnings: ['implausible_low_sodium'] },
+    unknown_flags: ['high_sodium'], dq_warnings: ['implausible_low_sodium'],
+    category_source: 'llm' }, // no rule placed it; an LLM picked the shelf (M7c badge test)
   { ...base, code: '8901058000017', name: 'Atta Noodles', brand: 'Maggi', aisle: 'Breakfast & Staples',
     category: 'Noodles', protein_100g: 9, sugars_100g: 2, sodium_mg_100g: 900, kcal_100g: 400,
     red_flags: ['high_sodium'], family_id: '8901058000017', family_size: 2 },
@@ -47,13 +48,20 @@ export const PRODUCTS = [
     unknown_flags: ['high_sugar', 'high_sodium', 'high_sat_fat'], dq_warnings: ['implausible_energy_density'],
     family_id: '8901058000017', family_size: 2, is_family_rep: false },
   { ...base, code: '8901000000099', name: 'Cow Ghee', brand: 'Amul', category: 'Ghee',
-    protein_100g: 0, sugars_100g: 0, sodium_mg_100g: 0, sat_fat_100g: 60, kcal_100g: 897 },
+    protein_100g: 0, sugars_100g: 0, sodium_mg_100g: 0, sat_fat_100g: 60, fat_100g: 99.7, trans_fat_100g: 2.5,
+    kcal_100g: 897, red_flags: ['high_sat_fat', 'contains_trans_fat'] },
+  // M7c: Protein Powders with a protein source (subtype); one source unknown
+  ...[['8906100000001', 'Raw Whey Isolate', 'Whey', 90], ['8906100000002', 'Pea Protein', 'Plant', 80],
+    ['8906100000003', 'Fermented Yeast Protein', 'Yeast', 78], ['8906100000004', 'Gourmet Protein Powder', null, 75]]
+    .map(([code, name, subtype, protein]) => ({ ...base, code, name, brand: 'Test', aisle: 'Protein & Fitness',
+      category: 'Protein Powders', protein_100g: protein, sugars_100g: 1, sodium_mg_100g: 200, kcal_100g: 380, subtype })),
 ];
 
 export const CATEGORIES = [
   { category: 'Paneer', aisle: 'Dairy', is_liquid: false, display_order: 40, default_sort: 'protein_desc' },
   { category: 'Noodles', aisle: 'Breakfast & Staples', is_liquid: false, display_order: 170, default_sort: 'sodium_asc' },
   { category: 'Ghee', aisle: 'Dairy', is_liquid: false, display_order: 60, default_sort: null },
+  { category: 'Protein Powders', aisle: 'Protein & Fitness', is_liquid: false, display_order: 80, default_sort: 'protein_desc' },
   { category: 'Other', aisle: 'Other', is_liquid: false, display_order: 999, default_sort: null },
 ];
 
@@ -114,10 +122,11 @@ function productRank({ product_code: code }) {
   return [{ rank: board.findIndex((x) => x.code === p.code) + 1, ranked: board.length, sort }]; // the family's rank
 }
 
-function leaderboard({ shelf, sorts, strict, exclude_red: excludeRed, max_rows: maxRows }) {
+function leaderboard({ shelf, sorts, strict, exclude_red: excludeRed, max_rows: maxRows, sub }) {
   return ranking(shelf, sorts)
     .filter((p) => !strict || p.unknown_flags.length === 0)
     .filter((p) => !excludeRed || p.red_flags.length === 0)
+    .filter((p) => !sub || p.subtype === sub) // unknown (null) never matches, as in SQL
     .slice(0, maxRows ?? 100);
 }
 

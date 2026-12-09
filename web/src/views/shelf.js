@@ -3,7 +3,7 @@
 // Long-press a row to fling it into the Compare tray (the product page has a plain button too).
 import { addToCompare } from '../main.js';
 import { PAGE, leaderboard, shelfProducts, shelves } from '../api.js';
-import { esc, parseSorts } from '../lib.js';
+import { SUBTYPES, esc, parseSorts } from '../lib.js';
 import {
   errorBox, listLoading, loading, productRow, shelfHref, sortChips, wireLongPress,
 } from '../ui.js';
@@ -29,6 +29,8 @@ export async function render(main, { segment: shelf, query }) {
     implicit: !asked.length,
     strict: query.get('strict') === '1',
     excludeRed: query.get('red') === '1',
+    // M7c: one subtype of the shelf (Whey on Protein Powders); unknown values are ignored
+    sub: SUBTYPES[shelf]?.includes(query.get('sub')) ? query.get('sub') : null,
   };
   const fromSearch = query.get('from') === 'search' && query.get('q');
   const searchAll = fromSearch
@@ -41,12 +43,13 @@ export async function render(main, { segment: shelf, query }) {
   if (await fillBoard(board, state)) wireLongPress(board, addToCompare);
 }
 
-function controls(meta, { shelf, sorts, implicit, strict, excludeRed }) {
+function controls(meta, { shelf, sorts, implicit, strict, excludeRed, sub }) {
   const href = (over) => {
     const q = new URLSearchParams({
-      sort: sorts.join(','), strict: strict ? '1' : '0', red: excludeRed ? '1' : '0', ...over,
+      sort: sorts.join(','), strict: strict ? '1' : '0', red: excludeRed ? '1' : '0', sub: sub ?? '', ...over,
     });
     if (!q.get('sort')) q.delete('sort'); // every sort removed: back to the shelf's default
+    if (!q.get('sub')) q.delete('sub');
     return `${shelfHref(shelf)}?${q}`;
   };
   return `<p class="crumbs"><a href="#/">Home</a> <span aria-hidden="true">→</span> <span>${esc(meta.aisle)}</span></p>
@@ -54,6 +57,7 @@ function controls(meta, { shelf, sorts, implicit, strict, excludeRed }) {
       <h1 style="font-size:clamp(44px,12vw,72px)">${esc(shelf)}</h1>
       <span>${meta.is_liquid ? 'per 100 ml' : 'per 100 g'}</span>
     </div>
+    ${subtypeChips(shelf, sub, href)}
     ${sortChips(sorts, (next) => href({ sort: next.join(',') }), { implicit })}
     <div class="controls">
       <a class="pill ${strict ? 'dark' : ''}" href="${href({ strict: strict ? '0' : '1' })}" aria-current="${strict}">Strict: hide unverified</a>
@@ -62,8 +66,17 @@ function controls(meta, { shelf, sorts, implicit, strict, excludeRed }) {
     <p class="note">Tip: long-press a product to drop it in the Compare tray (or use “+ Compare” on its page).</p>`;
 }
 
+/** M7c: "All · Whey · Plant · Casein · Yeast" on a shelf with subtypes; nothing elsewhere. */
+function subtypeChips(shelf, sub, href) {
+  const subs = SUBTYPES[shelf];
+  if (!subs) return '';
+  const chip = (label, value) => `<a class="pill ${(sub ?? '') === value ? 'dark' : ''}" href="${href({ sub: value })}"
+      aria-current="${(sub ?? '') === value}">${esc(label)}</a>`;
+  return `<nav class="controls subtypes" aria-label="Type">${chip('All', '')}${subs.map((s) => chip(s, s)).join('')}</nav>`;
+}
+
 /** Fill the ranked list; returns false when there is nothing to wire up. */
-async function fillBoard(board, { shelf, sorts, strict, excludeRed }) {
+async function fillBoard(board, { shelf, sorts, strict, excludeRed, sub }) {
   if (!sorts.length) {
     // DESIGN §7: e.g. Ghee, where every nutrient varies by under 1 g: a ranking would be noise,
     // so the shelf is LISTED (A–Z, no numbers) until the user picks a sort
@@ -78,10 +91,10 @@ async function fillBoard(board, { shelf, sorts, strict, excludeRed }) {
     }
   }
   try {
-    const rows = await leaderboard(shelf, sorts, { strict, excludeRed });
+    const rows = await leaderboard(shelf, sorts, { strict, excludeRed, sub });
     const empty = 'Nothing left with these filters. Try turning one off.';
     board.innerHTML = rows.length
-      ? (strict || excludeRed ? '<li class="note">Numbered within these filters. A product\'s page shows its rank on the whole shelf.</li>' : '')
+      ? (strict || excludeRed || sub ? '<li class="note">Numbered within these filters. A product\'s page shows its rank on the whole shelf.</li>' : '')
         + rows.map((p, i) => productRow(p, { rank: i + 1, sorts })).join('')
         + (rows.length === PAGE ? `<li class="note">Showing the first ${PAGE}. Search to find a specific product; its page shows its full rank.</li>` : '')
       : `<li class="empty">${esc(empty)}</li>`;

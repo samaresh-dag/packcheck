@@ -31,11 +31,12 @@ from pipeline.config import ROOT, load_settings
 log = logging.getLogger(__name__)
 
 DATASET = "packcheck-gold"
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "1.1.0"  # 1.1.0 (M7c): + subtype, appended (minor: nothing moved)
 # sha256 of the contract (see fingerprint()), one entry per released schema version. A column
 # change without a new version + fingerprint here fails tests/test_publish_gold.py.
 CONTRACT_FINGERPRINTS = {
     "1.0.0": "c77309b374e8693552db7c8cd13cf43daa9ffbe263f54478fcd9fbd8602bfa8f",
+    "1.1.0": "19c6b1887b71283757a940f21068d501e7953b8f34802c2e3f72cc71c4f58376",
 }
 LICENSE = "ODbL-1.0"
 ATTRIBUTION = (
@@ -75,7 +76,7 @@ COLUMNS: tuple[Column, ...] = (
     Column(
         "category_source",
         "VARCHAR",
-        "How the shelf was chosen: off_tag | name_rule | manual | cap_reroute | none.",
+        "How the shelf was chosen: off_tag | name_rule | manual | cap_reroute | llm | none.",
     ),
     Column(
         "is_liquid", "BOOLEAN", "Liquid shelf: nutrient values are per 100 ml instead of per 100 g."
@@ -139,6 +140,12 @@ COLUMNS: tuple[Column, ...] = (
         "DATE",
         "Date of the Open Food Facts export this row came from.",
         "{snapshot_date}",
+    ),
+    # 1.1.0 (M7c): appended at the end, so positional readers of 1.0.0 files keep working
+    Column(
+        "subtype",
+        "VARCHAR",
+        "Finer type within the shelf (Protein Powders: Whey, Plant, Casein, Yeast); NULL = unknown.",
     ),
 )
 LIST_COLUMNS = tuple(c.name for c in COLUMNS if c.type.endswith("[]"))

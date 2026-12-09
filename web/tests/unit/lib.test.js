@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  NA, matchShelf, brandOf, shortLabel, doubtful, missingEverywhere, relativeMaxes, winCounts, esc, fingerprint, formatValue, looksLikeBarcode, normalizeBarcode, perServing, winners, parseSorts, toggleSort, sortRows, searchDefaultSort,
+  NA, matchShelf, matchSubtype, brandOf, shortLabel, doubtful, missingEverywhere, relativeMaxes, winCounts, esc, fingerprint, formatValue, looksLikeBarcode, normalizeBarcode, perServing, winners, parseSorts, toggleSort, sortRows, searchDefaultSort,
 } from '../../src/lib.js';
 import { iosInstallTip } from '../../src/pwa.js';
 
@@ -102,13 +102,13 @@ describe('fingerprint', () => {
 });
 
 describe('winCounts', () => {
-  const a = { protein_100g: 31, sugars_100g: null, sat_fat_100g: null };
-  const b = { protein_100g: 28, sugars_100g: 5.6, sat_fat_100g: 2 };
-  const c = { protein_100g: 28, sugars_100g: 4.5, sat_fat_100g: 3 };
+  const a = { protein_100g: 31, sugars_100g: null, fat_100g: null };
+  const b = { protein_100g: 28, sugars_100g: 5.6, fat_100g: 2 };
+  const c = { protein_100g: 28, sugars_100g: 4.5, fat_100g: 3 };
   it('counts crowns per product out of the nutrients that had a winner', () => {
     expect(winCounts([a, b, c])).toEqual([
       { wins: 1, of: 3 }, // protein
-      { wins: 1, of: 3 }, // sat fat
+      { wins: 1, of: 3 }, // fat
       { wins: 1, of: 3 }, // sugar
     ]);
   });
@@ -127,12 +127,12 @@ describe('missingEverywhere', () => {
 });
 
 describe('relativeMaxes (Compare scales each spoke to the products shown)', () => {
-  const a = { protein_100g: 31, sat_fat_100g: null };
-  const b = { protein_100g: 28, sat_fat_100g: 2, sodium_mg_100g: 0, dq_warnings: ['implausible_low_sodium'] };
+  const a = { protein_100g: 31, fat_100g: null };
+  const b = { protein_100g: 28, fat_100g: 2, sodium_mg_100g: 0, dq_warnings: ['implausible_low_sodium'] };
   it('takes the highest trusted value per spoke', () => {
     const m = relativeMaxes([a, b]);
     expect(m.protein_100g).toBe(31);
-    expect(m.sat_fat_100g).toBe(2);
+    expect(m.fat_100g).toBe(2);
     expect(m.sodium_mg_100g).toBeNull(); // only a doubtful value: keep the fixed scale
   });
   it('makes the top product reach the rim', () => {
@@ -158,18 +158,34 @@ describe('brand first', () => {
 });
 
 describe('matchShelf: a search that names a shelf opens its leaderboard', () => {
-  const shelves = ['Oats', 'Muesli', 'Namkeen & Chips', 'Biscuits & Cookies', 'Flours & Atta', 'Curd',
-    'Butter', 'Peanut & Nut Butters', 'Protein Bars', 'Protein Powders', 'Milk', 'Flavoured Milk',
-    'Juices', 'Soft Drinks', 'Other'].map((category) => ({ category }));
+  const shelves = ['Oats', 'Muesli', 'Namkeen', 'Chips & Nachos', 'Popcorn', 'Cookies', 'Cream Biscuits',
+    'Biscuits', 'Flours & Atta', 'Curd', 'Butter', 'Peanut & Nut Butters', 'Protein Bars',
+    'Protein Powders', 'Milk', 'Flavoured Milk', 'Juices', 'Soft Drinks', 'Energy Drinks', 'Noodles',
+    'Cup Noodles', 'Ketchup & Tomato Sauces', 'Pickles', 'Other'].map((category) => ({ category }));
   it.each([
     ['oats', 'Oats'], ['Oat', 'Oats'], ['  OATS ', 'Oats'],
-    ['chips', 'Namkeen & Chips'], ['namkeen', 'Namkeen & Chips'],
-    ['biscuit', 'Biscuits & Cookies'], ['cookies', 'Biscuits & Cookies'],
+    ['chips', 'Chips & Nachos'], ['namkeen', 'Namkeen'], ['bhujia', 'Namkeen'], ['popcorn', 'Popcorn'],
+    ['cookies', 'Cookies'], ['cookie', 'Cookies'],
     ['atta', 'Flours & Atta'], ['flour', 'Flours & Atta'],
-    ['dahi', 'Curd'], ['butter', 'Butter'], ['cookie', 'Biscuits & Cookies'], ['juices', 'Juices'], ['milk', 'Milk'], ['juice', 'Juices'],
+    ['dahi', 'Curd'], ['butter', 'Butter'], ['juices', 'Juices'], ['milk', 'Milk'], ['juice', 'Juices'],
     ['cold drinks', 'Soft Drinks'], ['soda', 'Soft Drinks'], ['soft drink', 'Soft Drinks'],
-    ['protein bars', 'Protein Bars'],
+    ['energy drink', 'Energy Drinks'], ['noodles', 'Noodles'], ['cup noodles', 'Cup Noodles'],
+    ['ketchup', 'Ketchup & Tomato Sauces'], ['pickle', 'Pickles'], ['achar', 'Pickles'],
+    ['protein bars', 'Protein Bars'], ['protein powder', 'Protein Powders'],
   ])('%s -> %s', (q, shelf) => expect(matchShelf(q, shelves)).toBe(shelf));
+  it('"biscuits" opens the shelf named Biscuits (plain and savoury, merged M7c); an exact name wins', () => {
+    expect(matchShelf('biscuits', shelves)).toBe('Biscuits');
+  });
+  it.each([
+    ['whey protein', 'Whey'], ['whey', 'Whey'], ['plant protein', 'Plant'], ['vegan protein', 'Plant'],
+    ['yeast protein', 'Yeast'], ['casein', 'Casein'],
+  ])('%s -> Protein Powders, %s only', (q, sub) => {
+    expect(matchSubtype(q, shelves)).toEqual({ shelf: 'Protein Powders', sub });
+  });
+  it('a subtype search needs its shelf to exist, and "protein powder" is the whole shelf', () => {
+    expect(matchSubtype('whey protein', [{ category: 'Oats' }])).toBeNull();
+    expect(matchSubtype('protein powder', shelves)).toBeNull();
+  });
   it.each(['protein', 'maggi', 'high protein oats with honey', '8901234567890', '', 'other'])(
     '%s stays a product search', (q) => expect(matchShelf(q, shelves)).toBeNull(),
   );
@@ -209,7 +225,7 @@ describe('multi-sort (user: 1st tap decides, the next ones break ties)', () => {
     const shelves = [{ category: 'Noodles', default_sort: 'sodium_asc' }, { category: 'Paneer', default_sort: 'protein_desc' }];
     const r = [{ category: 'Noodles' }, { category: 'Other' }, { category: 'Noodles' }, { category: 'Paneer' }];
     expect(searchDefaultSort(r, shelves)).toBe('sodium_asc');
-    expect(searchDefaultSort([{ category: 'Other' }], shelves)).toBe('protein_desc');
+    expect(searchDefaultSort([{ category: 'Other' }], shelves)).toBe('kcal_asc');
   });
 });
 

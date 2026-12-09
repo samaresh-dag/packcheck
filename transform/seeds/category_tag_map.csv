@@ -35,20 +35,20 @@ en:protein-shakes,Ready-to-Drink Shakes
 en:biscuits,Biscuits & Cookies
 en:biscuits-and-crackers,Biscuits & Cookies
 en:chocolate-biscuits,Biscuits & Cookies
-en:filled-biscuits,Biscuits & Cookies
-en:dry-biscuits,Biscuits & Cookies
-en:sandwich-biscuits,Biscuits & Cookies
-en:chocolate-chip-cookies,Biscuits & Cookies
-en:drop-cookies,Biscuits & Cookies
-en:chocolate-sandwich-cookies,Biscuits & Cookies
+en:filled-biscuits,Cream Biscuits
+en:dry-biscuits,Biscuits
+en:sandwich-biscuits,Cream Biscuits
+en:chocolate-chip-cookies,Cookies
+en:drop-cookies,Cookies
+en:chocolate-sandwich-cookies,Cream Biscuits
 en:namkeen,Namkeen & Chips
-en:chips-and-fries,Namkeen & Chips
-en:crisps,Namkeen & Chips
-en:potato-crisps,Namkeen & Chips
-en:corn-chips,Namkeen & Chips
-en:flavoured-potato-crisps,Namkeen & Chips
-en:salty-snacks-made-from-potato,Namkeen & Chips
-en:puffed-salty-snacks,Namkeen & Chips
+en:chips-and-fries,Chips & Nachos
+en:crisps,Chips & Nachos
+en:potato-crisps,Chips & Nachos
+en:corn-chips,Chips & Nachos
+en:flavoured-potato-crisps,Chips & Nachos
+en:salty-snacks-made-from-potato,Chips & Nachos
+en:puffed-salty-snacks,Puffs & Extruded Snacks
 en:chocolates,Chocolates
 en:milk-chocolates,Chocolates
 en:dark-chocolates,Chocolates
@@ -101,17 +101,17 @@ en:carbonated-drinks,Soft Drinks
 en:soft-drinks,Soft Drinks
 en:sodas,Soft Drinks
 en:fruit-sodas,Soft Drinks
-en:energy-drinks,Soft Drinks
+en:energy-drinks,Energy Drinks
 en:flavoured-milks,Flavoured Milk
 en:chocolate-milks,Flavoured Milk
 en:milkshakes,Flavoured Milk
-en:ketchup,Sauces & Ketchup
-en:tomato-ketchup,Sauces & Ketchup
+en:ketchup,Ketchup & Tomato Sauces
+en:tomato-ketchup,Ketchup & Tomato Sauces
 en:sauces,Sauces & Ketchup
-en:tomato-sauces,Sauces & Ketchup
-en:hot-sauces,Sauces & Ketchup
-en:soy-sauces,Sauces & Ketchup
-en:pasta-sauces,Sauces & Ketchup
+en:tomato-sauces,Ketchup & Tomato Sauces
+en:hot-sauces,Soy & Chilli Sauces
+en:soy-sauces,Soy & Chilli Sauces
+en:pasta-sauces,Cooking & Other Sauces
 en:milk-powders,Milk Powder & Whiteners
 en:skimmed-milk-powder,Milk Powder & Whiteners
 en:dehydrated-beverages,Health Drink Mixes
@@ -187,9 +187,19 @@ en:colas,Soft Drinks
 en:diet-sodas,Soft Drinks
 en:carbonated-fruit-soft-drink,Soft Drinks
 en:flavoured-soft-drinks,Soft Drinks
-en:energy-drink-with-sugar,Soft Drinks
+en:energy-drink-with-sugar,Energy Drinks
 en:fruit-nectars,Juices
 en:mango-juice,Juices
 en:mineral-waters,Other
 en:natural-mineral-waters,Other
 en:spring-waters,Other
+en:cookies,Cookies
+en:crackers,Biscuits
+en:popcorn,Popcorn
+en:popcorns,Popcorn
+en:mayonnaises,Mayonnaise & Dips
+en:dips,Mayonnaise & Dips
+en:chutneys,Chutneys
+en:fruit-chutneys,Chutneys
+en:pickles,Pickles
+en:pickled-vegetables,Pickles

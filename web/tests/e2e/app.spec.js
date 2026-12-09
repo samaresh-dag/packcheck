@@ -50,6 +50,10 @@ test('home: search, scan and shelves need no scrolling; the story is not on home
   await expect(page.locator('.chapter')).toHaveCount(0);
   await expect(page.locator('#aisles .chip', { hasText: 'Paneer' })).toBeVisible();
   await expect(page.locator('#aisles .chip', { hasText: 'Other' })).toHaveCount(0); // never ranked
+  // the featured shelf is Ice Cream (user call), fewest calories first
+  await expect(page.locator('#featured-h')).toHaveText('Ice cream shelf');
+  await expect(page.getByRole('link', { name: 'See all ice cream →' }))
+    .toHaveAttribute('href', /Ice%20Cream%20%26%20Frozen%20Desserts/);
   await page.getByRole('link', { name: 'About us' }).click();
   await expect(page.locator('.chapter')).toHaveCount(6);
 });
@@ -88,6 +92,24 @@ test('shelf: sorts combine in tap order; the 1st tap replaces the default', asyn
   await chip(/^fat/i).click(); // removing the 1st promotes the 2nd
   await expect.poll(() => body().sorts).toEqual(['protein_desc']);
   await expect(page).toHaveURL(/strict=0/); // other controls survive
+});
+
+test('protein source: "whey protein" opens the shelf on Whey; "protein powder" shows every source', async ({ page }) => {
+  await mockApi(page); // M7c (user): whey shows only whey; plant and yeast likewise
+  await page.goto('/#/search?q=whey%20protein');
+  await expect(page).toHaveURL(/#\/shelf\/Protein%20Powders\?sub=Whey/);
+  await expect(page.getByRole('navigation', { name: 'Type' }).getByRole('link', { name: 'Whey' })).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('.row')).toHaveCount(1);
+  await expect(page.locator('.row')).toContainText('Raw Whey Isolate');
+  await page.goto('/#/search?q=yeast%20protein');
+  await expect(page.locator('.row')).toContainText('Fermented Yeast Protein');
+  await expect(page.locator('.row')).toHaveCount(1);
+  await page.goto('/#/search?q=protein%20powder');
+  await expect(page).toHaveURL(/#\/shelf\/Protein%20Powders\?from=search/);
+  await expect(page.locator('.row')).toHaveCount(4); // every source, the unknown one too
+  await page.getByRole('navigation', { name: 'Type' }).getByRole('link', { name: 'Plant' }).click();
+  await expect(page.locator('.row')).toHaveCount(1);
+  await expect(page.locator('.row')).toContainText('Pea Protein');
 });
 
 test('a filtered shelf says its numbers are positions within the filter', async ({ page }) => {
@@ -141,6 +163,19 @@ test('product: the name links to a Google search for brand + name (user request)
   await expect(link).toHaveAttribute('rel', /noopener/);
 });
 
+test('product: shows total fat and trans fat (not sat fat) in facts and radar; missing trans fat is N/A', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/p/8901000000099'); // ghee: fat 99.7 g, trans fat 2.5 g
+  const fact = (label) => page.locator('.facts > div', { has: page.locator('dt', { hasText: new RegExp(`^${label}$`) }) }).locator('dd');
+  await expect(fact('Fat')).toHaveText('99.7 g');
+  await expect(fact('Trans fat')).toHaveText('2.5 g');
+  await expect(page.locator('.facts dt', { hasText: /^Sat fat$/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Fat:/ })).toHaveCount(1); // radar spoke is total fat
+  await expect(page.getByRole('button', { name: /^Sat fat:/ })).toHaveCount(0);
+  await page.goto('/#/p/8906000000044'); // trans fat not on the label
+  await expect(fact('Trans fat')).toHaveText('N/A');
+});
+
 test('product: N/A for missing values; per-serving; spoke, rank sticker, unverified flip', async ({ page }) => {
   await mockApi(page);
   await page.goto('/#/p/8906000000020');
@@ -162,6 +197,14 @@ test('a product moved by its shelf cap says so, like a name-rule shelf', async (
   await mockApi(page);
   await page.goto('/#/p/8906000000044');
   await expect(page.locator('.crumbs .badge')).toHaveAttribute('title', /fat or protein/);
+});
+
+test('a product shelved by the LLM is badged AI-shelved, saying why', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/p/0012345678905');
+  const badge = page.locator('.crumbs .badge');
+  await expect(badge).toHaveText('AI-shelved');
+  await expect(badge).toHaveAttribute('title', /an AI picked the shelf/);
 });
 
 test('incomplete product: badge + help-fill-it-in link to OFF, never a rank', async ({ page }) => {
@@ -374,9 +417,9 @@ test.describe('compare, improved', () => {
 
   test('rows nobody reports fold into one note (no wall of N/A)', async ({ page }) => {
     await mockApi(page);
-    await page.goto('/#/compare?c=8906000000013,8906000000020'); // neither lists sodium or fibre
+    await page.goto('/#/compare?c=8906000000013,8906000000020'); // neither lists sodium, fat, trans fat or fibre
     await expect(page.locator('tr', { hasText: 'Sodium' })).toHaveCount(0);
-    await expect(page.getByText(/Not on any of these labels: sodium, fibre/)).toBeVisible();
+    await expect(page.getByText(/Not on any of these labels: sodium, fat, trans fat, fibre/)).toBeVisible();
   });
 
   test('flags are named, unverified ones expandable', async ({ page }) => {
