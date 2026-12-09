@@ -1,6 +1,8 @@
 -- Same product, several barcodes (pack sizes): Khetika Makhana 100 g and 200 g, Parle-G 800 g
 -- and 250 g. Without this, one product takes three podium spots. A family needs ALL of:
---   1. the same shelf and the same brand (first of OFF's comma-separated brands)
+--   1. the same shelf and the same brand owner (macro same_brand_owner): the same brand once
+--      spaces, punctuation and accents are ignored, or the same barcode stem (GS1 company
+--      prefix) with a brand that is missing or misspelt
 --   2. identical nutrition per 100 g on every core value, with at least 5 of 7 known
 --      (a reformulated recipe is a different product; sparse labels match too easily)
 --   3. near-identical names once pack sizes and packaging words are stripped: >= 75% word overlap
@@ -26,7 +28,14 @@ with recursive base as (
     select
         s.code,
         g.category,
-        lower(trim(split_part(coalesce(s.brand, ''), ',', 1))) as brand_key,
+        -- spelling-insensitive: "Super You" = "Superyou" = "SUPERYOU", "Nestlé" = "Nestle" (user report)
+        regexp_replace(lower(strip_accents(split_part(coalesce(s.brand, ''), ',', 1))), '[^a-z0-9]', '', 'g')
+            as brand_key,
+        -- the barcode's first 10 digits: the GS1 company prefix (7-10 digits) plus, for shorter
+        -- prefixes, the start of the item number, so equal stems mean the same brand owner even
+        -- when OFF's brand is missing or misspelt (Thums Up / Thumps up / thumsup). 13 digits
+        -- only, and not 2xx: those are in-store codes any shop can assign.
+        case when length(s.code) = 13 and s.code not like '2%' then left(s.code, 10) end as stem,
         -- pack sizes, packaging words and punctuation out: "Horlicks Malt 500g Pet" -> "horlicks malt"
         trim(regexp_replace(regexp_replace(regexp_replace(lower(s.name),
             '\b\d+(\.\d+)?\s*(g|gm|gms|gram|grams|kg|ml|l|ltr|litre|litres|pcs|pc|pieces|x)\b|\bpack of \d+\b|\b\d+\s*[x*×]|[x*×]\s*\d+\b|\(\s*\d+\s*\)|[^a-z0-9 ]+',
@@ -72,7 +81,8 @@ with recursive base as (
 
 candidates as (
     select * from base
-    where brand_key <> '' and known >= 5 and category <> 'Other' and name_key <> '' and has_name
+    where (brand_key <> '' or stem is not null) and known >= 5 and category <> 'Other' and name_key <> ''
+        and has_name
 ),
 
 -- same label (pack sizes, copies): same shelf and brand, and every core value known on BOTH
@@ -102,7 +112,7 @@ pairs as (
     inner join candidates as b
         on a.code < b.code
         and a.category = b.category
-        and a.brand_key = b.brand_key
+        and {{ same_brand_owner('a', 'b') }}
 ),
 
 edges as (
@@ -128,7 +138,7 @@ named as (
         list_sort(name_words) as name_sig,
         protein_share is not null as comparable
     from base
-    where brand_key <> '' and category <> 'Other' and has_name
+    where (brand_key <> '' or stem is not null) and category <> 'Other' and has_name
         -- a name that is only the brand ("Maggi", "Sprite") is empty here: it says nothing
         -- about WHICH product, so it never links
         and len(name_words) > 0
@@ -140,7 +150,7 @@ versions as (
     inner join named as b
         on a.code < b.code
         and a.category = b.category
-        and a.brand_key = b.brand_key
+        and {{ same_brand_owner('a', 'b') }}
         and a.name_sig = b.name_sig
     where a.comparable and b.comparable
         and abs(a.protein_share - b.protein_share) <= 0.12
@@ -155,7 +165,7 @@ versions as (
     inner join named as b
         on a.code <> b.code
         and a.category = b.category
-        and a.brand_key = b.brand_key
+        and {{ same_brand_owner('a', 'b') }}
         and a.name_sig = b.name_sig
     where not a.comparable
     group by a.code
@@ -166,13 +176,14 @@ versions as (
     inner join named as b
         on a.code < b.code
         and a.category = b.category
-        and a.brand_key = b.brand_key
+        and {{ same_brand_owner('a', 'b') }}
         and a.name_sig = b.name_sig
     where not a.comparable and not b.comparable
         -- only when the name has no comparable label at all (else the branch above applies)
         and not exists (
             select 1 from named as c
-            where c.comparable and c.category = a.category and c.brand_key = a.brand_key
+            where c.comparable and c.category = a.category
+                and {{ same_brand_owner('c', 'a') }}
                 and c.name_sig = a.name_sig
         )
     group by a.code

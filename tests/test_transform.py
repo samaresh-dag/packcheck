@@ -457,6 +457,33 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "product_name": "Marie gold 5*117g (4)",
         "proteins_100g": "7.9",  # a different (older or newer) label: a label version
     },
+    # one brand spelt two ways (user report: "Super You" and "Superyou" ranked twice)
+    "brand_spaced": {
+        **GLUCO_LABEL,
+        "brands": "Super You",
+        "product_name": "Choco Hazelnut Wafer Mini",
+    },
+    "brand_joined": {
+        **GLUCO_LABEL,
+        "brands": "SUPERYOU",
+        "product_name": "Choco Hazelnut Wafer Mini",
+    },
+    # one owner, two brands (Mars: Snickers, Bounty); fixture barcodes all share one stem, and
+    # with the brand word stripped both names read "miniatures"
+    "owner_snickers": {**GLUCO_LABEL, "brands": "Snickers", "product_name": "Snickers Miniatures"},
+    "owner_bounty": {**GLUCO_LABEL, "brands": "Bounty", "product_name": "Bounty Miniatures"},
+    # OFF lost the brand on one barcode; the barcode stem says it's the same owner
+    "brand_missing": {
+        **JAM_LABEL,
+        "proteins_100g": "0.4",
+        "product_name": "Kissan Orange Marmalade",
+    },
+    "brand_present": {
+        **JAM_LABEL,
+        "proteins_100g": "0.4",
+        "brands": "Kissan",
+        "product_name": "Orange Marmalade",
+    },
     # misshelved products the energy-density flag surfaced (M6): the kind decides the shelf
     "ice_cream_sandwich": {
         **COMPLETE,
@@ -1133,6 +1160,25 @@ def test_multipack_count_in_a_name_is_not_part_of_the_name(warehouse) -> None:
     assert (
         gold(warehouse, "marie_plain")["family_id"]
         == gold(warehouse, "marie_multipack")["family_id"]
+    )
+
+
+def test_brand_spelling_does_not_split_a_product(warehouse) -> None:
+    """User report: "Super You" and "Superyou", same product and label, ranked twice."""
+    a, b = gold(warehouse, "brand_spaced"), gold(warehouse, "brand_joined")
+    assert a["family_id"] == b["family_id"] and a["family_size"] == 2
+
+
+def test_same_barcode_owner_needs_a_lookalike_brand(warehouse) -> None:
+    """A shared barcode prefix links a product whose brand OFF lost, but never two different
+    brands of one owner (Snickers and Bounty Miniatures: same label numbers, same "miniatures")."""
+    assert (
+        gold(warehouse, "brand_missing")["family_id"]
+        == gold(warehouse, "brand_present")["family_id"]
+    )
+    assert (
+        gold(warehouse, "owner_snickers")["family_id"]
+        != gold(warehouse, "owner_bounty")["family_id"]
     )
 
 

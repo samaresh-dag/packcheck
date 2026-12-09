@@ -50,6 +50,10 @@ test('home: search, scan and shelves need no scrolling; the story is not on home
   await expect(page.locator('.chapter')).toHaveCount(0);
   await expect(page.locator('#aisles .chip', { hasText: 'Paneer' })).toBeVisible();
   await expect(page.locator('#aisles .chip', { hasText: 'Other' })).toHaveCount(0); // never ranked
+  // the featured shelf is Ice Cream (user call), fewest calories first
+  await expect(page.locator('#featured-h')).toHaveText('Ice cream shelf');
+  await expect(page.getByRole('link', { name: 'See all ice cream →' }))
+    .toHaveAttribute('href', /Ice%20Cream%20%26%20Frozen%20Desserts/);
   await page.getByRole('link', { name: 'About us' }).click();
   await expect(page.locator('.chapter')).toHaveCount(6);
 });
