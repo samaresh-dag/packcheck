@@ -90,8 +90,9 @@ create table if not exists public.categories (
   is_liquid      boolean not null,                 -- true => values are per 100 ml
   -- deferred: swapping two shelves' order inside one publish must not trip the check mid-way
   display_order  integer not null unique deferrable initially deferred,
-  default_sort   text                              -- first leaderboard sort; NULL = no nutrient
-                 check (default_sort in ('protein_desc', 'fibre_desc', 'sugar_asc', 'sodium_asc'))
+  default_sort   text                              -- first leaderboard sort; NULL = nothing ranked
+                 check (default_sort in ('protein_desc', 'fibre_desc', 'sugar_asc', 'sodium_asc',
+                                         'fat_asc', 'kcal_asc'))
 );
 
 -- Staging: same columns, deliberately NO constraints, indexes or generated expression.
@@ -162,6 +163,20 @@ begin
     alter table public.products drop constraint if exists products_category_source_check;
     alter table public.products add constraint products_category_source_check
       check (category_source in ('off_tag', 'name_rule', 'manual', 'cap_reroute', 'llm', 'none'));
+  end if;
+end
+$$;
+-- default_sort gained 'fat_asc' and 'kcal_asc' (10 Dec 2026, user call: every shelf opens on
+-- lowest calories first). Re-create the CHECK only when it lacks the newest value.
+do $$
+begin
+  if not exists (select 1 from pg_constraint
+                 where conname = 'categories_default_sort_check'
+                   and pg_get_constraintdef(oid) like '%''kcal_asc''%') then
+    alter table public.categories drop constraint if exists categories_default_sort_check;
+    alter table public.categories add constraint categories_default_sort_check
+      check (default_sort in ('protein_desc', 'fibre_desc', 'sugar_asc', 'sodium_asc',
+                              'fat_asc', 'kcal_asc'));
   end if;
 end
 $$;

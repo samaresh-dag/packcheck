@@ -1,6 +1,6 @@
 # PackCheck — Indian Packaged Food Health Comparator
 
-Compares Indian packaged foods **only within the same category** (milk vs. milk, never milk vs. paneer). It's about **overall health, not only protein**: each shelf leads with its most health-relevant sort (protein ↓, fibre ↓, sugar ↑ or sodium ↑; `categories.default_sort`), and every product gets tri-state red flags for sugar, sodium, saturated fat, trans fat, palm oil, ultra-processing and additives. Data comes from Open Food Facts.
+Compares Indian packaged foods **only within the same category** (milk vs. milk, never milk vs. paneer). It's about **overall health, not only protein**: every shelf opens on lowest calories first (`categories.default_sort = 'kcal_asc'`, user call 10 Dec 2026; users can switch to protein ↓, fibre ↓, sugar ↑, sodium ↑ or fat ↑), and every product gets tri-state red flags for sugar, sodium, saturated fat, trans fat, palm oil, ultra-processing and additives. Data comes from Open Food Facts.
 
 **Full design (architecture, data rules, schema, DQ gates, decision log): [docs/DESIGN.md](docs/DESIGN.md).** Read it before changing the pipeline or the schema. After Milestone 1, `sql/schema.sql` is the schema source of truth.
 

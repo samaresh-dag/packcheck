@@ -56,14 +56,13 @@ seeds:
           Must be set for every liquid category and only for liquids (tested).
       - name: default_sort
         description: >
-          The leaderboard's first sort: the nutrient that best separates healthier from less
-          healthy products on THIS shelf (sugar for honey, sodium for namkeen, fibre for oats,
-          protein for paneer). Users can switch to any sort. NULL only where no nutrient
-          separates the products (Ghee) or nothing is ranked (Other) - tested.
+          The leaderboard's first sort: kcal_asc (lowest calories first) on every ranked shelf
+          (user call, 10 Dec 2026; was a per-shelf nutrient before). Users can switch to any
+          sort. NULL only on Other, where nothing is ranked - tested.
         data_tests:
           - accepted_values:
               arguments:
-                values: [protein_desc, fibre_desc, sugar_asc, sodium_asc]
+                values: [protein_desc, fibre_desc, sugar_asc, sodium_asc, fat_asc, kcal_asc]
       - name: min_sugars_100g
         description: >
           Sanity floor for sugar on shelves where a near-zero value is physically implausible

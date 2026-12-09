@@ -110,13 +110,13 @@ export function sortRows(rows, sorts) {
 }
 
 /** Search results span shelves: default to the sort of the shelf most of them sit on
- *  ("maggi" -> Noodles -> least sodium). Protein when nothing is on a ranked shelf. */
+ *  (every shelf opens on lowest calories). Lowest calories when nothing is on a ranked shelf. */
 export function searchDefaultSort(rows, shelves) {
   const counts = new Map();
   for (const r of rows) if (r.category && r.category !== 'Other') counts.set(r.category, (counts.get(r.category) ?? 0) + 1);
   let best = null;
   for (const [cat, n] of counts) if (!best || n > counts.get(best)) best = cat; // ties: first seen
-  return shelves.find((s) => s.category === best)?.default_sort ?? 'protein_desc';
+  return shelves.find((s) => s.category === best)?.default_sort ?? 'kcal_asc';
 }
 
 /** A nutrient value for display. Missing is "N/A", never 0 (CLAUDE.md rule 2). */

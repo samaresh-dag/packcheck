@@ -225,7 +225,7 @@ describe('multi-sort (user: 1st tap decides, the next ones break ties)', () => {
     const shelves = [{ category: 'Noodles', default_sort: 'sodium_asc' }, { category: 'Paneer', default_sort: 'protein_desc' }];
     const r = [{ category: 'Noodles' }, { category: 'Other' }, { category: 'Noodles' }, { category: 'Paneer' }];
     expect(searchDefaultSort(r, shelves)).toBe('sodium_asc');
-    expect(searchDefaultSort([{ category: 'Other' }], shelves)).toBe('protein_desc');
+    expect(searchDefaultSort([{ category: 'Other' }], shelves)).toBe('kcal_asc');
   });
 });
 
