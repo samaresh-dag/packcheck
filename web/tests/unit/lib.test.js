@@ -159,13 +159,13 @@ describe('brand first', () => {
 
 describe('matchShelf: a search that names a shelf opens its leaderboard', () => {
   const shelves = ['Oats', 'Muesli', 'Namkeen', 'Chips & Nachos', 'Popcorn', 'Cookies', 'Cream Biscuits',
-    'Biscuits', 'Flours & Atta', 'Curd', 'Butter', 'Peanut & Nut Butters', 'Protein Bars',
+    'Biscuits', 'Rusks', 'Flours & Atta', 'Curd', 'Butter', 'Peanut & Nut Butters', 'Protein Bars',
     'Protein Powders', 'Milk', 'Flavoured Milk', 'Juices', 'Soft Drinks', 'Energy Drinks', 'Noodles',
     'Cup Noodles', 'Ketchup & Tomato Sauces', 'Pickles', 'Other'].map((category) => ({ category }));
   it.each([
     ['oats', 'Oats'], ['Oat', 'Oats'], ['  OATS ', 'Oats'],
     ['chips', 'Chips & Nachos'], ['namkeen', 'Namkeen'], ['bhujia', 'Namkeen'], ['popcorn', 'Popcorn'],
-    ['cookies', 'Cookies'], ['cookie', 'Cookies'],
+    ['cookies', 'Cookies'], ['cookie', 'Cookies'], ['rusk', 'Rusks'], ['rusks', 'Rusks'],
     ['atta', 'Flours & Atta'], ['flour', 'Flours & Atta'],
     ['dahi', 'Curd'], ['butter', 'Butter'], ['juices', 'Juices'], ['milk', 'Milk'], ['juice', 'Juices'],
     ['cold drinks', 'Soft Drinks'], ['soda', 'Soft Drinks'], ['soft drink', 'Soft Drinks'],

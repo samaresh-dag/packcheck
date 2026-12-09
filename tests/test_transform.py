@@ -484,6 +484,40 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "brands": "Kissan",
         "product_name": "Orange Marmalade",
     },
+    # user report (10 Dec 2026, AS-IT-IS soy isolate x3): one label typed 377.14 and 377 kcal, the
+    # brand spelt "Asitis" and "AS-IT-IS ONE" (lookalike brands, one barcode company prefix)
+    "round_typed": {
+        **JAM_LABEL,
+        "brands": "Asitis",
+        "product_name": "Guava Jelly",
+        "energy-kcal_100g": "285.4",
+    },
+    "round_rounded": {**JAM_LABEL, "brands": "AS-IT-IS ONE", "product_name": "Guava Jelly"},
+    # a word written apart or together ("Pro Biotic" / "Probiotic"), and a size glued to a
+    # word ("Moti125ml"): the same product
+    "words_apart": {**PANEER_LABEL, "brands": "Dairyfresh", "product_name": "Pro Biotic Paneer"},
+    "words_joined": {**PANEER_LABEL, "brands": "Dairyfresh", "product_name": "Probiotic Paneer"},
+    "size_glued": {**KULFI_LABEL, "brands": "Frostee", "product_name": "Malai Kulfi125ml"},
+    "size_apart": {**KULFI_LABEL, "brands": "Frostee", "product_name": "Malai Kulfi"},
+    # top-20 audit (user report, 10 Dec 2026: "Ice Cream Drink" ranked 2nd on Ice Cream)
+    "nameless_tagged": {**DENSE, "product_name": "", "categories_tags": "en:biscuits"},
+    "ice_cream_soda": {**COMPLETE, "product_name": "Ice Cream Drink"},
+    "paneer_soda": {**COMPLETE, "product_name": "Vibro Paneer Soda"},
+    "ice_candy": {**COMPLETE, "product_name": "Mango Ice Candy"},
+    "rusk_tagged_bread": {**DENSE, "product_name": "Elaichi Rusk", "categories_tags": "en:breads"},
+    "choco_pie": {**DENSE, "product_name": "Orion Choco Pie"},
+    "taka_tak_tagged_puffs": {
+        **DENSE,
+        "product_name": "Taka-tak",
+        "categories_tags": "en:puffed-salty-snacks",
+    },
+    "cheese_momo": {**COMPLETE, "product_name": "Chicken Cheese Momo"},
+    "cake_rusk": {**DENSE, "product_name": "Eggless Cake Rusk"},
+    "milk_toast": {**DENSE, "product_name": "Chakote Milk Toast", "categories_tags": "en:breads"},
+    "toast_cereal": {**DENSE, "product_name": "Cinnamon Toast Crunch Cereal"},
+    # a name that is only the brand, same label on two barcodes (Sprite, Nutella)
+    "bare_name_a": {**JAM_LABEL, "brands": "Jamco", "product_name": "Jamco"},
+    "bare_name_b": {**JAM_LABEL, "brands": "JAMCO", "product_name": "JAMCO"},
     # misshelved products the energy-density flag surfaced (M6): the kind decides the shelf
     "ice_cream_sandwich": {
         **COMPLETE,
@@ -1180,6 +1214,50 @@ def test_same_barcode_owner_needs_a_lookalike_brand(warehouse) -> None:
         gold(warehouse, "owner_snickers")["family_id"]
         != gold(warehouse, "owner_bounty")["family_id"]
     )
+
+
+def test_rounding_and_lookalike_brands_do_not_split_a_product(warehouse) -> None:
+    """User report: three AS-IT-IS soy isolates ranked apart (377.14 vs 377 kcal; brands "Asitis"
+    and "AS-IT-IS ONE" on one barcode company prefix)."""
+    a, b = gold(warehouse, "round_typed"), gold(warehouse, "round_rounded")
+    assert a["family_id"] == b["family_id"] and a["family_size"] == 2
+
+
+@pytest.mark.parametrize(
+    ("x", "y"), [("words_apart", "words_joined"), ("size_glued", "size_apart")]
+)
+def test_name_spacing_does_not_split_a_product(warehouse, x: str, y: str) -> None:
+    """ "Pro Biotic" = "Probiotic", "Malai Kulfi125ml" = "Malai Kulfi"."""
+    a, b = gold(warehouse, x), gold(warehouse, y)
+    assert a["family_id"] == b["family_id"] and a["family_size"] == 2
+
+
+@pytest.mark.parametrize(
+    ("scenario", "shelf"),
+    [
+        ("nameless_tagged", "Other"),  # nobody can tell what it is from a leaderboard row
+        ("ice_cream_soda", "Soft Drinks"),
+        ("paneer_soda", "Soft Drinks"),
+        ("ice_candy", "Ice Cream & Frozen Desserts"),
+        ("rusk_tagged_bread", "Rusks"),  # user call: rusks are their own shelf, whatever OFF tags
+        ("choco_pie", "Cakes & Bakery"),
+        ("taka_tak_tagged_puffs", "Chips & Nachos"),  # user call
+        ("cheese_momo", "Ready-to-Eat & Instant Mixes"),
+        ("cake_rusk", "Rusks"),
+        ("milk_toast", "Rusks"),  # Indian "toast" is a rusk
+        ("toast_cereal", "Breakfast Cereals"),
+    ],
+)
+def test_top_20_audit_classes(warehouse, scenario: str, shelf: str) -> None:
+    """Classes the top-20 audit found misshelved (10 Dec 2026), fixed by rule, not per barcode."""
+    assert gold(warehouse, scenario)["category"] == shelf
+
+
+def test_brand_only_name_links_on_an_identical_label(warehouse) -> None:
+    """ "Sprite" / "SPRITE" with one label: the same product. (A brand-only name still never
+    links through the looser label-version rule: "Maggi" names many products.)"""
+    a, b = gold(warehouse, "bare_name_a"), gold(warehouse, "bare_name_b")
+    assert a["family_id"] == b["family_id"]
 
 
 def test_one_word_name_never_absorbs_a_variant(warehouse) -> None:

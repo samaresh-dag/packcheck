@@ -80,7 +80,7 @@ seeds:
       - name: is_family
         description: >
           M7c: an intermediate shelf that is split into finer ones (Biscuits & Cookies ->
-          Cream Biscuits, Cookies, Biscuits). Tags, name rules and
+          Cream Biscuits, Cookies, Biscuits, Rusks). Tags, name rules and
           caps may still point at it; category_refine_rules then move every product to a child.
           Never published, never a final category (tested).
         data_tests: [not_null]
@@ -281,6 +281,24 @@ seeds:
       - name: rule_priority
         data_tests: [unique, not_null]
 
+  - name: family_links
+    description: >
+      Reviewed per-barcode family links for gold_product_families: "code is the same product
+      as same_as". Only for duplicates whose OFF data no rule can safely match (a typo in the
+      name AND conflicting label values); a pattern belongs in the family rules instead. Both
+      barcodes must be on the same shelf (tested), and every row says why (reason).
+    config:
+      column_types:
+        code: varchar
+        same_as: varchar
+        reason: varchar
+    columns:
+      - name: code
+        data_tests: [unique, not_null]
+      - name: same_as
+        data_tests: [not_null]
+      - name: reason
+        data_tests: [not_null]
   - name: category_overrides
     description: >
       Reviewed per-barcode corrections, applied LAST and final (category_source = 'manual').

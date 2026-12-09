@@ -158,3 +158,7 @@ def test_podium_lists_ai_shelved_products_in_any_top_20() -> None:
         " sugars_100g, sodium_mg_100g, fat_100g)"
     )
     assert [r[1] for r in con.sql(lsl.podium_sql()).fetchall()] == ["top"]
+    # --all (top-20 audit, 10 Dec 2026): every podium product, whatever placed it; "mid" still
+    # isn't on any podium (20 rule-placed biscuits beat it on every sort)
+    every = {r[1] for r in con.sql(lsl.podium_sql(every_source=True)).fetchall()}
+    assert "top" in every and "mid" not in every and "000" in every

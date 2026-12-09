@@ -47,6 +47,7 @@ Other,Other,false,100,999,,,,,,,,,,,,,,,false
 Cream Biscuits,Snacks,false,57,101,,kcal_asc,,,,,,,50,Protein Powders,2000,300,,,false
 Cookies,Snacks,false,58,102,,kcal_asc,,,,,,,50,Protein Powders,2000,300,,,false
 Biscuits,Snacks,false,54,104,,kcal_asc,,,,,,,50,Protein Powders,2000,300,,,false
+Rusks,Snacks,false,59,103,,kcal_asc,,,,,,,50,Protein Powders,2000,300,,,false
 Namkeen,Snacks,false,64,110,,kcal_asc,,,,,100,pineapple|choco|compound|\bfries\b|frites|unsalted|no salt,,,3500,300,,,false
 Chips & Nachos,Snacks,false,65,111,,kcal_asc,,,,,100,pineapple|choco|compound|\bfries\b|frites|unsalted|no salt,,,3500,300,,,false
 Puffs & Extruded Snacks,Snacks,false,66,115,,kcal_asc,,,,,100,pineapple|choco|compound|\bfries\b|frites|unsalted|no salt,,,3500,300,,,false

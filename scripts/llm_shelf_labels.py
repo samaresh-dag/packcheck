@@ -97,33 +97,38 @@ where not is_incomplete and is_family_rep and category <> 'Other'
 """
 PODIUM_SQL = """
 select g.category, g.code, g.name, coalesce(g.brand, ''), coalesce(g.ingredients_text, ''),
-    g.kcal_100g, g.protein_100g, g.fat_100g, g.sugars_100g
+    g.kcal_100g, g.protein_100g, g.fat_100g, g.sugars_100g, g.category_source
 from gold.gold_products as g
-where g.category_source = 'llm' and g.code in ({podium})
+where ({every_source} or g.category_source = 'llm') and g.code in ({podium})
 order by g.category, g.name
 """
 
 
-def podium_sql() -> str:
+def podium_sql(every_source: bool = False) -> str:
     tops = " union ".join(
         f"select code from (select code, row_number() over (partition by category "
         f"order by {key} asc nulls last, code) as rn {RANKED}) where rn <= {PODIUM_SIZE}"
         for key in SORT_KEYS
     )
-    return PODIUM_SQL.format(podium=tops)
+    return PODIUM_SQL.format(podium=tops, every_source=str(every_source).lower())
 
 
-def podium(out: Path) -> None:
+def podium(out: Path, every_source: bool = False) -> None:
+    """With every_source, all podium products (tag, rule, manual and LLM shelves): a rule
+    misfires too (Rogers "Ice Cream Drink" on Ice Cream, user report 10 Dec 2026)."""
     con = duckdb.connect(str(WAREHOUSE), read_only=True)
-    rows = con.sql(podium_sql()).fetchall()
+    rows = con.sql(podium_sql(every_source)).fetchall()
     lines, shelf = [], None
-    for category, code, name, brand, ingredients, *values in rows:
+    for category, code, name, brand, ingredients, *values, source in rows:
         if category != shelf:
             lines.append(f"\n## {category}")
             shelf = category
-        lines.append(queue_line((code, name.lower(), name, brand, [], ingredients, *values)))
+        line = queue_line((code, name.lower(), name, brand, [], ingredients, *values))
+        # a nameless product with nothing to judge it by still holds a podium spot: list it
+        lines.append(f"{line or code + '|(no name, tag or ingredients)'}|{source}")
     out.write_text("\n".join(line for line in lines if line) + "\n")
-    print(f"{len(rows)} AI-shelved products on a top-{PODIUM_SIZE} podium -> {out}")
+    what = "products" if every_source else "AI-shelved products"
+    print(f"{len(rows)} {what} on a top-{PODIUM_SIZE} podium -> {out}")
 
 
 def queue_line(row: tuple) -> str | None:
@@ -221,13 +226,14 @@ def main() -> None:
     m.add_argument("files", nargs="+", type=Path)
     p = sub.add_parser("podium", help="AI-shelved products in any shelf's top 20, for review")
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--all", action="store_true", help="every shelf source, not only the LLM's")
     args = parser.parse_args()
     if args.cmd == "queue":
         queue(args.out)
     elif args.cmd == "merge":
         merge(args.files)
     else:
-        podium(args.out)
+        podium(args.out, every_source=args.all)
 
 
 if __name__ == "__main__":
