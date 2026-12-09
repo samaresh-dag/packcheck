@@ -1,2 +1,21 @@
 code,same_as,reason
 8908024977747,8908024977303,"SuperYou unflavoured yeast protein: one product (406 kcal, 81.8 g protein); OFF has a name typo ('Protien') and two sodium values (135 / 308 mg). User report 10 Dec 2026"
+8904256726122,8906020588608,"Top-20 audit 10 Dec 2026: iD Homestyle Whole Wheat Paratha: same name and label; brand typed ""I'd Fresho!"" on another company prefix"
+8906141780820,8906141780066,"Top-20 audit 10 Dec 2026: Artinci Zero Sugar Seeds Nuts & Coconut Cookies: same name and label; brand typed with and without ""Cookies"""
+8906001383727,8906078263861,Top-20 audit 10 Dec 2026: Cremica Coconut Cookies: same name and label; Mrs. Bector's uses two company prefixes
+8901066813943,8901063139343,Top-20 audit 10 Dec 2026: Britannia Bourbon: same label; one barcode has no brand and another company prefix
+7622201428501,7622201756697,"Top-20 audit 10 Dec 2026: Oreo: same name and label; OFF brands it ""Oreo"" on one and ""Cadbury"" on the other"
+8901725001070,8901725001063,"Top-20 audit 10 Dec 2026: Aashirvaad Double Roasted Suji Rava: same name and label; brand ""ITC"" vs ""Aashirvaad"""
+8901030825545,8901030954726,"Top-20 audit 10 Dec 2026: Horlicks Protein Plus Vanilla: same name and label; brand ""Unilever Horlicks"" vs ""Horlicks"""
+8901030986017,8901030985980,Top-20 audit 10 Dec 2026: Horlicks Chocolate Delight: same name and label; one barcode has no brand
+00348835,3948764175022,Top-20 audit 10 Dec 2026: Maaza: same name and label (EAN-8 and corrupted EAN-13 of one bottle)
+8901030765353,8901030921667,Top-20 audit 10 Dec 2026: Kissan tomato ketchup: same label; one barcode has no brand
+8901648013624,8901648001775,"Top-20 audit 10 Dec 2026: Mother Dairy Lassi: same name and label, both barcodes without a brand"
+8908002984965,8906113490795,"Top-20 audit 10 Dec 2026: Tata Soulfull Millet Muesli: same name and label; brand typed ""Soulfoul"""
+8908019758832,8908011491218,"Top-20 audit 10 Dec 2026: proV California Almonds: same name and label; brand ""Pov select"""
+0089094025939,0089094025922,Top-20 audit 10 Dec 2026: Isopure Dutch Chocolate: one product; OFF has 4.0 and 3.1 g fat
+3948764061257,54491496,Top-20 audit 10 Dec 2026: Diet Coke: same name and label
+5449000000996,3948764011252,Top-20 audit 10 Dec 2026: Coca-Cola: same name and label
+80177173,3017620425035,Top-20 audit 10 Dec 2026: Nutella: same name and label (EAN-8 and EAN-13)
+1905228600140,0105228600140,"Top-20 audit 10 Dec 2026: Sticksy Orange Sorbet: same name and label; brand typed ""Sricksy"""
+8904043501017,8904043500263,Top-20 audit 10 Dec 2026: Baker's Loaf High Protein Bread: same name and label; brand lists differ in order

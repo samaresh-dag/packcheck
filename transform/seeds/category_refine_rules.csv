@@ -6,8 +6,8 @@ biscuit_cookies,Biscuits & Cookies,Cookies,\b(cookies?|choco\s*chips?|chocochip|
 biscuit_everyday,Biscuits & Cookies,Biscuits,\b(marie|tiger|parle\s*-?\s*g|glucose|milk\s*bikis|arrowroot|digestive|rusk|toast|nutri\s*choice|oats?|fib(re|er)|multigrain|ragi|millet|bran|whole\s*wheat|atta|elaichi|coconut|nice|krack)\b,,20
 biscuit_default,Biscuits & Cookies,Biscuits,^,,1
 namkeen_popcorn,Namkeen & Chips,Popcorn,\bpop\s*corns?\b|\bpopcorns?\b,,50
-namkeen_puffs,Namkeen & Chips,Puffs & Extruded Snacks,\b(kurkure|puffs?|puffed|cheese\s*balls|rings|mad\s*angles|tedhe\s*medhe|curlz|fryums|wheels|cheetos|pellets|crunchex|corn\s*sticks|cheese\s*sticks)\b,potato|chips|wafers?|bhujia|sev|mixture,40
-namkeen_chips,Namkeen & Chips,Chips & Nachos,\b(chips?|crisps?|wafers?|nachos?|tortilla|doritos|lay'?s|pringles|potato|banana|tapioca|jackfruit|kale|veggie|beetroot|sweet\s*potato|taka\s*tak|bingo)\b,chana|dal|daal|moong|bhujia|sev\b|mixture|namkeen|soya,30
+namkeen_puffs,Namkeen & Chips,Puffs & Extruded Snacks,\b(kurkure|puffs?|puffed|cheese\s*balls|rings|mad\s*angles|tedh[ae]\s*medh[ae]|curlz|fryums|wheels|cheetos|pellets|crunchex|corn\s*sticks|cheese\s*sticks)\b,potato|chips|wafers?|bhujia|sev|mixture,40
+namkeen_chips,Namkeen & Chips,Chips & Nachos,\b(chips?|crisps?|wafers?|nachos?|tortilla|doritos|lay'?s|pringles|potato|banana|tapioca|jackfruit|kale|veggie|beetroot|sweet\s*potato|taka\s*-?\s*tak|bingo|chipps)\b,chana|dal|daal|moong|bhujia|sev\b|mixture|namkeen|soya,30
 namkeen_default,Namkeen & Chips,Namkeen,^,,1
 sauce_pickle,Sauces & Ketchup,Pickles,\b(pickles?|achaa?r|aachar|avakaya|thokku|pachadi)\b,chips|flavou?r|masala\s+powder,50
 sauce_chutney,Sauces & Ketchup,Chutneys,\b(chutneys?|thecha|imli|tamarind|saunth|sonth|meetha\s+chutney)\b,powder|podi,45
@@ -19,3 +19,4 @@ noodles_cup,Noodles,Cup Noodles,\b(cups?|bowls?|katori)\b,,10
 soft_drink_energy,Soft Drinks,Energy Drinks,\b(energy|red\s*bull|monster|sting|hell\s+energy|charged|power\s*horse|tzinga|predator|xxx\s+energy)\b,\bgels?\b,10
 protein_mass_gainer,Protein Powders,Mass Gainers,\b(gainer|mass|bulk)\b,,10
 chutney_instant_mix,Chutneys,Ready-to-Eat & Instant Mixes,\b(instant\s+mix|mix\s+powder|powder|podi|premix)\b,,10
+biscuit_rusk,Biscuits & Cookies,Biscuits,\brusks?\b,,70

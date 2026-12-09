@@ -155,15 +155,23 @@ from after_liquid as a
 inner join categories as c on a.category = c.category
 ),
 
+-- A product with no name goes on no shelf (user report, 10 Dec 2026: "Unnamed product" rows on
+-- podiums): nobody can tell what it is from a leaderboard row. It stays searchable by barcode.
+-- category_source 'none' = no shelf decided; a reviewed override still wins.
 decided as (
 select
     f.code,
-    coalesce(o.category, f.category) as category,
-    case when o.category is not null then 'manual' else f.category_source end as category_source,
+    coalesce(o.category, case when p.name_text = '' then 'Other' else f.category end) as category,
+    case
+        when o.category is not null then 'manual'
+        when p.name_text = '' then 'none'
+        else f.category_source
+    end as category_source,
     f.rerouted_above_liquid_cap and o.category is null as rerouted_above_liquid_cap,
     f.rerouted_above_fat_cap and o.category is null as rerouted_above_fat_cap,
     f.rerouted_above_protein_cap and o.category is null as rerouted_above_protein_cap
 from after_fat as f
+inner join products as p on f.code = p.code
 left join {{ ref('category_overrides') }} as o on f.code = o.code
 ),
 

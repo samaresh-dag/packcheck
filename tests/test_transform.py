@@ -499,6 +499,22 @@ SCENARIOS: dict[str, dict[str, str]] = {
     "words_joined": {**PANEER_LABEL, "brands": "Dairyfresh", "product_name": "Probiotic Paneer"},
     "size_glued": {**KULFI_LABEL, "brands": "Frostee", "product_name": "Malai Kulfi125ml"},
     "size_apart": {**KULFI_LABEL, "brands": "Frostee", "product_name": "Malai Kulfi"},
+    # top-20 audit (user report, 10 Dec 2026: "Ice Cream Drink" ranked 2nd on Ice Cream)
+    "nameless_tagged": {**DENSE, "product_name": "", "categories_tags": "en:biscuits"},
+    "ice_cream_soda": {**COMPLETE, "product_name": "Ice Cream Drink"},
+    "paneer_soda": {**COMPLETE, "product_name": "Vibro Paneer Soda"},
+    "ice_candy": {**COMPLETE, "product_name": "Mango Ice Candy"},
+    "rusk_tagged_bread": {**DENSE, "product_name": "Elaichi Rusk", "categories_tags": "en:breads"},
+    "choco_pie": {**DENSE, "product_name": "Orion Choco Pie"},
+    "taka_tak_tagged_puffs": {
+        **DENSE,
+        "product_name": "Taka-tak",
+        "categories_tags": "en:puffed-salty-snacks",
+    },
+    "cheese_momo": {**COMPLETE, "product_name": "Chicken Cheese Momo"},
+    # a name that is only the brand, same label on two barcodes (Sprite, Nutella)
+    "bare_name_a": {**JAM_LABEL, "brands": "Jamco", "product_name": "Jamco"},
+    "bare_name_b": {**JAM_LABEL, "brands": "JAMCO", "product_name": "JAMCO"},
     # misshelved products the energy-density flag surfaced (M6): the kind decides the shelf
     "ice_cream_sandwich": {
         **COMPLETE,
@@ -1211,6 +1227,31 @@ def test_name_spacing_does_not_split_a_product(warehouse, x: str, y: str) -> Non
     """ "Pro Biotic" = "Probiotic", "Malai Kulfi125ml" = "Malai Kulfi"."""
     a, b = gold(warehouse, x), gold(warehouse, y)
     assert a["family_id"] == b["family_id"] and a["family_size"] == 2
+
+
+@pytest.mark.parametrize(
+    ("scenario", "shelf"),
+    [
+        ("nameless_tagged", "Other"),  # nobody can tell what it is from a leaderboard row
+        ("ice_cream_soda", "Soft Drinks"),
+        ("paneer_soda", "Soft Drinks"),
+        ("ice_candy", "Ice Cream & Frozen Desserts"),
+        ("rusk_tagged_bread", "Biscuits"),  # every rusk on one shelf, whatever OFF tags it
+        ("choco_pie", "Cakes & Bakery"),
+        ("taka_tak_tagged_puffs", "Chips & Nachos"),  # user call
+        ("cheese_momo", "Ready-to-Eat & Instant Mixes"),
+    ],
+)
+def test_top_20_audit_classes(warehouse, scenario: str, shelf: str) -> None:
+    """Classes the top-20 audit found misshelved (10 Dec 2026), fixed by rule, not per barcode."""
+    assert gold(warehouse, scenario)["category"] == shelf
+
+
+def test_brand_only_name_links_on_an_identical_label(warehouse) -> None:
+    """ "Sprite" / "SPRITE" with one label: the same product. (A brand-only name still never
+    links through the looser label-version rule: "Maggi" names many products.)"""
+    a, b = gold(warehouse, "bare_name_a"), gold(warehouse, "bare_name_b")
+    assert a["family_id"] == b["family_id"]
 
 
 def test_one_word_name_never_absorbs_a_variant(warehouse) -> None:

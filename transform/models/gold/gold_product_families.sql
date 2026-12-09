@@ -36,10 +36,16 @@ with recursive base as (
         -- prefixes, the start of the item number, so equal stems mean the same brand owner even
         -- when OFF's brand is missing or misspelt (Thums Up / Thumps up / thumsup). 13 digits
         -- only, and not 2xx: those are in-store codes any shop can assign.
-        case when length(s.code) = 13 and s.code not like '2%' then left(s.code, 10) end as stem,
+        -- '3948...' barcodes are a corrupted copy of India's '8901...' (168 of 222 have an 8901 twin
+        -- with the same remaining digits on OFF: Sprite, Thums Up, Pazzta), so they share its owner
+        case when length(s.code) = 13 and s.code not like '2%'
+            then left(case when s.code like '3948%' then '8901' || substr(s.code, 5) else s.code end, 10)
+        end as stem,
         -- the first 7 digits: country code plus the shortest GS1 company prefix (AS-IT-IS is
         -- 8904221). Different owners can share it, so it only counts with a lookalike brand.
-        case when length(s.code) = 13 and s.code not like '2%' then left(s.code, 7) end as prefix7,
+        case when length(s.code) = 13 and s.code not like '2%'
+            then left(case when s.code like '3948%' then '8901' || substr(s.code, 5) else s.code end, 7)
+        end as prefix7,
         -- pack sizes, packaging words and punctuation out: "Horlicks Malt 500g Pet" -> "horlicks malt"
         trim(regexp_replace(regexp_replace(regexp_replace(lower(s.name),
             '\b\d+(\.\d+)?\s*(g|gm|gms|gram|grams|kg|ml|l|ltr|litre|litres|pcs|pc|pieces|x)\b|\bpack of \d+\b|\b\d+\s*[x*×]|[x*×]\s*\d+\b|\(\s*\d+\s*\)|[^a-z0-9 ]+',
@@ -114,6 +120,7 @@ pairs as (
     select
         a.code as a, b.code as b, a.name_words as aw, b.name_words as bw,
         a.name_compact = b.name_compact as same_compact,
+        a.name_key as an, b.name_key as bn,
         {{ same_value('a.protein_100g', 'b.protein_100g') }}
         and {{ same_value('a.kcal_100g', 'b.kcal_100g') }}
         and {{ same_value('a.sugars_100g', 'b.sugars_100g') }}
@@ -139,8 +146,11 @@ pairs as (
 edges as (
     select a, b
     from pairs
-    where no_conflict and shared >= 5 and len(aw) > 0 and len(bw) > 0
-        and (
+    where no_conflict and shared >= 5
+        -- a name that is only the brand ("Sprite", "Nutella") links only to the same bare name with
+        -- the same label: identical nutrition says it is the same product (versions never link it)
+        and (len(aw) = 0 and len(bw) = 0 and an = bn
+        or len(aw) > 0 and len(bw) > 0 and (
             len(list_intersect(aw, bw)) >= 0.75 * len(list_distinct(list_concat(aw, bw)))
             or same_compact  -- "pro biotic" = "probiotic"
             -- one name inside the other, differing by ONE word ("fruit jam" / "mixed fruit jam"); the
@@ -148,7 +158,7 @@ edges as (
             -- generic "good day" would chain the butter and cashew cookies together
             or (list_has_all(aw, bw) and len(bw) >= 2 and len(aw) - len(bw) <= 1)
             or (list_has_all(bw, aw) and len(aw) >= 2 and len(bw) - len(aw) <= 1)
-        )
+        ))
 ),
 
 -- label versions: same shelf, brand and stripped name, and the same recipe (energy shares)
