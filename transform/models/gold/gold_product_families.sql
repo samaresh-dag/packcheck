@@ -1,9 +1,10 @@
 -- Same product, several barcodes (pack sizes): Khetika Makhana 100 g and 200 g, Parle-G 800 g
 -- and 250 g. Without this, one product takes three podium spots. A family needs ALL of:
 --   1. the same shelf and the same brand owner (macro same_brand_owner): the same brand once
---      spaces, punctuation and accents are ignored, or the same barcode stem (GS1 company
---      prefix) with a brand that is missing or misspelt
---   2. identical nutrition per 100 g on every core value, with at least 5 of 7 known
+--      spaces, punctuation and accents are ignored, lookalike brands on one GS1 company prefix
+--      (first 7 digits), or a missing brand on the same 10-digit barcode stem
+--   2. the same nutrition per 100 g on every core value up to rounding (macro same_value: 1% or
+--      0.05 g, so 377.14 = 377 kcal), with at least 5 of 7 known
 --      (a reformulated recipe is a different product; sparse labels match too easily)
 --   3. near-identical names once pack sizes and packaging words are stripped: >= 75% word overlap
 --      ("parle g" vs "parle g gold" is 67%: Gold is a different biscuit, so it stays apart)
@@ -36,21 +37,40 @@ with recursive base as (
         -- when OFF's brand is missing or misspelt (Thums Up / Thumps up / thumsup). 13 digits
         -- only, and not 2xx: those are in-store codes any shop can assign.
         case when length(s.code) = 13 and s.code not like '2%' then left(s.code, 10) end as stem,
+        -- the first 7 digits: country code plus the shortest GS1 company prefix (AS-IT-IS is
+        -- 8904221). Different owners can share it, so it only counts with a lookalike brand.
+        case when length(s.code) = 13 and s.code not like '2%' then left(s.code, 7) end as prefix7,
         -- pack sizes, packaging words and punctuation out: "Horlicks Malt 500g Pet" -> "horlicks malt"
         trim(regexp_replace(regexp_replace(regexp_replace(lower(s.name),
             '\b\d+(\.\d+)?\s*(g|gm|gms|gram|grams|kg|ml|l|ltr|litre|litres|pcs|pc|pieces|x)\b|\bpack of \d+\b|\b\d+\s*[x*×]|[x*×]\s*\d+\b|\(\s*\d+\s*\)|[^a-z0-9 ]+',
             ' ', 'g'), '\b(pet|jar|pouch|box|pack|tin|bottle|refill|bag|carton|can|combo)\b', ' ', 'g'),
             '\s+', ' ', 'g')) as name_key,
         -- the name's words minus the brand's ("kissan mixed fruit jam", brand Kissan -> mixed, fruit,
-        -- jam): a brand word in one name and not the other says nothing about the product
+        -- jam): a brand word in one name and not the other says nothing about the product. Also out
+        -- (user report, 10 Dec 2026: same products ranked twice): words of EVERY listed brand, a
+        -- word that is a brand written without spaces ("superyou"), sizes stuck to a word
+        -- ("Moti125ml" -> moti) and filler words that never tell two products apart (and, n, with,
+        -- flavour, drink, original, taste, classic)
         list_filter(
-            list_distinct(string_split(trim(regexp_replace(regexp_replace(regexp_replace(lower(s.name),
+            string_split(trim(regexp_replace(regexp_replace(regexp_replace(
+                regexp_replace(regexp_replace(lower(strip_accents(s.name)), '([a-z])([0-9])', '\1 \2', 'g'),
+                    '([0-9])([a-z])', '\1 \2', 'g'),
                 '\b\d+(\.\d+)?\s*(g|gm|gms|gram|grams|kg|ml|l|ltr|litre|litres|pcs|pc|pieces|x)\b|\bpack of \d+\b|\b\d+\s*[x*×]|[x*×]\s*\d+\b|\(\s*\d+\s*\)|[^a-z0-9 ]+',
-                ' ', 'g'), '\b(pet|jar|pouch|box|pack|tin|bottle|refill|bag|carton|can|combo)\b', ' ', 'g'),
-                '\s+', ' ', 'g')), ' ')),
-            w -> w <> '' and not list_contains(
-                string_split(regexp_replace(lower(split_part(coalesce(s.brand, ''), ',', 1)), '[^a-z0-9 ]+', ' ', 'g'), ' '), w)
-        ) as name_words,
+                ' ', 'g'),
+                '\b(pet|jar|pouch|box|pack|tin|bottle|refill|bag|carton|can|combo|and|n|with|the|of|flavour|flavoured|flavor|flavored|flv|drink|original|taste|classic)\b',
+                ' ', 'g'),
+                '\s+', ' ', 'g')), ' '),
+            w -> w <> ''
+                and not list_contains(
+                    string_split(regexp_replace(lower(strip_accents(coalesce(s.brand, ''))), '[^a-z0-9 ]+', ' ', 'g'), ' '), w)
+                and not list_contains(
+                    list_transform(string_split(lower(strip_accents(coalesce(s.brand, ''))), ','),
+                        b -> regexp_replace(b, '[^a-z0-9]', '', 'g')), w)
+        ) as name_tokens,
+        list_distinct(name_tokens) as name_words,
+        -- the words joined in name order: "pro biotic paneer" = "probiotic paneer" (list_distinct
+        -- does not keep order, so this is built from the tokens before de-duplicating)
+        array_to_string(name_tokens, '') as name_compact,
         s.protein_100g, s.kcal_100g, s.sugars_100g, s.sodium_mg_100g, s.fat_100g, s.carbs_100g, s.sat_fat_100g,
         (s.protein_100g is not null)::int + (s.kcal_100g is not null)::int + (s.sugars_100g is not null)::int
             + (s.sodium_mg_100g is not null)::int + (s.fat_100g is not null)::int
@@ -89,17 +109,18 @@ candidates as (
 -- labels equal, at least 5 of them (a value missing on one side is no conflict: user report,
 -- Kissan "fruit jam" with sat fat N/A vs "kissan mixed fruit jam" with 0 g). Names: >= 75% of
 -- words shared, or one name inside the other with one extra word ("fruit jam" in "mixed fruit
--- jam"); brand words don't count. Identical nutrition keeps real variants apart (Parle-G vs Parle-G Gold).
+-- jam"); brand words don't count. Identical nutrition (up to rounding, macro same_value) keeps real variants apart (Parle-G vs Parle-G Gold).
 pairs as (
     select
         a.code as a, b.code as b, a.name_words as aw, b.name_words as bw,
-        (a.protein_100g is null or b.protein_100g is null or a.protein_100g = b.protein_100g)
-        and (a.kcal_100g is null or b.kcal_100g is null or a.kcal_100g = b.kcal_100g)
-        and (a.sugars_100g is null or b.sugars_100g is null or a.sugars_100g = b.sugars_100g)
-        and (a.sodium_mg_100g is null or b.sodium_mg_100g is null or a.sodium_mg_100g = b.sodium_mg_100g)
-        and (a.fat_100g is null or b.fat_100g is null or a.fat_100g = b.fat_100g)
-        and (a.carbs_100g is null or b.carbs_100g is null or a.carbs_100g = b.carbs_100g)
-        and (a.sat_fat_100g is null or b.sat_fat_100g is null or a.sat_fat_100g = b.sat_fat_100g)
+        a.name_compact = b.name_compact as same_compact,
+        {{ same_value('a.protein_100g', 'b.protein_100g') }}
+        and {{ same_value('a.kcal_100g', 'b.kcal_100g') }}
+        and {{ same_value('a.sugars_100g', 'b.sugars_100g') }}
+        and {{ same_value('a.sodium_mg_100g', 'b.sodium_mg_100g') }}
+        and {{ same_value('a.fat_100g', 'b.fat_100g') }}
+        and {{ same_value('a.carbs_100g', 'b.carbs_100g') }}
+        and {{ same_value('a.sat_fat_100g', 'b.sat_fat_100g') }}
             as no_conflict,
         (a.protein_100g is not null and b.protein_100g is not null)::int
             + (a.kcal_100g is not null and b.kcal_100g is not null)::int
@@ -121,6 +142,7 @@ edges as (
     where no_conflict and shared >= 5 and len(aw) > 0 and len(bw) > 0
         and (
             len(list_intersect(aw, bw)) >= 0.75 * len(list_distinct(list_concat(aw, bw)))
+            or same_compact  -- "pro biotic" = "probiotic"
             -- one name inside the other, differing by ONE word ("fruit jam" / "mixed fruit jam"); the
             -- shorter needs 2+ words: "parle g" ({g}) inside "parle g gold" is another biscuit, and a
             -- generic "good day" would chain the butter and cashew cookies together
@@ -151,7 +173,7 @@ versions as (
         on a.code < b.code
         and a.category = b.category
         and {{ same_brand_owner('a', 'b') }}
-        and a.name_sig = b.name_sig
+        and (a.name_sig = b.name_sig or a.name_compact = b.name_compact)
     where a.comparable and b.comparable
         and abs(a.protein_share - b.protein_share) <= 0.12
         and abs(a.fat_share - b.fat_share) <= 0.12
@@ -166,7 +188,7 @@ versions as (
         on a.code <> b.code
         and a.category = b.category
         and {{ same_brand_owner('a', 'b') }}
-        and a.name_sig = b.name_sig
+        and (a.name_sig = b.name_sig or a.name_compact = b.name_compact)
     where not a.comparable
     group by a.code
     having count(*) filter (where b.comparable) > 0
@@ -177,19 +199,32 @@ versions as (
         on a.code < b.code
         and a.category = b.category
         and {{ same_brand_owner('a', 'b') }}
-        and a.name_sig = b.name_sig
+        and (a.name_sig = b.name_sig or a.name_compact = b.name_compact)
     where not a.comparable and not b.comparable
         -- only when the name has no comparable label at all (else the branch above applies)
         and not exists (
             select 1 from named as c
             where c.comparable and c.category = a.category
                 and {{ same_brand_owner('c', 'a') }}
-                and c.name_sig = a.name_sig
+                and (c.name_sig = a.name_sig or c.name_compact = a.name_compact)
         )
     group by a.code
 ),
 
+-- reviewed manual links (seed family_links): duplicates no rule can safely match. Same shelf
+-- only, so a link can never put two shelves in one family
+manual as (
+    select l.code as a, l.same_as as b
+    from {{ ref('family_links') }} as l
+    inner join base as x on l.code = x.code
+    inner join base as y on l.same_as = y.code and x.category = y.category
+),
+
 undirected as (
+    select a, b from manual
+    union all
+    select b, a from manual
+    union all
     select a, b from edges
     union all
     select b, a from edges

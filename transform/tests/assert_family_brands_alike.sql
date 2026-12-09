@@ -1,7 +1,8 @@
 -- WARNING, not an error: a product family (gold_product_families) should come from one brand
 -- owner. Any two members with a brand should have brands that look alike once spaces,
--- punctuation and accents are ignored (equal, one a prefix of the other, or <= 2 edits:
--- "Britania" / "Britannia"). Unlike brands in one family ("Snickers" / "Bounty") can mean a
+-- punctuation and accents are ignored (equal, one a prefix of the other, <= 2 edits:
+-- "Britania" / "Britannia", or the same first 6 letters: "Kellogg's India" / "Kellogs",
+-- "Hindustan Unilever" / "Hindusthan Uniliver"). Unlike brands in one family ("Snickers" / "Bounty") can mean a
 -- merge hid a different product, so each hit is reviewed by hand. It warns rather than fails
 -- because OFF's brand is sometimes the wrong one. Reviewed members (10 Dec 2026) are listed
 -- below: Britannia Marie Gold 8901063371019 is branded "Parle" on OFF but carries Britannia's
@@ -26,3 +27,4 @@ where a.brand_key <> ''
     and not starts_with(b.brand_key, a.brand_key)
     and not starts_with(a.brand_key, b.brand_key)
     and levenshtein(a.brand_key, b.brand_key) > 2
+    and not (length(a.brand_key) >= 6 and left(a.brand_key, 6) = left(b.brand_key, 6))

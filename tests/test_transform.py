@@ -484,6 +484,21 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "brands": "Kissan",
         "product_name": "Orange Marmalade",
     },
+    # user report (10 Dec 2026, AS-IT-IS soy isolate x3): one label typed 377.14 and 377 kcal, the
+    # brand spelt "Asitis" and "AS-IT-IS ONE" (lookalike brands, one barcode company prefix)
+    "round_typed": {
+        **JAM_LABEL,
+        "brands": "Asitis",
+        "product_name": "Guava Jelly",
+        "energy-kcal_100g": "285.4",
+    },
+    "round_rounded": {**JAM_LABEL, "brands": "AS-IT-IS ONE", "product_name": "Guava Jelly"},
+    # a word written apart or together ("Pro Biotic" / "Probiotic"), and a size glued to a
+    # word ("Moti125ml"): the same product
+    "words_apart": {**PANEER_LABEL, "brands": "Dairyfresh", "product_name": "Pro Biotic Paneer"},
+    "words_joined": {**PANEER_LABEL, "brands": "Dairyfresh", "product_name": "Probiotic Paneer"},
+    "size_glued": {**KULFI_LABEL, "brands": "Frostee", "product_name": "Malai Kulfi125ml"},
+    "size_apart": {**KULFI_LABEL, "brands": "Frostee", "product_name": "Malai Kulfi"},
     # misshelved products the energy-density flag surfaced (M6): the kind decides the shelf
     "ice_cream_sandwich": {
         **COMPLETE,
@@ -1180,6 +1195,22 @@ def test_same_barcode_owner_needs_a_lookalike_brand(warehouse) -> None:
         gold(warehouse, "owner_snickers")["family_id"]
         != gold(warehouse, "owner_bounty")["family_id"]
     )
+
+
+def test_rounding_and_lookalike_brands_do_not_split_a_product(warehouse) -> None:
+    """User report: three AS-IT-IS soy isolates ranked apart (377.14 vs 377 kcal; brands "Asitis"
+    and "AS-IT-IS ONE" on one barcode company prefix)."""
+    a, b = gold(warehouse, "round_typed"), gold(warehouse, "round_rounded")
+    assert a["family_id"] == b["family_id"] and a["family_size"] == 2
+
+
+@pytest.mark.parametrize(
+    ("x", "y"), [("words_apart", "words_joined"), ("size_glued", "size_apart")]
+)
+def test_name_spacing_does_not_split_a_product(warehouse, x: str, y: str) -> None:
+    """ "Pro Biotic" = "Probiotic", "Malai Kulfi125ml" = "Malai Kulfi"."""
+    a, b = gold(warehouse, x), gold(warehouse, y)
+    assert a["family_id"] == b["family_id"] and a["family_size"] == 2
 
 
 def test_one_word_name_never_absorbs_a_variant(warehouse) -> None:

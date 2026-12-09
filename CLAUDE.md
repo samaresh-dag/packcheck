@@ -87,6 +87,7 @@ Keep these current as modules land.
 - Taxonomy matches use `categories.match_priority` for tags and `category_name_rules.rule_priority` for name rules (the most specific tag wins, e.g. Flavoured Milk beats Milk). OFF tags are normalised first (lowercase, spaces → hyphens), and seed tags must be stored that way (tested).
 - Wrong shelf? Fix the *class* with a rule in `category_name_rules.csv` (then diff every product's shelf before/after: rules overreach). Use `category_overrides.csv` (code, category, reason → `category_source = 'manual'`) only when OFF's data is wrong in a way no rule can safely catch. Re-audit the top 10 of every shelf under every sort after taxonomy changes: precision is an average, leaderboards are judged by their extremes.
 - Golden set: `transform/seeds/golden_categories.csv`. Label **blind** (no prediction visible). Once a label set has been used to tune rules it's `dev`, and only `holdout` counts toward the precision gate.
+- Duplicate product rows? Fix the *class* in `gold_product_families.sql` (then diff every family before/after). Add a row to `transform/seeds/family_links.csv` (code, same_as, reason) only when OFF's data defeats every safe rule (name typo plus conflicting values).
 - Hard-reject rules need an absolute tolerance so 0-kcal products with trace protein aren't dropped.
 
 ## Milestones (do them in order; each ends with tests passing and Commands updated)
