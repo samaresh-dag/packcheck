@@ -89,7 +89,7 @@ export function nutrientTable(list, values, keyField) {
       return `<td>${isBest ? '<span class="crown" aria-label="best">♛ </span>' : ''}${esc(shown)}${doubt}${bar}</td>`;
     }).join('');
     const key = n.field === keyField;
-    return `<tr class="${key ? 'key-row' : ''}"><th scope="row">${esc(n.label)}
+    return `<tr class="${key ? 'key-row' : ''} ${n.parent ? 'sub-row' : ''}"><th scope="row">${esc(n.label)}
       <small>${n.better ? DIRECTION[n.better] : 'for reference'}</small>${key ? '<small class="key-tag">★ matters most on this shelf</small>' : ''}</th>${cells}</tr>`;
   }).join('');
   const flags = list.map((p) => `<td>${flagCell(p)}</td>`).join('');

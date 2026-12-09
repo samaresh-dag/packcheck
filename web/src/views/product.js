@@ -2,7 +2,7 @@
 // per-100 g / per-serving facts with N/A for anything missing, and the "help fill it in" link.
 import { addToCompare } from '../main.js';
 import { family, leaderboard, product as getProduct, productRank } from '../api.js';
-import { NA, NUTRIENTS, SORTS, brandOf, doubtful, esc, formatValue, notRankedReason, perServing, shortLabel } from '../lib.js';
+import { NA, NUTRIENTS, SORTS, brandOf, doubtful, energySplit, esc, formatValue, notRankedReason, perServing, shortLabel } from '../lib.js';
 import {
   errorBox, fingerprintSvg, flagBadges, loading, notFoundText, productHref, shelfHref, wireFlips,
 } from '../ui.js';
@@ -113,15 +113,31 @@ function facts(p, perServingMode) {
     const raw = perServingMode ? perServing(p[n.field], p.serving_quantity_g) : p[n.field];
     const shown = formatValue(raw, n.unit);
     const doubt = doubtful(p, n.field) ? '<small class="doubt">doubtful: label value looks wrong</small>' : '';
-    return `<div><dt>${esc(n.label)}</dt><dd class="${shown === NA || doubt ? 'na' : ''}">${esc(shown)}${doubt}</dd></div>`;
+    const kind = n.parent ? 'sub' : n.field === 'kcal_100g' ? 'energy' : 'total';
+    return `<div class="${kind}"><dt>${esc(n.label)}</dt><dd class="${shown === NA || doubt ? 'na' : ''}">${esc(shown)}${doubt}</dd></div>`;
   }).join('');
   const notes = p.dq_warnings?.length ? ` · data notes: ${esc(p.dq_warnings.join(', ').replaceAll('_', ' '))}` : '';
   return `<div class="unit-toggle" role="group" aria-label="Show values">
       <a class="pill ${perServingMode ? '' : 'dark'}" href="${href}" aria-current="${!perServingMode}">Per ${per}</a>
       ${servingToggle}
     </div>
-    <dl class="facts">${cells}</dl>
+    <section class="label-panel" aria-labelledby="facts-title">
+      <h2 id="facts-title">Nutrition <span>${perServingMode ? 'per serving' : `per ${per}`}</span></h2>
+      ${splitBar(energySplit(p))}
+      <dl class="facts">${cells}</dl>
+    </section>
     <p class="note">${perServingMode ? `Per serving: ${esc(p.serving_size ?? '')}` : `Per ${per}`} · Source: Open Food Facts${notes}</p>`;
+}
+
+/** Where the calories come from: protein / carbs / fat, labelled (colour is never the only cue). */
+function splitBar(split) {
+  if (!split) return '';
+  const parts = [['protein', 'Protein'], ['carbs', 'Carbs'], ['fat', 'Fat']].filter(([k]) => split[k] > 0);
+  const text = parts.map(([k, l]) => `${l} ${split[k]}%`).join(', ');
+  return `<figure class="split">
+      <div class="split-bar" role="img" aria-label="Calories from: ${text}">${parts.map(([k]) => `<span class="${k}" style="flex-grow:${split[k]}"></span>`).join('')}</div>
+      <figcaption>Calories from ${parts.map(([k, l]) => `<span class="key ${k}">${l} <b>${split[k]}%</b></span>`).join('')}</figcaption>
+    </figure>`;
 }
 
 function wireSpokes(main) {

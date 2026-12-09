@@ -73,13 +73,16 @@ export function sortChips(sorts, hrefFor, { implicit = false, bestMatch = null }
   const many = sorts.length > 1;
   const chips = Object.entries(SORTS).map(([key, s]) => {
     const at = sorts.indexOf(key);
-    const label = `${s.label} ${s.better === 'higher' ? '↓ most' : '↑ least'}`;
-    return `<a class="chip ${many && at >= 0 ? 'ranked' : ''}" href="${hrefFor(toggleSort(sorts, key, { implicit }))}"
-      aria-current="${at >= 0}" aria-label="${esc(label)}${at >= 0 ? `, sort ${at + 1}` : ''}">
-      ${many && at >= 0 ? `<b class="prio" aria-hidden="true">${at + 1}</b>` : ''}${esc(label)}</a>`;
+    const way = s.better === 'higher' ? 'most first' : 'least first';
+    return `<a class="sort-opt ${many && at >= 0 ? 'ranked' : ''}" href="${hrefFor(toggleSort(sorts, key, { implicit }))}"
+      aria-current="${at >= 0}">${many && at >= 0 ? `<b class="prio" aria-hidden="true">${at + 1}</b>` : ''}<span class="sort-name">${esc(s.label)}</span>
+      <span class="sort-way"><span aria-hidden="true">${s.better === 'higher' ? '▼' : '▲'}</span> ${way}</span>${at >= 0 ? `<span class="sr-only">, sort ${at + 1}</span>` : ''}</a>`;
   });
-  if (bestMatch) chips.unshift(`<a class="chip" href="${bestMatch.href}" aria-current="${bestMatch.active}">Best match</a>`);
-  return `<nav class="controls" aria-label="Sort">${chips.join('')}</nav>
+  if (bestMatch) {
+    chips.unshift(`<a class="sort-opt" href="${bestMatch.href}" aria-current="${bestMatch.active}">
+      <span class="sort-name">Best match</span><span class="sort-way"><span aria-hidden="true">★</span> closest name</span></a>`);
+  }
+  return `<nav class="sortbar" aria-label="Sort"><span class="sortbar-title" aria-hidden="true">Sort by</span>${chips.join('')}</nav>
     <p class="note sort-hint">${sorts.length && !implicit
       ? `Sorted by ${sorts.map((k) => SORTS[k].label.toLowerCase()).join(', then ')}. Tap another to break ties, tap an active one to remove it.`
       : 'Tap a sort. Tap more to break ties: the 1st decides, the 2nd settles equal values.'}</p>`;

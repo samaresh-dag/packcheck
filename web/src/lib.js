@@ -5,12 +5,12 @@ export const NA = 'N/A';
 // The leaderboard sorts (DESIGN §7). `better` is the direction a healthier product moves.
 // Several can be combined: the 1st decides, the 2nd breaks ties on the 1st, and so on.
 export const SORTS = {
+  kcal_asc: { field: 'kcal_100g', label: 'Energy', unit: 'kcal', better: 'lower' },
   protein_desc: { field: 'protein_100g', label: 'Protein', unit: 'g', better: 'higher' },
   fibre_desc: { field: 'fiber_100g', label: 'Fibre', unit: 'g', better: 'higher' },
   sugar_asc: { field: 'sugars_100g', label: 'Sugar', unit: 'g', better: 'lower' },
   sodium_asc: { field: 'sodium_mg_100g', label: 'Sodium', unit: 'mg', better: 'lower' },
   fat_asc: { field: 'fat_100g', label: 'Fat', unit: 'g', better: 'lower' },
-  kcal_asc: { field: 'kcal_100g', label: 'Energy', unit: 'kcal', better: 'lower' },
 };
 export const MAX_SORTS = 6;
 
@@ -31,15 +31,33 @@ export function toggleSort(sorts, key, { implicit = false } = {}) {
 }
 
 // The nutrients shown on product and compare screens, in display order.
+// Label order, like a printed nutrition panel. `parent` nests a row under its total
+// (sugar and fibre are part of carbs, trans fat is part of fat) on the product page and Compare.
 export const NUTRIENTS = [
-  { field: 'protein_100g', label: 'Protein', unit: 'g', better: 'higher' },
-  { field: 'sugars_100g', label: 'Sugar', unit: 'g', better: 'lower' },
-  { field: 'sodium_mg_100g', label: 'Sodium', unit: 'mg', better: 'lower' },
-  { field: 'fat_100g', label: 'Fat', unit: 'g', better: 'lower' },
-  { field: 'trans_fat_100g', label: 'Trans fat', unit: 'g', better: 'lower' },
-  { field: 'fiber_100g', label: 'Fibre', unit: 'g', better: 'higher' },
   { field: 'kcal_100g', label: 'Energy', unit: 'kcal', better: null },
+  { field: 'protein_100g', label: 'Protein', unit: 'g', better: 'higher' },
+  { field: 'carbs_100g', label: 'Carbs', unit: 'g', better: null },
+  { field: 'sugars_100g', label: 'Sugar', unit: 'g', better: 'lower', parent: 'carbs_100g' },
+  { field: 'fiber_100g', label: 'Fibre', unit: 'g', better: 'higher', parent: 'carbs_100g' },
+  { field: 'fat_100g', label: 'Fat', unit: 'g', better: 'lower' },
+  { field: 'trans_fat_100g', label: 'Trans fat', unit: 'g', better: 'lower', parent: 'fat_100g' },
+  { field: 'sodium_mg_100g', label: 'Sodium', unit: 'mg', better: 'lower' },
 ];
+
+/**
+ * Share of energy from protein, carbs and fat (4 / 4 / 9 kcal per g), in whole percent summing
+ * to 100; null when any of the three is missing or doubtful (no guessed split).
+ */
+export function energySplit(p) {
+  const parts = [['protein_100g', 4], ['carbs_100g', 4], ['fat_100g', 9]];
+  if (parts.some(([f]) => isMissing(p?.[f]) || doubtful(p, f))) return null;
+  const kcal = parts.map(([f, k]) => Number(p[f]) * k);
+  const total = kcal.reduce((a, b) => a + b, 0);
+  if (!(total > 0)) return null;
+  const pct = kcal.map((v) => Math.round((v / total) * 100));
+  pct[pct.indexOf(Math.max(...pct))] += 100 - pct.reduce((a, b) => a + b, 0); // rounding lands on the largest
+  return { protein: pct[0], carbs: pct[1], fat: pct[2] };
+}
 
 export const FLAG_LABELS = {
   high_sugar: 'High sugar',

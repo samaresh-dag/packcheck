@@ -176,6 +176,18 @@ test('product: shows total fat and trans fat (not sat fat) in facts and radar; m
   await expect(fact('Trans fat')).toHaveText('N/A');
 });
 
+test('product: label panel nests sugar + fibre under carbs and trans fat under fat; calorie split', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/p/8901000000099'); // ghee: carbs 0 g, fat 99.7 g
+  const lines = page.locator('.facts > div');
+  await expect(lines.locator('dt')).toHaveText(['Energy', 'Protein', 'Carbs', 'Sugar', 'Fibre', 'Fat', 'Trans fat', 'Sodium']);
+  await expect(page.locator('.facts > div.sub dt')).toHaveText(['Sugar', 'Fibre', 'Trans fat']);
+  await expect(page.locator('.facts > div', { has: page.locator('dt', { hasText: /^Carbs$/ }) }).locator('dd')).toHaveText('0 g');
+  await expect(page.getByRole('img', { name: 'Calories from: Fat 100%' })).toBeVisible();
+  await page.goto('/#/p/8906000000044'); // carbs not on the label: no guessed split
+  await expect(page.locator('.split')).toHaveCount(0);
+});
+
 test('product: N/A for missing values; per-serving; spoke, rank sticker, unverified flip', async ({ page }) => {
   await mockApi(page);
   await page.goto('/#/p/8906000000020');
@@ -417,9 +429,9 @@ test.describe('compare, improved', () => {
 
   test('rows nobody reports fold into one note (no wall of N/A)', async ({ page }) => {
     await mockApi(page);
-    await page.goto('/#/compare?c=8906000000013,8906000000020'); // neither lists sodium, fat, trans fat or fibre
+    await page.goto('/#/compare?c=8906000000013,8906000000020'); // neither lists carbs, fibre, fat, trans fat or sodium
     await expect(page.locator('tr', { hasText: 'Sodium' })).toHaveCount(0);
-    await expect(page.getByText(/Not on any of these labels: sodium, fat, trans fat, fibre/)).toBeVisible();
+    await expect(page.getByText(/Not on any of these labels: carbs, fibre, fat, trans fat, sodium/)).toBeVisible();
   });
 
   test('flags are named, unverified ones expandable', async ({ page }) => {

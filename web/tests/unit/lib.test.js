@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  NA, matchShelf, matchSubtype, brandOf, shortLabel, doubtful, missingEverywhere, relativeMaxes, winCounts, esc, fingerprint, formatValue, looksLikeBarcode, normalizeBarcode, perServing, winners, parseSorts, toggleSort, sortRows, searchDefaultSort,
+  NA, NUTRIENTS, energySplit, matchShelf, matchSubtype, brandOf, shortLabel, doubtful, missingEverywhere, relativeMaxes, winCounts, esc, fingerprint, formatValue, looksLikeBarcode, normalizeBarcode, perServing, winners, parseSorts, toggleSort, sortRows, searchDefaultSort,
 } from '../../src/lib.js';
 import { iosInstallTip } from '../../src/pwa.js';
 
@@ -279,5 +279,28 @@ describe('iPhone install tip (M6b)', () => {
     expect(iosInstallTip(ua.instagram, 'iPhone', 5)).toBe(false);
     expect(iosInstallTip(ua.ipad, 'MacIntel', 0)).toBe(false);
     expect(iosInstallTip(ua.android, 'Linux armv8l', 5)).toBe(false);
+  });
+});
+
+describe('energySplit: calories from protein / carbs / fat', () => {
+  it('uses 4 / 4 / 9 kcal per g and sums to exactly 100', () => {
+    expect(energySplit({ protein_100g: 10, carbs_100g: 60, fat_100g: 20 })).toEqual({ protein: 9, carbs: 52, fat: 39 }) // 40 + 240 + 180 kcal;
+    const s = energySplit({ protein_100g: 1, carbs_100g: 1, fat_100g: 1 });
+    expect(s.protein + s.carbs + s.fat).toBe(100);
+  });
+  it('is null when any macro is missing or doubtful, or all are zero (no guessed split)', () => {
+    expect(energySplit({ protein_100g: 10, carbs_100g: null, fat_100g: 20 })).toBeNull();
+    expect(energySplit({ protein_100g: 0, carbs_100g: 0, fat_100g: 0 })).toBeNull();
+    expect(energySplit({ protein_100g: 10, carbs_100g: 5, fat_100g: 2, dq_warnings: ['implausible_energy_density'] })).toBeNull();
+  });
+});
+
+describe('NUTRIENTS: label order with nested rows', () => {
+  it('nests sugar and fibre under carbs, trans fat under fat, and carbs crowns nobody', () => {
+    expect(NUTRIENTS.map((n) => n.label)).toEqual(['Energy', 'Protein', 'Carbs', 'Sugar', 'Fibre', 'Fat', 'Trans fat', 'Sodium']);
+    const parentOf = Object.fromEntries(NUTRIENTS.filter((n) => n.parent).map((n) => [n.label, n.parent]));
+    expect(parentOf).toEqual({ Sugar: 'carbs_100g', Fibre: 'carbs_100g', 'Trans fat': 'fat_100g' });
+    expect(NUTRIENTS.find((n) => n.label === 'Carbs').better).toBeNull();
+    expect(NUTRIENTS.some((n) => n.field === 'sat_fat_100g')).toBe(false); // user call: sat fat not shown
   });
 });
