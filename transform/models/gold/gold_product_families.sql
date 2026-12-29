@@ -92,14 +92,14 @@ with recursive base as (
         case when s.protein_100g is not null and s.fat_100g is not null and s.carbs_100g is not null
                 and 4 * s.protein_100g + 9 * s.fat_100g + 4 * s.carbs_100g > 0
             then 9 * s.fat_100g / (4 * s.protein_100g + 9 * s.fat_100g + 4 * s.carbs_100g) end as fat_share,
-        -- same test as gold_products.looks_per_serving: such a label must not stand for the family
-        coalesce(
+        -- same tests as gold_products.energy_untrusted: such a label must not stand for the family
+        {{ macros_exceed_energy('s') }} or coalesce(
             (s.kcal_100g < c.min_kcal_100g
              or (4 * s.protein_100g + 4 * s.carbs_100g + 9 * s.fat_100g < c.min_kcal_100g
                  and 4 * s.protein_100g + 4 * s.carbs_100g + 9 * s.fat_100g < 0.6 * s.kcal_100g))
             and not coalesce(regexp_matches(s.name_text, c.kcal_floor_exempt_pattern), false),
             false
-        ) as looks_per_serving
+        ) as energy_untrusted
     from {{ ref('silver_products') }} as s
     inner join {{ ref('gold_product_categories') }} as g on s.code = g.code
     inner join {{ ref('categories') }} as c on g.category = c.category
@@ -281,7 +281,7 @@ ranked as (
         count(*) over (partition by family_id) as family_size,
         row_number() over (
             partition by family_id
-            order by core_complete desc, not looks_per_serving desc, not scaled_down desc,
+            order by core_complete desc, not energy_untrusted desc, not scaled_down desc,
                 label_modified_at desc nulls last,
                 known + extra_known desc, source_modified_at desc nulls last, code
         ) = 1 as is_family_rep

@@ -22,7 +22,7 @@ problems as (
     where f not in ('nonstandard_barcode_length', 'bad_check_digit', 'invalid_nova_group',
                     'sugars_exceed_carbs', 'sat_fat_exceeds_fat', 'fiber_exceeds_carbs',
                     'liquid_kcal_above_cap', 'implausible_low_sugar', 'implausible_low_sodium', 'implausible_high_sodium', 'implausible_energy_density',
-                    'fibre_breaks_mass_balance')
+                    'fibre_breaks_mass_balance', 'macros_exceed_energy')
     union all
     -- an implausible sugar value is treated as unknown, never as "low sugar" (unknown != safe)
     select code, 'implausible sugar not treated as unknown'
@@ -40,6 +40,12 @@ problems as (
     from {{ ref('gold_products') }}
     where list_contains(dq_warnings, 'implausible_energy_density')
         and not list_has_all(unknown_flags, ['high_sugar', 'high_sodium', 'high_sat_fat', 'contains_trans_fat'])
+    union all
+    -- macros_exceed_energy is a reason; implausible_energy_density is what stops the ranking
+    select code, 'macros_exceed_energy without implausible_energy_density'
+    from {{ ref('gold_products') }}
+    where list_contains(dq_warnings, 'macros_exceed_energy')
+        and not list_contains(dq_warnings, 'implausible_energy_density')
     union all
     select code, 'both red and unknown'
     from {{ ref('gold_products') }}

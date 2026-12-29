@@ -95,16 +95,20 @@ thresholds as (
                  and 4 * protein_100g + 4 * carbs_100g + 9 * fat_100g < 0.6 * kcal_100g))
             and not coalesce(regexp_matches(name_text, kcal_floor_exempt_pattern), false),
             false
-        ) as looks_per_serving
+        ) as looks_per_serving,
+        -- The opposite contradiction: MORE energy in the macros than the label states (a juice at
+        -- 4 kcal with 12.2 g carbs was #1 on Juices). See macros/macros_exceed_energy.sql.
+        {{ macros_exceed_energy('with_family') }} as macros_exceed_energy
     from with_family
 ),
 
--- a value is untrusted when its own sanity check fails OR the whole label looks per serving
+-- a value is untrusted when its own sanity check fails OR the label's energy can't be right
 untrusted as (
     select
         *,
-        sugar_implausible or looks_per_serving as sugar_untrusted,
-        sodium_too_low or sodium_too_high or looks_per_serving as sodium_implausible
+        looks_per_serving or macros_exceed_energy as energy_untrusted,
+        sugar_implausible or energy_untrusted as sugar_untrusted,
+        sodium_too_low or sodium_too_high or energy_untrusted as sodium_implausible
     from thresholds
 ),
 
@@ -115,20 +119,20 @@ flagged as (
         list_filter([
             case when sugars_100g > sugar_high_g and not sugar_untrusted then 'high_sugar' end,
             case when sodium_mg_100g > sodium_high_mg and not sodium_implausible then 'high_sodium' end,
-            case when sat_fat_100g > sat_fat_high_g and not looks_per_serving then 'high_sat_fat' end,
+            case when sat_fat_100g > sat_fat_high_g and not energy_untrusted then 'high_sat_fat' end,
             case when nova_group = 4 then 'ultra_processed' end,
             case when has_palm_tag then 'contains_palm_oil' end,
-            case when trans_fat_100g > 0.2 and not looks_per_serving then 'contains_trans_fat' end,
+            case when trans_fat_100g > 0.2 and not energy_untrusted then 'contains_trans_fat' end,
             case when additives_n >= 5 and ingredients_text is not null then 'high_additives' end
         ], f -> f is not null) as red_flags,
         list_filter([
             case when sugars_100g is null or sugar_untrusted then 'high_sugar' end,
             case when sodium_mg_100g is null or sodium_implausible then 'high_sodium' end,
-            case when sat_fat_100g is null or looks_per_serving then 'high_sat_fat' end,
+            case when sat_fat_100g is null or energy_untrusted then 'high_sat_fat' end,
             case when nova_group is null then 'ultra_processed' end,
             -- 'may contain', 'content unknown' and no tag at all are all unknown, never clean
             case when not has_palm_tag and not has_palm_free_tag then 'contains_palm_oil' end,
-            case when trans_fat_100g is null or looks_per_serving then 'contains_trans_fat' end,
+            case when trans_fat_100g is null or energy_untrusted then 'contains_trans_fat' end,
             -- an additive count without an ingredient list is a count of nothing
             case when additives_n is null or ingredients_text is null then 'high_additives' end
         ], f -> f is not null) as unknown_flags,
@@ -143,7 +147,10 @@ flagged as (
             case when sugar_implausible then ['implausible_low_sugar'] else [] end,
             case when sodium_too_low then ['implausible_low_sodium'] else [] end,
             case when sodium_too_high then ['implausible_high_sodium'] else [] end,
-            case when looks_per_serving then ['implausible_energy_density'] else [] end
+            -- the one warning that keeps a label off every leaderboard (sql/schema.sql)
+            case when energy_untrusted then ['implausible_energy_density'] else [] end,
+            -- ...and why, when the macros are the reason
+            case when macros_exceed_energy then ['macros_exceed_energy'] else [] end
         ) as all_dq_warnings
     from untrusted
 ),

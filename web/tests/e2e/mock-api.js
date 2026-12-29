@@ -47,6 +47,11 @@ export const PRODUCTS = [
     category: 'Noodles', protein_100g: 2.3, sugars_100g: 0.5, sodium_mg_100g: 230, kcal_100g: 100,
     unknown_flags: ['high_sugar', 'high_sodium', 'high_sat_fat'], dq_warnings: ['implausible_energy_density'],
     family_id: '8901058000017', family_size: 2, is_family_rep: false },
+  // 90 g protein is 360 kcal, but the label says 20: contradicts itself, never ranked
+  { ...base, code: '8906100000005', name: 'Mislabelled Whey', brand: 'Test', aisle: 'Protein & Fitness',
+    category: 'Protein Powders', protein_100g: 90, carbs_100g: 5, fat_100g: 1, kcal_100g: 20,
+    unknown_flags: ['high_sugar', 'high_sodium', 'high_sat_fat', 'contains_trans_fat'],
+    dq_warnings: ['implausible_energy_density', 'macros_exceed_energy'], is_family_rep: false },
   { ...base, code: '8901000000099', name: 'Cow Ghee', brand: 'Amul', category: 'Ghee',
     protein_100g: 0, carbs_100g: 0, sugars_100g: 0, sodium_mg_100g: 0, sat_fat_100g: 60, fat_100g: 99.7, trans_fat_100g: 2.5,
     kcal_100g: 897, red_flags: ['high_sat_fat', 'contains_trans_fat'] },

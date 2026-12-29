@@ -54,10 +54,10 @@ Puffs & Extruded Snacks,Snacks,false,66,115,,kcal_asc,,,,,100,pineapple|choco|co
 Popcorn,Snacks,false,67,116,,kcal_asc,,,,,,,,,3500,300,,,false
 Ketchup & Tomato Sauces,Condiments,false,81,210,,kcal_asc,,,,,,,,,8000,,,,false
 Mayonnaise & Dips,Condiments,false,82,211,,kcal_asc,,,,,100,vinegar|pur[eé]e|custard|\boil\b|syrup|chocolate|unsalted|no salt,,,8000,,,,false
-Soy & Chilli Sauces,Condiments,false,83,212,,kcal_asc,,,,,100,vinegar|pur[eé]e|custard|\boil\b|syrup|chocolate|unsalted|no salt,,,8000,,,,false
+Soy & Chilli Sauces,Condiments,false,83,212,,kcal_asc,,,,,100,vinegar|pur[eé]e|custard|\boil\b|syrup|chocolate|unsalted|no salt,,,8000,5,,,false
 Chutneys,Condiments,false,84,213,,kcal_asc,,,,,100,vinegar|pur[eé]e|custard|\boil\b|syrup|chocolate|unsalted|no salt|sweet|imli|tamarind|date|mango|saunth,,,8000,,,,false
 Pickles,Condiments,false,86,214,,kcal_asc,,,,,100,vinegar|pur[eé]e|custard|\boil\b|syrup|chocolate|unsalted|no salt,,,8000,,,,false
-Cooking & Other Sauces,Condiments,false,87,215,,kcal_asc,,,,,100,vinegar|pur[eé]e|custard|\boil\b|syrup|chocolate|unsalted|no salt,,,8000,,,,false
+Cooking & Other Sauces,Condiments,false,87,215,,kcal_asc,,,,,100,vinegar|pur[eé]e|custard|\boil\b|syrup|chocolate|unsalted|no salt,,,8000,5,,,false
 Cup Noodles,Breakfast & Staples,false,68,171,,kcal_asc,,,,,100,idiyappam|rice (hakka )?noodles?|shirataki|spaghetti|vermicelli|sevai,,,3000,250,shirataki|konjac|zero (carb|calorie),,false
 Energy Drinks,Beverages,true,23,193,200,kcal_asc,,,,\bgels?\b|maltodextrin|kombucha|probiotic,,,,,2000,,,0.5,false
 Mass Gainers,Protein & Fitness,false,98,81,,kcal_asc,,,,,,,,,2000,250,,,false

@@ -587,6 +587,57 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "product_name": "Marie lite biscuit",
         "categories_tags": "en:biscuits",
     },
+    # the macros hold more energy than the label states (real labels, Dec 2026)
+    "juice_4_kcal": {  # 12.2 g carbs = 49 kcal; was #1 on Juices
+        "energy-kcal_100g": "4",
+        "proteins_100g": "0",
+        "carbohydrates_100g": "12.2",
+        "fat_100g": "0",
+        "sugars_100g": "0",
+        "product_name": "Storia Mixed fruit juice",
+        "categories_tags": "en:fruit-juices",
+    },
+    "juice_unknown_fat": {  # fat missing: the carbs alone already contradict 4 kcal
+        "energy-kcal_100g": "4",
+        "proteins_100g": "0",
+        "carbohydrates_100g": "12.2",
+        "product_name": "Guava fruit juice",
+        "categories_tags": "en:fruit-juices",
+    },
+    "jam_sorbitol": {  # sugar-free: sorbitol (INS 420) has about half of sugar's energy
+        "energy-kcal_100g": "134.88",
+        "proteins_100g": "0.16",
+        "carbohydrates_100g": "66.68",
+        "fat_100g": "0",
+        "product_name": "Jamun Jam sugar free",
+        "ingredients_text": "Jamun Puree (50%), Polyols (INS 420), Thickener (INS 440)",
+        "categories_tags": "en:jams",
+    },
+    "high_fibre_snack": {  # 4*8 + 4*60 + 9*8 = 344 looks too much; minus 30 g fibre it fits
+        "energy-kcal_100g": "255",
+        "proteins_100g": "8",
+        "carbohydrates_100g": "60",
+        "fat_100g": "8",
+        "fiber_100g": "30",
+        "product_name": "Ragi bran biscuit",
+        "categories_tags": "en:breads",
+    },
+    "bread_at_energy_limit": {  # 4 * 100 = 1.25 * 308 + 15 exactly: kept
+        "energy-kcal_100g": "308",
+        "proteins_100g": "0",
+        "carbohydrates_100g": "100",
+        "fat_100g": "0",
+        "product_name": "Plain white bread",
+        "categories_tags": "en:breads",
+    },
+    "soy_sauce_all_zero": {  # an empty label typed as zeros; was #1 on Soy & Chilli Sauces
+        "energy-kcal_100g": "0",
+        "proteins_100g": "0",
+        "carbohydrates_100g": "0",
+        "fat_100g": "0",
+        "product_name": "Soya sauce",
+        "categories_tags": "en:condiments,en:sauces,en:soy-sauces",
+    },
     "basil_seeds_real": {  # macros explain 87% of the kcal (fibre): a real label
         "energy-kcal_100g": "345",
         "proteins_100g": "17.5",
@@ -1406,6 +1457,31 @@ def test_too_little_energy_for_the_shelf_makes_the_whole_label_untrusted(warehou
     assert "implausible_energy_density" in gold(warehouse, "biscuit_mixed_label")["dq_warnings"]
     assert "implausible_energy_density" not in gold(warehouse, "basil_seeds_real")["dq_warnings"]
     assert "implausible_energy_density" not in gold(warehouse, "shirataki_noodles")["dq_warnings"]
+
+
+@pytest.mark.parametrize("scenario", ["juice_4_kcal", "juice_unknown_fat"])
+def test_more_energy_in_the_macros_than_on_the_label(warehouse, scenario: str) -> None:
+    """A juice at 4 kcal with 12.2 g carbs (49 kcal) topped "fewest calories" on Juices."""
+    juice = gold(warehouse, scenario)
+    assert juice["category"] == "Juices"
+    # the first warning keeps it off every leaderboard, the second says why
+    assert {"implausible_energy_density", "macros_exceed_energy"} <= set(juice["dq_warnings"])
+    assert juice["kcal_100g"] == 4  # published as labelled, never corrected
+    for flag in ("high_sugar", "high_sodium", "high_sat_fat", "contains_trans_fat"):
+        assert flag in juice["unknown_flags"] and flag not in juice["red_flags"]
+
+
+@pytest.mark.parametrize("scenario", ["jam_sorbitol", "high_fibre_snack", "bread_at_energy_limit"])
+def test_labels_whose_low_energy_has_an_explanation(warehouse, scenario: str) -> None:
+    warnings = gold(warehouse, scenario)["dq_warnings"]
+    assert "macros_exceed_energy" not in warnings and "implausible_energy_density" not in warnings
+
+
+def test_an_all_zero_sauce_label_is_untrusted(warehouse) -> None:
+    sauce = gold(warehouse, "soy_sauce_all_zero")
+    assert sauce["category"] == "Soy & Chilli Sauces"
+    assert "implausible_energy_density" in sauce["dq_warnings"]
+    assert "macros_exceed_energy" not in sauce["dq_warnings"]
 
 
 def test_sodium_above_the_shelf_ceiling_is_unknown_not_high(warehouse) -> None:
