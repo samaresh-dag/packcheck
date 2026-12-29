@@ -10,11 +10,15 @@ from pathlib import Path
 import pytest
 import yaml  # PyYAML ships with dbt-core
 
+from pipeline import run
 from tests.conftest import ROOT
 
 WORKFLOW = yaml.safe_load((ROOT / ".github" / "workflows" / "etl.yml").read_text())
 TRIGGERS = WORKFLOW[True]  # YAML 1.1 reads the bare key `on` as boolean True
 STEPS = WORKFLOW["jobs"]["etl"]["steps"]
+DEPLOY = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text())["jobs"][
+    "deploy-pipeline"
+]
 SCRIPT = ROOT / "scripts" / "bronze_release.sh"
 
 
@@ -63,6 +67,24 @@ def test_backfill_and_daily_steps_are_mutually_exclusive() -> None:
     assert step("Prefetch recent Bronze snapshots")["if"] == "${{ !inputs.snapshot }}"
     names = [s.get("name") for s in STEPS]
     assert names.index("Prefetch recent Bronze snapshots") < names.index("Run pipeline")
+
+
+def test_checkout_has_the_history_the_skip_check_needs() -> None:
+    """pipeline.run diffs HEAD against the last published commit: a shallow clone can't."""
+    for steps in (STEPS, DEPLOY["steps"]):
+        (checkout,) = (s for s in steps if s.get("uses", "").startswith("actions/checkout"))
+        assert checkout["with"]["fetch-depth"] == 0
+
+
+def test_merged_pipeline_code_starts_a_run_only_after_green_ci() -> None:
+    assert set(DEPLOY["needs"]) == {"checks", "web"}
+    assert DEPLOY["if"] == "github.event_name == 'push'"  # never from a pull request
+    assert DEPLOY["permissions"] == {"contents": "read", "actions": "write"}
+    script = DEPLOY["steps"][-1]["run"]
+    assert "gh workflow run etl.yml --ref main" in script and "${{" not in script
+    (diff,) = (line for line in script.splitlines() if "git diff --quiet" in line)
+    paths = diff.split(" -- ")[1].removesuffix("; then").split()
+    assert tuple(paths) == run.PIPELINE_PATHS
 
 
 # --------------------------------------------------------------------------- bronze_release.sh

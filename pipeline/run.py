@@ -5,7 +5,7 @@
     uv run python -m pipeline.run --snapshot data/bronze/<file>     # backfill: skip extract
 
 The etl_runs row opens before the first stage, so a failure anywhere (download, extract, dbt,
-load) leaves a row: 'published', 'skipped_unchanged' (OFF hasn't published a new export),
+load) leaves a row: 'published', 'skipped_unchanged' (same OFF export and same pipeline code),
 'failed_audit' (a gate or dbt data test said no) or 'error'.
 Env: PACKCHECK_DB_URL, a direct or session-mode Postgres URL (a secret: never logged).
 Exit code: 0 published or skipped, 1 otherwise (a red workflow run, and GitHub emails).
@@ -34,6 +34,9 @@ from pipeline.extract import extract, peak_rss_mib
 
 log = logging.getLogger(__name__)
 DBT = ROOT / "scripts" / "dbt.sh"
+# What the live data is built from. The daily run skips an unchanged export only if none of these
+# changed since the last publish. ci.yml's deploy job lists the same paths (tested).
+PIPELINE_PATHS = ("pipeline", "transform", "sql/schema.sql", "uv.lock")
 STALL_DAYS = 3  # export unchanged this long => OFF stopped publishing: a red run, not a green skip
 # The connection idles for minutes during download/extract/dbt. Azure (GitHub runners) NAT drops
 # idle TCP flows after ~4 min without telling either side; keepalives every 30 s keep it open,
@@ -112,12 +115,33 @@ def dbt_build(bronze: Path, warehouse: Path) -> load.Check:
     return check
 
 
-def last_published_version(conn: psycopg.Connection) -> str | None:
+def last_published(conn: psycopg.Connection) -> tuple[str | None, str | None]:
+    """(export version, git sha) of the last published run."""
     row = conn.execute(
-        "select source_etag from public.etl_runs where status = 'published'"
+        "select source_etag, git_sha from public.etl_runs where status = 'published'"
         " order by finished_at desc limit 1"
     ).fetchone()
-    return row[0] if row else None
+    return row or (None, None)
+
+
+def pipeline_changed_since(sha: str | None) -> bool:
+    """Whether pipeline code differs between commit `sha` and HEAD.
+
+    Anything git can't answer (no sha recorded, a commit this clone doesn't have, no git) counts
+    as changed: an extra run is safe because publishing is idempotent, a missed one is not.
+    """
+    if not sha:
+        return True
+    try:
+        proc = subprocess.run(
+            ["git", "diff", "--quiet", sha, "HEAD", "--", *PIPELINE_PATHS],
+            cwd=ROOT,
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        return True
+    return proc.returncode != 0  # 0 = same, 1 = different, 128 = unknown commit
 
 
 def fetch_export(
@@ -126,13 +150,17 @@ def fetch_export(
     """HEAD first: if OFF's export is the one last published, skip the 1.5 GB download.
 
     Compared with the last *published* run only: after a failed audit or an error the same
-    export is retried, because the fix may have been in our code.
+    export is retried, because the fix may have been in our code. For the same reason an
+    unchanged export is loaded again when the pipeline code changed since that run.
     """
     remote = download.head(settings.source_url)
-    if not force_download and remote.version and remote.version == last_published_version(conn):
-        log.info("export unchanged (%s): skipping", remote.version)
-        load.update_run(conn, run_id, source_etag=remote.version)
-        return None
+    version, sha = last_published(conn)
+    if not force_download and remote.version and remote.version == version:
+        if not pipeline_changed_since(sha):
+            log.info("export unchanged (%s): skipping", remote.version)
+            load.update_run(conn, run_id, source_etag=remote.version)
+            return None
+        log.info("export unchanged, but pipeline code changed since %s: rebuilding", sha)
     got = download.download(settings.source_url, settings.raw_csv)
     load.update_run(
         conn,
