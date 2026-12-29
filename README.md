@@ -8,9 +8,9 @@
 **[Open the live app →](https://packcheck-9vj.pages.dev)** · [Data Health page](https://packcheck-9vj.pages.dev/#/health) · [Download the dataset](https://github.com/samaresh-dag/packcheck/releases/tag/gold-latest) · [Design doc and decision log](docs/DESIGN.md)
 
 <p>
-  <img src="docs/img/home.png" width="240" alt="Home: search, scan and the featured shelf">
-  <img src="docs/img/shelf.png" width="240" alt="The Paneer shelf ranked by lowest calories">
-  <img src="docs/img/health.png" width="240" alt="Data Health: the latest run and its audit gates">
+  <img src="docs/img/home.png" width="32%" alt="Home: search, scan and the featured shelf">
+  <img src="docs/img/shelf.png" width="32%" alt="The Paneer shelf ranked by lowest calories">
+  <img src="docs/img/health.png" width="32%" alt="Data Health: the latest run and its audit gates">
 </p>
 
 PackCheck is a data-engineering portfolio project. Every day a pipeline streams the full Open Food Facts export, keeps the Indian products, cleans, classifies and flags them, and publishes only if every audit gate passes. If one fails, the last good data stays live.
