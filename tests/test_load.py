@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import gzip
 import shutil
-from collections.abc import Iterator
+import subprocess
+from collections.abc import Callable, Iterator
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -665,9 +666,9 @@ def test_skip_compares_with_the_last_published_export(
     for i, (status, etag) in enumerate(history):
         q_exec(
             db,
-            "insert into etl_runs (run_id, started_at, finished_at, status, source_etag) values"
-            f" (gen_random_uuid(), now() - interval '{10 - i} hours',"
-            f" now() - interval '{10 - i} hours', '{status}', '{etag}')",
+            "insert into etl_runs (run_id, started_at, finished_at, status, source_etag, git_sha)"
+            f" values (gen_random_uuid(), now() - interval '{10 - i} hours',"
+            f" now() - interval '{10 - i} hours', '{status}', '{etag}', '{run.git_sha()}')",
         )
 
     def stop(*_: Any, **__: Any) -> None:
@@ -679,6 +680,73 @@ def test_skip_compares_with_the_last_published_export(
             run.run(settings, db, fetch=True, force=force)
     else:
         assert run.run(settings, db, fetch=True)[1].status == "skipped_unchanged"
+
+
+def test_changed_pipeline_code_reloads_an_unchanged_export(
+    db: str,
+    settings: Settings,
+    off: FakeOFF,
+    built: tuple[Path, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """9 Dec 2026: merged code waited behind an unchanged export until someone forced a run."""
+    today = snapshot_day(built[1])
+    run.run(settings, db, fetch=True, today=today)
+    monkeypatch.setattr(run, "pipeline_changed_since", lambda sha: sha == run.git_sha())
+    _, rebuilt = run.run(settings, db, fetch=True, today=today)
+    assert rebuilt.status == "published" and off.gets == 2
+    assert rebuilt.stats.inserted == rebuilt.stats.updated == 0  # same data: nothing rewritten
+
+
+@pytest.fixture
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[str], str]:
+    """A throwaway git repo standing in for ROOT; call it with a path to commit a change there."""
+    root = tmp_path / "repo"
+    root.mkdir()
+
+    def git(*args: str) -> str:
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        cmd = ["git", *who, "-c", "commit.gpgsign=false", *args]
+        out = subprocess.run(cmd, cwd=root, capture_output=True, text=True, check=True)
+        return out.stdout.strip()
+
+    def commit(path: str) -> str:
+        file = root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(file.read_text() + "x" if file.exists() else "x")
+        git("add", "-A")
+        git("commit", "-qm", path)
+        return git("rev-parse", "HEAD")
+
+    git("init", "-q")
+    monkeypatch.setattr(run, "ROOT", root)
+    return commit
+
+
+@pytest.mark.parametrize(
+    ("path", "changed"),
+    [
+        ("pipeline/load.py", True),
+        ("transform/seeds/categories.csv", True),
+        ("sql/schema.sql", True),
+        ("uv.lock", True),
+        ("web/src/main.js", False),
+        ("docs/DESIGN.md", False),
+    ],
+)
+def test_only_pipeline_paths_count_as_a_code_change(
+    repo: Callable[[str], str], path: str, changed: bool
+) -> None:
+    before = repo("README.md")
+    assert run.pipeline_changed_since(before) is False
+    repo(path)
+    assert run.pipeline_changed_since(before) is changed
+
+
+@pytest.mark.parametrize("sha", [None, "", "0" * 40])
+def test_an_unknown_commit_counts_as_changed(repo: Callable[[str], str], sha: str | None) -> None:
+    repo("README.md")
+    assert run.pipeline_changed_since(sha) is True
 
 
 def test_a_stalled_export_turns_the_skip_red(

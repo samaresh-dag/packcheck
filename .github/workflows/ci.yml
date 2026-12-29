@@ -96,3 +96,31 @@ jobs:
         # credentialed DB URL may reach dist/ (the same check runs in the Cloudflare build)
         run: npm run build && npm run lhci
 
+  # Merged pipeline code goes live now instead of waiting for the next cron run, so the database
+  # functions keep up with the website (Cloudflare deploys on push). etl.yml still decides what to
+  # do: every audit gate applies. If this job is skipped or fails, the daily run catches up,
+  # because it compares the live data's commit with HEAD.
+  deploy-pipeline:
+    needs: [checks, web]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write  # start etl.yml
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the push may hold several commits
+
+      - name: Start etl if pipeline code changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # exit 0 = same; 1 = changed; 128 = BEFORE unknown (force push): run to be safe
+          if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- pipeline transform sql/schema.sql uv.lock; then
+            echo "no pipeline change in this push"
+          else
+            gh workflow run etl.yml --ref main
+          fi
