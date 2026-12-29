@@ -237,6 +237,16 @@ test('per-serving label in a ranked family: no inherited rank, here or in Compar
   await expect(page.locator('.verdict').nth(1)).toContainText('#1 of');
 });
 
+test('a label whose calories contradict its macros says so, and is not ranked', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/#/p/8906100000005');
+  await expect(page.getByText(/calories on this label don't add up/)).toBeVisible();
+  await expect(page.getByText(/per-serving column/)).toHaveCount(0);
+  await expect(page.locator('.rank-sticker')).toHaveCount(0);
+  await page.goto('/#/compare?c=8906100000005,8906100000001');
+  await expect(page.locator('.verdict').first()).toContainText("Not ranked: calories don't add up");
+});
+
 test('compare: tray, crowns for the best known value, N/A never wins', async ({ page }) => {
   await mockApi(page);
   await page.goto('/#/p/8906000000037');

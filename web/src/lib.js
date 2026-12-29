@@ -80,16 +80,19 @@ const DOUBT = {
   sodium_mg_100g: ['implausible_low_sodium', 'implausible_high_sodium'], // 0 mg noodles; 50,000 mg curd
 };
 
-/** The whole label has too little energy for its shelf (per-serving numbers typed as per
- *  100 g, or the wrong shelf): every value on it is doubtful, and it is never ranked. */
+/** The label's energy can't be right: too little for its shelf (per-serving numbers typed as per
+ *  100 g, or the wrong shelf), or less than its own macros hold (MACROS_EXCEED_ENERGY comes with
+ *  it then). Every value on the label is doubtful, and it is never ranked. */
 export const LOW_ENERGY = 'implausible_energy_density';
+export const MACROS_EXCEED_ENERGY = 'macros_exceed_energy';
 
 /** Why a product holds no rank of its own, or null if it's ranked. A per-serving label in a
  *  family would otherwise show the family's rank next to "isn't ranked" (M6 review). */
 export const notRankedReason = (p) =>
   p.is_incomplete ? 'label incomplete'
-    : p.dq_warnings?.includes(LOW_ENERGY) ? 'numbers look per serving'
-      : null;
+    : p.dq_warnings?.includes(MACROS_EXCEED_ENERGY) ? "calories don't add up"
+      : p.dq_warnings?.includes(LOW_ENERGY) ? 'numbers look per serving'
+        : null;
 
 /** True when the pipeline flagged this product's value for `field` as implausible. */
 export const doubtful = (product, field) => Boolean(

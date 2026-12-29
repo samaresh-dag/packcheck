@@ -2,7 +2,7 @@
 // per-100 g / per-serving facts with N/A for anything missing, and the "help fill it in" link.
 import { addToCompare } from '../main.js';
 import { family, leaderboard, product as getProduct, productRank } from '../api.js';
-import { NA, NUTRIENTS, SORTS, brandOf, doubtful, energySplit, esc, formatValue, notRankedReason, perServing, shortLabel } from '../lib.js';
+import { LOW_ENERGY, MACROS_EXCEED_ENERGY, NA, NUTRIENTS, SORTS, brandOf, doubtful, energySplit, esc, formatValue, notRankedReason, perServing, shortLabel } from '../lib.js';
 import {
   errorBox, fingerprintSvg, flagBadges, loading, notFoundText, productHref, shelfHref, wireFlips,
 } from '../ui.js';
@@ -96,10 +96,22 @@ function header(p) {
     ${p.is_incomplete ? `<div class="incomplete-box"><strong>This label is missing protein or calories</strong>, so it isn't ranked.
       Anyone can add the numbers from the pack on Open Food Facts; they reach PackCheck the next day.
       <p style="margin:10px 0 0"><a class="btn primary" href="${OFF(p.code)}" rel="noopener">Help fill this in on OFF ↗</a></p></div>` : ''}
-    ${!p.is_incomplete && p.dq_warnings?.includes('implausible_energy_density') ? `<div class="incomplete-box"><strong>These numbers don't fit a ${esc(p.category.toLowerCase())} product per 100 ${p.is_liquid ? 'ml' : 'g'}</strong>:
-      ${formatValue(p.kcal_100g, 'kcal')} is too little energy. They were most likely copied from the pack's per-serving column,
-      or the product sits on the wrong shelf. So it isn't ranked, and every value below is marked doubtful.
-      <p style="margin:10px 0 0"><a class="btn primary" href="${OFF(p.code)}" rel="noopener">Fix it on OFF ↗</a></p></div>` : ''}`;
+    ${energyBox(p)}`;
+}
+
+/** Why a label with impossible energy isn't ranked: less than its own macros hold, or too little for its shelf. */
+function energyBox(p) {
+  if (p.is_incomplete || !p.dq_warnings?.includes(LOW_ENERGY)) return '';
+  const kcal = formatValue(p.kcal_100g, 'kcal');
+  const per = `100 ${p.is_liquid ? 'ml' : 'g'}`;
+  const why = p.dq_warnings.includes(MACROS_EXCEED_ENERGY)
+    ? `<strong>The calories on this label don't add up</strong>: ${kcal} per ${per} is less than its own protein, carbs and fat
+      contain. At least one of these numbers is wrong, and we can't tell which.`
+    : `<strong>These numbers don't fit a ${esc(p.category.toLowerCase())} product per ${per}</strong>:
+      ${kcal} is too little energy. They were most likely copied from the pack's per-serving column,
+      or the product sits on the wrong shelf.`;
+  return `<div class="incomplete-box">${why} So it isn't ranked, and every value below is marked doubtful.
+      <p style="margin:10px 0 0"><a class="btn primary" href="${OFF(p.code)}" rel="noopener">Fix it on OFF ↗</a></p></div>`;
 }
 
 /** Per-100 g (or ml) / per-serving facts. Missing is N/A; a doubtful value says so in place. */
