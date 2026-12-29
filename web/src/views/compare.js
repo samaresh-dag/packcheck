@@ -48,7 +48,7 @@ function page(list, ranks, shelves, perServingMode) {
   const keyField = keyFieldFor(list, shelves);
   const per = list.every((p) => p.is_liquid) ? 'ml' : list.some((p) => p.is_liquid) ? 'g / ml' : 'g';
   const context = cats.length === 1
-    ? `<p class="note compare-context">All from <b>${esc(cats[0])}</b>. ${keyField ? 'The starred row is the nutrient that separates products most on this shelf.' : ''}</p>`
+    ? `<p class="note compare-context">All from <b>${esc(cats[0])}</b>. ${keyField ? 'The starred row is the nutrient this shelf is ranked by.' : ''}</p>`
     : `<div class="incomplete-box" role="note">These come from different shelves (${cats.map(esc).join(', ')}). Fine to look, but PackCheck only <em>ranks</em> within one shelf.</div>`;
   return `<div class="wrap">
     <div class="compare-head">

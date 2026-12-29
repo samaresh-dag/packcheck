@@ -414,7 +414,7 @@ test.describe('laptop', () => {
 test.describe('compare, improved', () => {
   const URL3 = '/#/compare?c=8906000000013,8906000000020,8906000000037';
 
-  test('verdict cards: shelf rank, nutrients won, flags; the key nutrient is starred', async ({ page }) => {
+  test('verdict cards: shelf rank, nutrients won, flags; the ranking nutrient is starred', async ({ page }) => {
     await mockApi(page);
     await page.goto(URL3);
     const cards = page.locator('.verdict');
@@ -423,7 +423,7 @@ test.describe('compare, improved', () => {
     await expect(cards.nth(2)).toContainText('all checks verified');
     await expect(cards.nth(0)).toContainText('♛ best on');
     await expect(page.locator('.key-row')).toContainText('Protein');
-    await expect(page.locator('.key-row')).toContainText('matters most on this shelf');
+    await expect(page.locator('.key-row')).toContainText('sets the shelf rank');
     await expect(page.locator('tbody th', { hasText: /^Sugar/ })).toContainText('less is better');
   });
 

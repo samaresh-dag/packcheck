@@ -74,7 +74,7 @@ export function overlay(list) {
 
 const DIRECTION = { higher: '↑ more is better', lower: '↓ less is better' };
 
-/** The nutrient table: direction on every row, the shelf's key nutrient starred, empty rows folded. */
+/** The nutrient table: direction on every row, the nutrient the shelf ranks by starred, empty rows folded. */
 export function nutrientTable(list, values, keyField) {
   const best = winners(values);
   const gone = new Set(missingEverywhere(values).map((n) => n.field));
@@ -90,7 +90,7 @@ export function nutrientTable(list, values, keyField) {
     }).join('');
     const key = n.field === keyField;
     return `<tr class="${key ? 'key-row' : ''} ${n.parent ? 'sub-row' : ''}"><th scope="row">${esc(n.label)}
-      <small>${n.better ? DIRECTION[n.better] : 'for reference'}</small>${key ? '<small class="key-tag">★ matters most on this shelf</small>' : ''}</th>${cells}</tr>`;
+      <small>${n.better ? DIRECTION[n.better] : 'for reference'}</small>${key ? '<small class="key-tag">★ sets the shelf rank</small>' : ''}</th>${cells}</tr>`;
   }).join('');
   const flags = list.map((p) => `<td>${flagCell(p)}</td>`).join('');
   const head = list.map((p, i) => `<th scope="col"><span class="series-badge small" style="--series:${SERIES[i].color}" aria-hidden="true">${i + 1}</span> <span class="${brandOf(p) ? 'is-brand' : ''}">${esc(brandOf(p) ?? p.name)}</span>${brandOf(p) ? `<small class="col-sub">${esc(p.name)}</small>` : ''}</th>`).join('');
@@ -124,7 +124,7 @@ export function addBox(count) {
   </section>`;
 }
 
-/** Which nutrient matters most here: the shared shelf's default sort, if all are on one shelf. */
+/** Which nutrient sets the shelf rank: the shared shelf's default sort, if all are on one shelf. */
 export function keyFieldFor(list, shelves) {
   const cats = new Set(list.map((p) => p.category));
   if (cats.size !== 1) return null;
