@@ -133,7 +133,7 @@ const markup = () => `
   ${chapter(5, 'ch-ground', `
     <p class="kicker t" style="--d:0">Your turn</p>
     <h2 class="mask"><span class="t" style="--d:1">Pick a shelf.</span></h2>
-    <div class="actions t" style="--d:3"><a class="btn" href="#/shelf/Paneer">Paneer</a><a class="btn" href="#/shelf/Namkeen%20%26%20Chips">Namkeen</a>
+    <div class="actions t" style="--d:3"><a class="btn" href="#/shelf/Paneer">Paneer</a><a class="btn" href="#/shelf/Namkeen">Namkeen</a>
       <a class="btn" href="#/shelf/Oats">Oats</a><a class="btn primary" href="#/scan">Scan a packet</a><a class="btn dark" href="#/">← Home</a></div>
     <p class="made-by t" style="--d:5">Built by Samaresh M S, a data engineer, on open data.
       <a class="btn linkedin" href="https://www.linkedin.com/in/samaresh-m-s-882b931a0/" target="_blank" rel="noopener me">Say hi on LinkedIn ↗</a></p>`)}

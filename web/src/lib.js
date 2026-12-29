@@ -178,7 +178,7 @@ export function brandOf(product) {
 export const shortLabel = (p) => (brandOf(p) ? `${brandOf(p)} · ${p.name}` : p.name);
 
 // Everyday words for shelves whose names don't contain them.
-const SHELF_SYNONYMS = {
+export const SHELF_SYNONYMS = {
   dahi: 'Curd', chaas: 'Buttermilk', ketchup: 'Ketchup & Tomato Sauces', mayo: 'Mayonnaise & Dips',
   'cold drink': 'Soft Drinks', soda: 'Soft Drinks', cola: 'Soft Drinks', 'energy drink': 'Energy Drinks',
   bhujia: 'Namkeen', 'soy sauce': 'Soy & Chilli Sauces', achar: 'Pickles', 'gainer': 'Mass Gainers',
@@ -207,7 +207,7 @@ const words = (text) => String(text).toLowerCase().replace(/&/g, ' ').split(/[^a
   .filter((w) => w && w !== 'and').map(singular);
 
 /**
- * The shelf a search means, or null. "oats" -> Oats, "chips" -> Namkeen & Chips, "dahi" -> Curd.
+ * The shelf a search means, or null. "oats" -> Oats, "chips" -> Chips & Nachos, "dahi" -> Curd.
  * An exact shelf name wins ("butter" -> Butter, not Peanut & Nut Butters); a word that names
  * several shelves ("protein") is ambiguous and stays a product search.
  */
