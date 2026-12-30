@@ -123,15 +123,20 @@ Good flags are **opt-in rewards, not safety checks**. A missing fibre value show
 
 ## 7. Taxonomy (dbt seeds in `transform/seeds/`)
 
-Five normalised seeds, like a small star schema:
+Normalised seeds, like a small star schema (`tests/test_design_doc.py` fails if one is missing here):
 
 | Seed | Grain | Columns |
 |---|---|---|
-| `categories.csv` | one row per category (dimension) | `category, aisle, is_liquid, match_priority, display_order, max_kcal_100g, default_sort`, sanity floors (`min_sugars_100g`, `min_sodium_mg_100g` + exemptions) and form caps (`max_fat_100g`/`fat_cap_category`, `max_protein_100g`/`protein_cap_category`) |
+| `categories.csv` | one row per category (dimension) | `category, aisle, is_liquid, match_priority, display_order, max_kcal_100g, default_sort`, `is_family`, sanity limits (`min_sugars_100g`, `min_sugar_share_of_carbs`, `min_sodium_mg_100g`, `max_sodium_mg_100g`, `min_kcal_100g` + exemption patterns) and form caps (`max_fat_100g`/`fat_cap_category`, `max_protein_100g`/`protein_cap_category`) |
 | `category_tag_map.csv` | one row per OFF tag | `off_tag, category` |
 | `category_name_rules.csv` | one row per regex rule | `rule_id, category, applies_to, pattern, exclude_pattern, rule_priority` |
 | `category_form_redirects.csv` | one row per powder/prep tag | `off_tag, redirect_category, reason` |
+| `category_refine_rules.csv` | one row per shelf-split rule | `rule_id, from_category, to_category, pattern, exclude_pattern, rule_priority` |
+| `llm_category_labels.csv` | one row per LLM-labelled barcode | `code, category, input_md5, labelled_by, label_version` (used only while the name, brand and ingredients still match the hash) |
 | `category_overrides.csv` | one row per barcode (reviewed fix) | `code, category, reason` |
+| `subtype_rules.csv` | one row per subtype rule | `rule_id, category, subtype, pattern, exclude_pattern, rule_priority` (Protein Powders: Whey, Plant, Casein, Yeast) |
+| `family_links.csv` | one row per duplicate no rule can link | `code, same_as, reason` |
+| `golden_categories.csv` | one row per blind-labelled barcode | `code, expected_category, label_set, note`: the precision gate's answer key (only `holdout` rows score); never used to classify |
 
 `is_liquid` lives **only** on the category, so nothing can disagree with its category about solid vs. liquid.
 
@@ -139,9 +144,9 @@ Five normalised seeds, like a small star schema:
 
 ```text
 1. Override name rules  (applies_to = all)     brand & safety knowledge beats OFF tags
-      infant food → Other (never ranked) · Bournvita/Horlicks/Glucon-D → Health Drink Mixes
+      infant food → Other (never ranked) · Bournvita/Horlicks/Complan → Health Drink Mixes
       "Dairy Milk" → Chocolates · milk powder/whitener → Milk Powder & Whiteners
-      namkeen words (bhujia, mixture, sev…) → Namkeen · muesli/granola → Muesli · oats → Oats
+      namkeen words (bhujia, mixture, sev…) → Namkeen & Chips (split in step 7) · muesli/granola → Muesli · oats → Oats
       (M3: OFF India tags poha, namkeen mixtures and muesli alike as en:breakfast-cereals)
       curd/dahi/doi → Curd (OFF tags most dahi as en:yogurts) · ghee → Ghee (OFF tags ghee en:butters)
       buttermilk/chaas → Buttermilk · lassi → Lassi (OFF tags both as yogurt drinks)
@@ -155,16 +160,17 @@ Five normalised seeds, like a small star schema:
       papad → Papad (aam papad → Sweets) · raw poha, idiyappam, puffed rice, edible oils, seasoning sachets → Other
       like-for-like vetoes → Other: PB powder, cocoa powder, vinegar, tomato purée, glucose powder (Glucon-D),
       gum and mints, plant-based curd/yogurt/cheese, chicken crisps, baking compound and choco chips
-      popcorn, murukku, boondi, thattai, banana chips → Namkeen
+      popcorn, murukku, boondi, thattai, banana chips → Namkeen & Chips (split in step 7)
 2. OFF tag map          highest match_priority wins (unique ⇒ no ties); tags normalised first
                         (lowercase, spaces → hyphens: 'en:Whey protein' = en:whey-protein)
 3. Fallback name rules  (applies_to = untagged) only if no tag matched
-4. Other                category_source = 'none' → searchable, never ranked
+4. LLM label            (llm_category_labels, M7c) only if no tag or name rule matched
+5. Other                category_source = 'none' → searchable, never ranked
         │
         ▼  if the winner is a LIQUID category:
    a. carries a form-redirect tag (en:dried-products-to-be-rehydrated, …) → redirect_category
         ("form beats category"; never applied to solid winners, so noodles are unaffected)
-   b. kcal_100g > max_kcal_100g (cap: 150 Milk, 100 Buttermilk, 200 others) → best SOLID name rule, else Other
+   b. kcal_100g > max_kcal_100g (cap: 150 Milk, 100 Buttermilk, 200 others) → best SOLID name rule, else a SOLID LLM label, else Other
         (a liquid can't be 463 kcal/100 ml: it's a powder, a concentrate or a data error) + dq_warning
    (a before b: the redirect tag says what the product IS; the cap only says what it ISN'T)
    c. any winner with fat_100g > max_fat_100g → fat_cap_category (Dal & Pulses > 10 g → Namkeen & Chips:
@@ -174,45 +180,56 @@ Five normalised seeds, like a small star schema:
         (~70 g) does. Chocolates > 20 g → Other: real chocolate tops out near 15 g, above it the
         product is a protein snack bar or a peanut spread). Papad uses the fat cap: > 10 g is a
         fried papad snack → Namkeen & Chips (raw papad ~1 g).
-5. category_overrides   a reviewed per-barcode fix, applied LAST and final: category_source = 'manual'.
+6. category_overrides   a reviewed per-barcode fix that beats all of the above: category_source = 'manual'.
         Only where OFF data is wrong in a way no rule can safely catch (Mountain Dew tagged
         en:cheeses; Isopure whey named only "Dutch Chocolate"). Each row states its reason.
+7. category_refine_rules (M7c) move a product to a finer shelf by name, applied last:
+        Biscuits & Cookies → Cream Biscuits, Cookies, Rusks, Biscuits or Namkeen
+        Namkeen & Chips → Popcorn, Puffs & Extruded Snacks, Chips & Nachos or Namkeen
+        Sauces & Ketchup → the six Condiments shelves
+        Noodles → Cup Noodles · Soft Drinks → Energy Drinks · Protein Powders → Mass Gainers
+        Chutneys → Ready-to-Eat & Instant Mixes
+        So the steps above may stop at a broad shelf. Each family (first three) has a catch-all rule:
+        no product stays on a family (dbt test). An override stays final unless it names a family.
 ```
 
-`category_source` records how a product was classified: `off_tag | name_rule | manual | cap_reroute | none` (`cap_reroute`: moved by the shelf's fat or protein cap). The UI marks `name_rule` and `cap_reroute` as **"auto-shelved"**, each with its own reason; `manual` (a reviewed override) gets no badge.
+`category_source` records how a product was classified: `off_tag | name_rule | llm | manual | cap_reroute | none` (`cap_reroute`: moved by the shelf's fat or protein cap). The UI marks `name_rule` and `cap_reroute` as **"auto-shelved"** and `llm` as **"AI-shelved"**, each with its own reason; `manual` (a reviewed override) gets no badge.
 
 ### Categories
 
-An **aisle** is a menu heading; a **category** (shelf) is one leaderboard. Products are only ever ranked against their shelf-mates. Default sort in brackets: P = protein ↓, F = fibre ↓, S = sugar ↑, Na = sodium ↑; (L) = liquid, per 100 ml.
+An **aisle** is a menu heading; a **category** (shelf) is one leaderboard. Products are only ever ranked against their shelf-mates. There are 58 ranked shelves plus Other, and every ranked shelf opens on lowest calories. (L) = liquid, values per 100 ml. `tests/test_design_doc.py` compares this table with `categories.csv`.
 
 | Aisle | Categories |
 |---|---|
-| Dairy | Milk (L, P) · Milk Powder & Whiteners (P) · Curd (P) · Yogurt (S) · Buttermilk (L, Na) · Lassi (L, S) · Paneer (P) · Cheese (P) · Butter (Na) · Ghee (none) · Ice Cream & Frozen Desserts (S) · Flavoured Milk (L, S) |
-| Protein & Fitness | Protein Bars (P) · Protein Powders (P) · Ready-to-Drink Shakes (L, P) |
-| Snacks | Biscuits & Cookies (S) · Namkeen & Chips (Na) · Roasted Chana (P) · Papad (Na) · Chocolates (S) · Sweets (S) · Cakes & Bakery (S) |
-| Breakfast & Staples | Breakfast Cereals (S) · Oats (F) · Muesli (F) · Breads (F) · Noodles (Na) · Pasta (F) · Ready-to-Eat & Instant Mixes (Na) |
-| Spreads & Sweeteners | Peanut & Nut Butters (P) · Spreads (S) · Honey (S) · Jams (S) |
-| Pulses & Flours | Dal & Pulses (P) · Soya Chunks (P) · Flours & Atta (F) |
-| Nuts, Seeds & Dry Fruits | Nuts (P) · Seeds (F) · Dry Fruits (S; nut + fruit mixes included) · Makhana (Na) |
-| Beverages | Juices (L, S) · Soft Drinks (L, S) · Health Drink Mixes (S) |
-| Condiments | Sauces & Ketchup (Na) |
-| Other | Other: unmatched products, plus a veto target (infant food, cream, generic yogurt drinks, raw poha) |
+| Dairy | Milk (L) · Milk Powder & Whiteners · Curd · Yogurt · Buttermilk (L) · Lassi (L) · Paneer · Cheese · Butter · Ghee · Ice Cream & Frozen Desserts · Flavoured Milk (L) |
+| Protein & Fitness | Protein Bars · Protein Powders · Mass Gainers · Ready-to-Drink Shakes (L) |
+| Snacks | Cream Biscuits · Cookies · Rusks · Biscuits · Namkeen · Chips & Nachos · Roasted Chana · Papad · Puffs & Extruded Snacks · Popcorn · Chocolates · Sweets · Cakes & Bakery |
+| Breakfast & Staples | Breakfast Cereals · Oats · Muesli · Breads · Noodles · Cup Noodles · Pasta · Ready-to-Eat & Instant Mixes |
+| Spreads & Sweeteners | Peanut & Nut Butters · Spreads · Honey · Jams |
+| Pulses & Flours | Dal & Pulses · Soya Chunks · Flours & Atta |
+| Nuts, Seeds & Dry Fruits | Nuts · Seeds · Dry Fruits · Makhana |
+| Beverages | Juices (L) · Soft Drinks (L) · Energy Drinks (L) · Health Drink Mixes |
+| Condiments | Ketchup & Tomato Sauces · Mayonnaise & Dips · Soy & Chilli Sauces · Chutneys · Pickles · Cooking & Other Sauces |
+| Other | Other |
+
+**Families:** `Biscuits & Cookies`, `Namkeen & Chips` and `Sauces & Ketchup` (`is_family = true`) are stepping stones for steps 1–6; step 7 splits them, and they are never published. **Other** holds unmatched products and is a veto target (infant food, cream, generic yogurt drinks, raw poha).
 
 **Mapping rule:** only *specific* OFF tags are mapped (`en:almonds`, `en:dates`, `en:chia`, `en:fox-nuts`). The one deliberate exception is `en:pulses`, guarded by the Dal & Pulses fat cap. Edible-oil tags are vetoed to Other (mustard oil tagged `en:ghee` otherwise reached Ghee). Generic parents are not mapped: `en:seeds` also covers rice, quinoa and chana; `en:nuts` covers groundnut chutney; `en:dried-fruits` covers banana chips and cereal. Name rules catch what specific tags miss.
 
-**Coverage (M3, full India subset, complete products only):** 4,000 by tag + 3,310 by name rule = **7,310 rankable** across 42 shelves; 3,775 remain in Other (mostly spices, oils, tea/coffee, rice, pickles and frozen meat, judged not useful to rank per 100 g). Zero liquid-category products exceed their kcal cap.
+**Coverage (28 Dec 2026 snapshot, 26,822 products):** 11,455 have both protein and calories. 8,768 of those are on a shelf (3,951 by name rule, 3,340 by tag, 1,258 by LLM label, 189 by reviewed override, 30 by a fat or protein cap) and 2,687 stay on Other (mostly spices, oils, tea/coffee, rice and frozen meat, judged not useful to rank per 100 g). After keeping one row per product family and dropping labels whose energy can't be right, 7,277 are ranked. Zero liquid-shelf products exceed their kcal cap. (M3, for comparison: 7,310 on 42 shelves, before families existed.)
 
-Leaderboards rank within one `category` only; `aisle` is navigation only. Six sorts: `protein_100g DESC`, `fiber_100g DESC`, `sugars_100g ASC`, `sodium_mg_100g ASC`, `fat_100g ASC`, `kcal_100g ASC`. **Since 10 Dec 2026 every shelf opens on `kcal_asc`** (user call; decision log). Before that, each shelf opened on its own `default_sort`, chosen from M3 data as the nutrient with the widest healthy-vs-unhealthy spread *within* that shelf (P90 − P10: sodium spans 800–3,700 mg on Namkeen, Noodles, Sauces and Ready-to-Eat; sugar 14–65 g on sweet shelves). Users can switch to any sort. Ghee has no default: every nutrient varies by under 1 g across ghee labels, so a ranking would only reflect noise.
+Leaderboards rank within one `category` only; `aisle` is navigation only. Six sorts: `protein_100g DESC`, `fiber_100g DESC`, `sugars_100g ASC`, `sodium_mg_100g ASC`, `fat_100g ASC`, `kcal_100g ASC`. **Since 10 Dec 2026 every ranked shelf, Ghee included, opens on `kcal_asc`** (user call; decision log), and users can switch to any sort or combine them. Before that, each shelf opened on the nutrient with the widest healthy-vs-unhealthy spread within it, and Ghee had no default.
 
-**Product families (pack sizes, after M6 launch).** One product often has one barcode per pack size (Khetika Makhana 100 g and 200 g; Horlicks Classic Malt in 8 sizes), and each used to take its own leaderboard spot. `gold_product_families` groups barcodes that share the shelf, the brand, identical nutrition per 100 g (≥ 5 of 7 core values known) and ≥ 75% of name words once pack sizes and packaging words are stripped. Leaderboards rank one representative per family (most complete label, then newest edit) and say "N pack sizes"; the product page lists the others; every barcode still searches and scans to its own page and shows its family's rank. Real data: 292 products in 125 families.
+**Product families (pack sizes, after M6 launch).** One product often has one barcode per pack size (Khetika Makhana 100 g and 200 g; Horlicks Classic Malt in 8 sizes), and each used to take its own leaderboard spot. `gold_product_families` groups barcodes that share the shelf, the brand owner, the same nutrition per 100 g up to rounding (≥ 5 of 7 core values known) and ≥ 75% of name words once pack sizes and packaging words are stripped. It also links label versions (same shelf, brand owner and name, each energy share within 12 points) and the reviewed pairs in `family_links.csv`. Leaderboards rank one representative per family (protein and kcal known, believable energy, not typed per serving, then the newest label) and say "N versions"; the product page lists the others; a word search shows the representative, and every barcode can still be typed or scanned to open its own page and shows its family's rank. Real data (28 Dec 2026): 3,056 products in 1,091 families. The header of `gold_product_families.sql` holds the exact rules.
 
 Ordering rules for every sort (M6 queries, tested there):
 - A NULL value always goes **last** (`NULLS LAST`; Postgres puts NULLs first in `DESC` by default). Unknown is never "best".
-- On ascending sorts, a product with a warning on that nutrient (`implausible_low_sugar`) sorts after every verified product, then by value.
+- On the sugar and sodium sorts, a product with a warning on that nutrient (`implausible_low_sugar`, `implausible_low_sodium`, `implausible_high_sodium`) sorts after every verified product, then by value.
+- A label whose energy can't be right (`implausible_energy_density`) is not ranked at all.
 
 ## 8. Schema ([`sql/schema.sql`](../sql/schema.sql), the source of truth)
 
-The SQL file is the only copy, so this section can't drift from it. `tests/test_schema.py` proves it's idempotent (it applies twice) and locked down (`anon` access).
+The SQL file is the only copy of the columns; `tests/test_design_doc.py` fails if a table, view or function is missing below. `tests/test_schema.py` proves the file is idempotent (it applies twice) and locked down (`anon` access).
 
 | Table | Grain | Read by web (`anon`)? | Purpose |
 |---|---|---|---|
@@ -223,7 +240,17 @@ The SQL file is the only copy, so this section can't drift from it. `tests/test_
 | `dq_results` | run × check | ✅ | Audit-gate outcomes for the Data Health page |
 | `rejected_records` | one row per rejected product per run | ❌ | Quarantine, with the reason and raw payload |
 
-Notable choices: macros use plain `numeric` (one overflow can't fail a batch); `row_hash` enables change detection / SCD2; `is_active` is a soft delete; `nova_group` has a check constraint for 1–4; `categories.default_sort` is constrained to the four sorts the UI implements; RLS policies are dropped and recreated so re-runs never fail.
+| Read API (view or function) | What it returns |
+|---|---|
+| `search_products()` | Full-text + trigram search; barcodes in 12- and 13-digit form |
+| `leaderboard()` | One shelf in order, with optional filters (strict, no red flags, subtype) |
+| `product_rank()` | A product's place on its shelf under the default sort |
+| `shelf_ranking()` | The one definition of "ranked" that `leaderboard()` and `product_rank()` use |
+| `sort_value()` | One sort key as a number where smaller is better; NULL = unknown |
+| `shelf_health` | Per shelf: products, incomplete and unverified counts |
+| `reject_reason_counts` | Rejected rows per run and reason, without the private payloads |
+
+Notable choices: macros use plain `numeric` (one overflow can't fail a batch); `row_hash` enables change detection (`updated_at` moves only when it changes or a product comes back; replaying a snapshot writes nothing); `is_active` is a soft delete; `nova_group` has a check constraint for 1–4; `categories.default_sort` is constrained to the six sorts the UI implements; RLS policies are dropped and recreated so re-runs never fail.
 
 ## 9. Write-Audit-Publish & DQ gates
 
