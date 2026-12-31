@@ -1,12 +1,12 @@
 category,aisle,is_liquid,match_priority,display_order,max_kcal_100g,default_sort,min_sugars_100g,max_fat_100g,fat_cap_category,sugar_floor_exempt_pattern,min_sodium_mg_100g,sodium_floor_exempt_pattern,max_protein_100g,protein_cap_category,max_sodium_mg_100g,min_kcal_100g,kcal_floor_exempt_pattern,min_sugar_share_of_carbs,is_family
-Milk,Dairy,true,70,10,150,kcal_asc,,,,,,,,,2000,,,,false
+Milk,Dairy,true,70,10,150,kcal_asc,,,,,5,,,,2000,,,,false
 Milk Powder & Whiteners,Dairy,false,97,15,,kcal_asc,,,,,,,,,2000,300,,,false
-Curd,Dairy,false,73,20,,kcal_asc,,,,,,,,,2000,,,,false
-Yogurt,Dairy,false,72,22,,kcal_asc,,,,,,,,,2000,,,,false
-Buttermilk,Dairy,true,77,24,100,kcal_asc,,,,,,,,,2000,,,,false
-Lassi,Dairy,true,79,26,200,kcal_asc,,,,,,,,,2000,,,,false
-Paneer,Dairy,false,78,30,,kcal_asc,,,,,,,,,2000,120,,,false
-Cheese,Dairy,false,76,40,,kcal_asc,,,,,,,,,2000,120,,,false
+Curd,Dairy,false,73,20,,kcal_asc,,,,,5,,,,2000,,,,false
+Yogurt,Dairy,false,72,22,,kcal_asc,,,,,5,,,,2000,,,,false
+Buttermilk,Dairy,true,77,24,100,kcal_asc,,,,,5,,,,2000,,,,false
+Lassi,Dairy,true,79,26,200,kcal_asc,,,,,5,,,,2000,,,,false
+Paneer,Dairy,false,78,30,,kcal_asc,,,,,5,,,,2000,120,,,false
+Cheese,Dairy,false,76,40,,kcal_asc,,,,,5,,,,2000,120,,,false
 Butter,Dairy,false,74,50,,kcal_asc,,,,,100,unsalted|white butter|cooking butter|ghee|\bgee\b,,,2000,500,,,false
 Ghee,Dairy,false,75,52,,kcal_asc,,,,,,,,,2000,700,,,false
 Ice Cream & Frozen Desserts,Dairy,false,80,60,,kcal_asc,,,,,,,50,Protein Powders,2000,,,,false
@@ -40,7 +40,7 @@ Makhana,"Nuts, Seeds & Dry Fruits",false,51,188,,kcal_asc,,,,,,,,,2000,300,,,fal
 Flours & Atta,Pulses & Flours,false,33,189,,kcal_asc,,,,,,,,,2000,250,,,false
 Juices,Beverages,true,20,190,200,kcal_asc,1.5,,,lemon|lime|nimbu|jaljeera|unsweetened|zero|sugar[ -]?free|diet|no sugar,,,,,2000,,,,false
 Soft Drinks,Beverages,true,22,192,200,kcal_asc,,,,\bgels?\b|maltodextrin|kombucha|probiotic,,,,,2000,,,0.5,false
-Flavoured Milk,Dairy,true,85,200,200,kcal_asc,,,,,,,,,2000,,,,false
+Flavoured Milk,Dairy,true,85,200,200,kcal_asc,,,,,5,,,,2000,,,,false
 Health Drink Mixes,Beverages,false,96,205,,kcal_asc,,,,,,,,,,200,,,false
 Sauces & Ketchup,Condiments,false,28,903,,kcal_asc,,,,,100,vinegar|pur[eé]e|custard|\boil\b|syrup|chocolate|unsalted|no salt,,,8000,,,,true
 Other,Other,false,100,999,,,,,,,,,,,,,,,false

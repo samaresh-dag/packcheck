@@ -12,7 +12,7 @@ namkeen_default,Namkeen & Chips,Namkeen,^,,1
 sauce_pickle,Sauces & Ketchup,Pickles,\b(pickles?|achaa?r|aachar|avakaya|thokku|pachadi)\b,chips|flavou?r|masala\s+powder,50
 sauce_chutney,Sauces & Ketchup,Chutneys,\b(chutneys?|thecha|imli|tamarind|saunth|sonth|meetha\s+chutney)\b,powder|podi,45
 sauce_mayo,Sauces & Ketchup,Mayonnaise & Dips,\b(may(o|onnaise)|dips?|hummus|houmous|tzatziki|aioli|dressing|sandwich\s+spread|salsa\s+con\s+queso)\b,,40
-sauce_ketchup,Sauces & Ketchup,Ketchup & Tomato Sauces,\b(ketchup|tomato\s+(sauce|chil+i\s+sauce)|pichk\w*)\b,,35
+sauce_ketchup,Sauces & Ketchup,Ketchup & Tomato Sauces,\b(ketchup|tomato\s+(sauce|chil+i?\s+sauce)|pichk\w*)\b,,35
 sauce_asian,Sauces & Ketchup,Soy & Chilli Sauces,\b(soy|soya|schezwan|szechwan|sichuan|chil+i|chili|hot\s+sauce|sriracha|oyster|manchurian|hakka|teriyaki|peri\s*-?\s*peri|piri\s*-?\s*piri|fish\s+sauce|tabasco)\b,,30
 sauce_default,Sauces & Ketchup,Cooking & Other Sauces,^,,1
 noodles_cup,Noodles,Cup Noodles,\b(cups?|bowls?|katori)\b,,10

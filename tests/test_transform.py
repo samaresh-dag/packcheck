@@ -765,6 +765,54 @@ SCENARIOS: dict[str, dict[str, str]] = {
         "product_name": "Kachi Ghani Mustard Oil",
         "categories_tags": "en:condiments,en:mustards",
     },
+    # --- top-20 review (30 Dec 2026): dairy sodium floor (5 mg) and two wrong shelves
+    "milk_zero_sodium": {
+        **COMPLETE,
+        "sodium_100g": "0",
+        "product_name": "Toned Milk",
+        "categories_tags": "en:milks",
+    },
+    "curd_sodium_unit_slip": {  # 42 mg typed as 0.042 mg
+        **COMPLETE,
+        "sodium_100g": "0.000042",
+        "product_name": "Thick Dahi",
+        "categories_tags": "en:yogurts",
+    },
+    "milk_at_sodium_floor": {
+        **COMPLETE,
+        "sodium_100g": "0.005",
+        "product_name": "Double Toned Milk",
+        "categories_tags": "en:milks",
+    },
+    "ghee_zero_sodium": {  # pure fat: 0 mg is real, so Ghee has no floor
+        "energy-kcal_100g": "897",
+        "proteins_100g": "0",
+        "sodium_100g": "0",
+        "product_name": "Pure Cow Ghee",
+        "categories_tags": "en:ghee",
+    },
+    "hydration_drink_named_coconut_water": {
+        "energy-kcal_100g": "10.4",
+        "proteins_100g": "0",
+        "product_name": "Lemon Coconut Water Lyte",
+        "categories_tags": "en:coconut-waters",
+    },
+    "hydration_drink_tagged_juice": {
+        "energy-kcal_100g": "50",
+        "proteins_100g": "0",
+        "product_name": "Electro Rehydrate Orange Drink",
+        "categories_tags": "en:fruit-juices",
+    },
+    "coconut_water": {
+        "energy-kcal_100g": "15",
+        "proteins_100g": "0.2",
+        "product_name": "Tender Coconut Water",
+        "categories_tags": "en:coconut-waters",
+    },
+    "ketchup_misspelt_chilli": {
+        **COMPLETE,
+        "product_name": "Hot Sweet Tomato Chill Sauce",
+    },
 }
 IDS = {name: code(i) for i, name in enumerate(SCENARIOS)}
 KATAK_BATAK_INGREDIENTS = (
@@ -1156,6 +1204,11 @@ def test_warnings_keep_the_row(warehouse) -> None:
         ("herbal_tonic", "Other", "name_rule"),  # a herbal dose, not a fruit juice
         ("sparkling_water", "Other", "name_rule"),  # water: 0 kcal would top lowest sugar
         ("mustard_oil_tagged_condiment", "Other", "name_rule"),
+        # electrolyte drinks, not juice: they'd win "lowest calories" on Juices
+        ("hydration_drink_named_coconut_water", "Other", "name_rule"),
+        ("hydration_drink_tagged_juice", "Other", "name_rule"),
+        ("coconut_water", "Juices", "name_rule"),  # plain coconut water stays
+        ("ketchup_misspelt_chilli", "Ketchup & Tomato Sauces", "name_rule"),
     ],
 )
 def test_classification_precedence(warehouse, scenario: str, category: str, source: str) -> None:
@@ -1482,6 +1535,25 @@ def test_an_all_zero_sauce_label_is_untrusted(warehouse) -> None:
     assert sauce["category"] == "Soy & Chilli Sauces"
     assert "implausible_energy_density" in sauce["dq_warnings"]
     assert "macros_exceed_energy" not in sauce["dq_warnings"]
+
+
+@pytest.mark.parametrize(
+    ("scenario", "category", "implausible"),
+    [
+        ("milk_zero_sodium", "Milk", True),  # milk naturally has ~40-50 mg per 100 ml
+        ("curd_sodium_unit_slip", "Curd", True),
+        ("milk_at_sodium_floor", "Milk", False),  # exactly 5 mg is kept (strict <)
+        ("ghee_zero_sodium", "Ghee", False),  # pure fat really is ~0 mg
+    ],
+)
+def test_dairy_with_no_sodium_is_unknown_not_low(
+    warehouse, scenario: str, category: str, implausible: bool
+) -> None:
+    row = gold(warehouse, scenario)
+    assert row["category"] == category
+    assert ("implausible_low_sodium" in row["dq_warnings"]) is implausible
+    assert ("high_sodium" in row["unknown_flags"]) is implausible
+    assert "implausible_energy_density" not in row["dq_warnings"]  # still ranked on calories
 
 
 def test_sodium_above_the_shelf_ceiling_is_unknown_not_high(warehouse) -> None:
