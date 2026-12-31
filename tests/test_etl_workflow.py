@@ -87,6 +87,19 @@ def test_merged_pipeline_code_starts_a_run_only_after_green_ci() -> None:
     assert tuple(paths) == run.PIPELINE_PATHS
 
 
+def test_every_action_is_pinned_to_a_commit() -> None:
+    """A tag can be moved to other code; a commit can't. etl.yml's token may write releases."""
+    uses = [
+        line.split("uses:")[1].strip()
+        for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+        for line in workflow.read_text().splitlines()
+        if re.match(r"\s*(- )?uses:", line)
+    ]
+    assert len(uses) >= 6
+    for use in uses:
+        assert re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+", use), use
+
+
 # --------------------------------------------------------------------------- bronze_release.sh
 
 FAKE_GH = r"""#!/usr/bin/env bash
