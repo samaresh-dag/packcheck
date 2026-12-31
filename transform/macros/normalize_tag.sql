@@ -9,7 +9,7 @@
     Sorted because list_distinct's order isn't guaranteed, and row_hash must be stable. -#}
 {% macro tag_list(column) -%}
     list_sort(list_distinct(list_filter(
-        list_transform(string_split(coalesce({{ column }}, ''), ','), t -> {{ normalize_tag('t') }}),
-        t -> t <> ''
+        list_transform(string_split(coalesce({{ column }}, ''), ','), lambda t: {{ normalize_tag('t') }}),
+        lambda t: t <> ''
     )))
 {%- endmacro %}

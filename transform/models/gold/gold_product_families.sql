@@ -66,12 +66,12 @@ with recursive base as (
                 '\b(pet|jar|pouch|box|pack|tin|bottle|refill|bag|carton|can|combo|and|n|with|the|of|flavour|flavoured|flavor|flavored|flv|drink|original|taste|classic)\b',
                 ' ', 'g'),
                 '\s+', ' ', 'g')), ' '),
-            w -> w <> ''
+            lambda w: w <> ''
                 and not list_contains(
                     string_split(regexp_replace(lower(strip_accents(coalesce(s.brand, ''))), '[^a-z0-9 ]+', ' ', 'g'), ' '), w)
                 and not list_contains(
                     list_transform(string_split(lower(strip_accents(coalesce(s.brand, ''))), ','),
-                        b -> regexp_replace(b, '[^a-z0-9]', '', 'g')), w)
+                        lambda b: regexp_replace(b, '[^a-z0-9]', '', 'g')), w)
         ) as name_tokens,
         list_distinct(name_tokens) as name_words,
         -- the words joined in name order: "pro biotic paneer" = "probiotic paneer" (list_distinct
