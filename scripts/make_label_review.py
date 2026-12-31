@@ -92,7 +92,7 @@ scored as (
 ),
 reasons as (
     select r.code, s.z, s.z_nutrient,
-        list_sort(list_filter(r.dq_warnings, w -> w like 'implausible%'))[1] as warning
+        list_sort(list_filter(r.dq_warnings, lambda w: w like 'implausible%'))[1] as warning
     from r left join scored as s using (code)
 )
 -- reason: the pipeline's own warning when it has one, else the nutrient that is most out of line

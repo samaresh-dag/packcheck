@@ -138,7 +138,7 @@ select
         -- labels may list carbs excluding fibre, so this is only a warning (DESIGN §6.4)
         case when fiber_100g > carbs_100g + 1 then 'fiber_exceeds_carbs' end,
         case when fibre_breaks_balance then 'fibre_breaks_mass_balance' end
-    ], w -> w is not null) as dq_warnings,
+    ], lambda w: w is not null) as dq_warnings,
     case
         when rule_violation = 'missing_barcode' then rule_violation
         when code_rank > 1 then 'duplicate_code'

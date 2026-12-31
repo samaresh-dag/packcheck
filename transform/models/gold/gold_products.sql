@@ -124,7 +124,7 @@ flagged as (
             case when has_palm_tag then 'contains_palm_oil' end,
             case when trans_fat_100g > 0.2 and not energy_untrusted then 'contains_trans_fat' end,
             case when additives_n >= 5 and ingredients_text is not null then 'high_additives' end
-        ], f -> f is not null) as red_flags,
+        ], lambda f: f is not null) as red_flags,
         list_filter([
             case when sugars_100g is null or sugar_untrusted then 'high_sugar' end,
             case when sodium_mg_100g is null or sodium_implausible then 'high_sodium' end,
@@ -135,12 +135,12 @@ flagged as (
             case when trans_fat_100g is null or energy_untrusted then 'contains_trans_fat' end,
             -- an additive count without an ingredient list is a count of nothing
             case when additives_n is null or ingredients_text is null then 'high_additives' end
-        ], f -> f is not null) as unknown_flags,
+        ], lambda f: f is not null) as unknown_flags,
         -- opt-in rewards (EU claim thresholds); missing fibre gets no badge and no unknown flag
         list_filter([
             case when fiber_100g >= 6 then 'high_fibre' end,
             case when fiber_100g >= 3 and fiber_100g < 6 then 'source_of_fibre' end
-        ], f -> f is not null) as good_flags,
+        ], lambda f: f is not null) as good_flags,
         list_concat(
             dq_warnings,
             case when rerouted_above_liquid_cap then ['liquid_kcal_above_cap'] else [] end,

@@ -4,7 +4,7 @@
     (
         10 - list_sum(list_transform(
             range(1, length({{ code }})),
-            i -> cast(substr({{ code }}, length({{ code }}) - i, 1) as integer) * (case when i % 2 = 1 then 3 else 1 end)
+            lambda i: cast(substr({{ code }}, length({{ code }}) - i, 1) as integer) * (case when i % 2 = 1 then 3 else 1 end)
         )) % 10
     ) % 10 = cast(right({{ code }}, 1) as integer)
 {%- endmacro %}

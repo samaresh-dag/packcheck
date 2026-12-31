@@ -103,7 +103,7 @@ def load(con: duckdb.DuckDBPyConnection) -> None:
       CREATE TABLE src AS
       SELECT code,
              string_split(countries_tags, ',') AS countries,
-             list_filter(string_split(categories_tags, ','), x -> x <> '') AS tags,
+             list_filter(string_split(categories_tags, ','), lambda x: x <> '') AS tags,
              ingredients_analysis_tags,
              lower(coalesce(product_name, '')) AS name,
              {num("energy-kcal_100g")} kcal, {num("energy-kj_100g")} kj, {num("energy_100g")} energy,
