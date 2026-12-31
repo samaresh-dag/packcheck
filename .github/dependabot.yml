@@ -1,0 +1,36 @@
+# Weekly update PRs. Nothing merges by itself: CI must pass and a person decides.
+# A merged Python update changes uv.lock, so ci.yml then starts a production run (all gates apply).
+version: 2
+updates:
+  - package-ecosystem: github-actions # keeps the pinned commits in .github/workflows current
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # let others find a bad release first; security updates don't wait
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      python:
+        patterns: ["*"]
+        exclude-patterns: ["duckdb"] # pinned exactly: it writes the snapshots, so it gets its own PR
+        update-types: [minor, patch] # a major version gets its own PR
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      web:
+        patterns: ["*"]
+        update-types: [minor, patch]
