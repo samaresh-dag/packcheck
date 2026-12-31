@@ -108,7 +108,7 @@ def q(con: duckdb.DuckDBPyConnection, sql: str) -> list[tuple]:
 
 
 def scalar(con: duckdb.DuckDBPyConnection, sql: str) -> int:
-    return con.sql(sql).fetchone()[0]
+    return con.sql(sql).fetchall()[0][0]
 
 
 def source_fingerprint() -> tuple[str, str]:

@@ -152,7 +152,7 @@ def queue(out: Path) -> None:
     seeded = con.sql(
         "select count(*) from information_schema.tables "
         "where table_schema = 'ref' and table_name = 'llm_category_labels'"
-    ).fetchone()[0]
+    ).fetchall()[0][0]
     labels = (
         "ref.llm_category_labels"
         if seeded

@@ -187,7 +187,7 @@ def draw(
             continue
         name, brand = con.execute(
             "select name, coalesce(brand, '') from gold.gold_products where code = ?", [code]
-        ).fetchone()
+        ).fetchall()[0]
         split = "holdout" if len(picked) < holdout else "dev"
         picked.append(Item(code, split, stratum, name, brand, *photo))
         taken.add(code)

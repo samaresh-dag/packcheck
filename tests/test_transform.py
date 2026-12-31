@@ -1494,7 +1494,7 @@ def test_llm_cap_reroute_is_still_flagged(warehouse, scenario: str) -> None:
         "SELECT g.dq_warnings, c.rerouted_above_liquid_cap FROM gold.gold_products AS g "
         "JOIN gold.gold_product_categories AS c USING (code) WHERE g.code = ?",
         params=[BARCODE_ROWS[scenario][0]],
-    ).fetchone()
+    ).fetchall()[0]
     assert "liquid_kcal_above_cap" in warnings and rerouted
 
 

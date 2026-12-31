@@ -67,12 +67,12 @@ def variant(src: Path, tmp_path: Path, name: str, *statements: str) -> Path:
 
 def snapshot_day(warehouse: Path) -> Any:
     with duckdb.connect(str(warehouse), read_only=True) as con:
-        return con.sql("select snapshot_date from silver.silver_source_snapshot").fetchone()[0]
+        return con.sql("select snapshot_date from silver.silver_source_snapshot").fetchall()[0][0]
 
 
 def wh_scalar(warehouse: Path, query: str) -> Any:
     with duckdb.connect(str(warehouse), read_only=True) as con:
-        return con.sql(query).fetchone()[0]
+        return con.sql(query).fetchall()[0][0]
 
 
 def publish_run(

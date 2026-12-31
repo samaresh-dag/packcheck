@@ -168,11 +168,12 @@ def sha256_file(path: Path) -> str:
 
 
 def _snapshot(con: duckdb.DuckDBPyConnection) -> dict[str, Any]:
-    row = con.sql(
+    rows = con.sql(
         "select snapshot_date, source_sha256, countries, rows_in_scope from silver.silver_source_snapshot"
-    ).fetchone()
-    if row is None:
+    ).fetchall()
+    if not rows:
         raise RuntimeError("warehouse has no silver_source_snapshot row: run dbt build first")
+    row = rows[0]
     return {
         "snapshot_date": row[0].isoformat(),
         "off_export_sha256": row[1],
@@ -219,7 +220,7 @@ def export(
     try:
         snap = _snapshot(con)
         nulls = " or ".join(f"{c} is null" for c in LIST_COLUMNS)
-        if con.sql(f"select count(*) from gold.gold_products where {nulls}").fetchone()[0]:
+        if con.sql(f"select count(*) from gold.gold_products where {nulls}").fetchall()[0][0]:
             raise RuntimeError("a list column is NULL: the CSV would confuse it with an empty list")
         stem = file_stem(snap)
         cols = ", ".join(
@@ -239,8 +240,8 @@ def export(
             f"copy (select {csv_cols} from ({query})) to {_sql_path(csv)}"
             " (format csv, header, compression gzip)"
         )
-        rows = con.sql(f"select count(*) from {_sql_path(parquet)}").fetchone()[0]
-        gold_rows = con.sql("select count(*) from gold.gold_products").fetchone()[0]
+        rows = con.sql(f"select count(*) from {_sql_path(parquet)}").fetchall()[0][0]
+        gold_rows = con.sql("select count(*) from gold.gold_products").fetchall()[0][0]
     finally:
         con.close()
     if rows != gold_rows:
