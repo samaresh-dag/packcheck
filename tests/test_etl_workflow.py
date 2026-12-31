@@ -7,10 +7,12 @@ import re
 import subprocess
 from pathlib import Path
 
+import duckdb
 import pytest
 import yaml  # PyYAML ships with dbt-core
 
 from pipeline import run
+from scripts.same_bronze import SAME_KEYS
 from tests.conftest import ROOT
 
 WORKFLOW = yaml.safe_load((ROOT / ".github" / "workflows" / "etl.yml").read_text())
@@ -188,8 +190,66 @@ def test_upload_refuses_a_different_file_under_an_archived_name(gh: dict[str, st
     bronze.mkdir(parents=True)
     (bronze / "india_raw_2026-11-29.parquet").write_bytes(b"dump B")
     out = sh(gh, "upload")
-    assert out.returncode != 0 and "DIFFERENT bytes" in out.stderr
+    assert out.returncode != 0 and "DIFFERENT contents" in out.stderr
     assert (release / "india_raw_2026-11-29.parquet").read_bytes() == b"dump A"
+
+
+def write_snapshot(
+    path: Path, rows: str, compression: str, second: str = "name", **provenance: str | None
+) -> None:
+    """A small Parquet file with Bronze's provenance keys (None leaves a key out)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    meta = dict.fromkeys(SAME_KEYS, "1") | provenance
+    kv = ", ".join(f"{k}: '{v}'" for k, v in meta.items() if v is not None)
+    with duckdb.connect() as con:
+        con.execute(
+            f"COPY (SELECT * FROM (VALUES {rows}) AS t(code, {second})) TO '{path}' "
+            f"(FORMAT parquet, COMPRESSION {compression}, KV_METADATA {{{kv}}})"
+        )
+
+
+ROWS = "('1', 'Milk'), ('1', 'Milk'), ('2', NULL)"
+
+
+@pytest.mark.parametrize(
+    ("rows", "provenance", "same"),
+    [
+        pytest.param(ROWS, {}, True, id="same rows in other bytes"),
+        pytest.param(ROWS, {"rows_bad_modified_t": "9"}, True, id="clock-dependent count"),
+        pytest.param(ROWS.replace("NULL", "''"), {}, False, id="NULL became empty"),
+        pytest.param("('1', 'Milk'), ('2', NULL)", {}, False, id="a duplicate row is gone"),
+        pytest.param(ROWS + ", ('3', 'Ghee')", {}, False, id="a row was added"),
+        pytest.param(ROWS, {"source_sha256": "2"}, False, id="another dump"),
+        pytest.param(ROWS, {"second": "brand"}, False, id="a column was renamed"),
+    ],
+)
+def test_upload_compares_what_a_snapshot_holds_not_its_bytes(
+    gh: dict[str, str], rows: str, provenance: dict[str, str], same: bool
+) -> None:
+    """Another DuckDB version writes the same rows in other bytes (here: other compression)."""
+    name = "india_raw_2026-11-29.parquet"
+    archived = Path(gh["FAKE_GH_STATE"], "bronze-2026-11", name)
+    local = Path(gh["PACKCHECK_DATA_DIR"], "bronze", name)
+    write_snapshot(archived, ROWS, "zstd")
+    write_snapshot(local, rows, "snappy", **provenance)
+    before = archived.read_bytes()
+    assert before != local.read_bytes()
+    out = sh(gh, "upload")
+    assert (out.returncode == 0) is same, out.stderr
+    assert ("archived copy kept" in out.stdout) is same
+    assert ("DIFFERENT contents" in out.stderr) is not same
+    assert archived.read_bytes() == before  # never overwritten either way
+
+
+def test_upload_refuses_when_neither_file_says_which_dump_it_came_from(gh: dict[str, str]) -> None:
+    """Two missing sha256 values are equal, but they prove nothing."""
+    name = "india_raw_2026-11-29.parquet"
+    archived = Path(gh["FAKE_GH_STATE"], "bronze-2026-11", name)
+    write_snapshot(archived, ROWS, "zstd", source_sha256=None)
+    local = Path(gh["PACKCHECK_DATA_DIR"], "bronze", name)
+    write_snapshot(local, ROWS, "snappy", source_sha256=None)
+    out = sh(gh, "upload")
+    assert out.returncode != 0 and "source_sha256" in out.stderr
 
 
 def test_prefetch_restores_only_recent_snapshots(gh: dict[str, str]) -> None:

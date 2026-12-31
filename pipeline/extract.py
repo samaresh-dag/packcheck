@@ -6,7 +6,8 @@ we use, and keep the rows whose countries_tags contain a configured country.
 
 Guarantees (QUALITY_BAR M2, G3, G4, G6):
   - Deterministic: the snapshot date comes from the data (newest plausible last_modified_t),
-    rows are fully ordered, so the same dump always produces the same file, byte for byte.
+    rows are fully ordered, so the same dump always produces the same file, byte for byte
+    (with the same DuckDB version: another one may write the same rows in other bytes).
   - Idempotent: re-running the same dump rewrites the same name (temp file + atomic rename).
     A DIFFERENT dump with the same date is refused unless forced: snapshots are immutable.
   - Bounded: DuckDB streams the gzip under memory_limit (M2 full run: 716 MiB peak).
@@ -158,7 +159,7 @@ class _HashingReader:
 
 
 def verify_and_hash(source: Path) -> str:
-    """sha256 of the file. A .gz is also decompressed to its end: DuckDB reads a truncated
+    """sha256 of the file. A .gz is also decompressed to its end: DuckDB 1 reads a truncated
     gzip without error (half a dump would pass as a smaller one), Python's gzip raises."""
     digest = hashlib.sha256()
     with source.open("rb") as raw:
@@ -280,9 +281,13 @@ def extract(
         )  # in parallel with pass 1 (zlib frees the GIL)
         con.execute(f"SET memory_limit = {_lit(settings.duckdb_memory_limit)}")
         con.execute(f"SET temp_directory = {_lit(str(settings.data_dir / 'tmp'))}")
-        rows_ok, newest, bad_ts = scan_source(con, src, cutoff)
-        scanned = rows_ok + rejected_lines(con)  # every line, readable or not
-        in_scope = stage_in_scope(con, src, settings.countries)
+        try:
+            rows_ok, newest, bad_ts = scan_source(con, src, cutoff)
+            scanned = rows_ok + rejected_lines(con)  # every line, readable or not
+            in_scope = stage_in_scope(con, src, settings.countries)
+        except duckdb.Error:
+            hashing.result()  # a broken file is the real cause (DuckDB 2 trips on it first)
+            raise
         # Pass 2 reads all 26 columns, so it can reject lines pass 1 accepted (e.g. bad UTF-8).
         malformed = rejected_lines(con)
         if malformed:

@@ -165,7 +165,7 @@ def finish_run(conn: psycopg.Connection, run_id: str, status: str, **fields: Any
 
 def read_snapshot(wh: duckdb.DuckDBPyConnection) -> Snapshot:
     rel = wh.sql("select * from silver.silver_source_snapshot")
-    row = dict(zip(rel.columns, rel.fetchone(), strict=True))
+    row = dict(zip(rel.columns, rel.fetchall()[0], strict=True))
     if row["snapshot_date"] is None:
         raise LoadError(f"{row['bronze_path']} has no snapshot metadata; extract it with M2")
     return Snapshot(
@@ -205,10 +205,10 @@ def read_categories(wh: duckdb.DuckDBPyConnection) -> list[tuple]:
 
 def warehouse_counts(wh: duckdb.DuckDBPyConnection) -> dict[str, int]:
     return {
-        "rows_rejected": wh.sql("select count(*) from silver.silver_rejects").fetchone()[0],
+        "rows_rejected": wh.sql("select count(*) from silver.silver_rejects").fetchall()[0][0],
         "rows_incomplete": wh.sql(
             "select count(*) from gold.gold_products where is_incomplete"
-        ).fetchone()[0],
+        ).fetchall()[0][0],
     }
 
 

@@ -7,8 +7,9 @@
 # month is easy to browse. Assets are never overwritten: a snapshot is immutable (M2).
 # A runner starts with an empty disk, so extract's same-date guard (M2) would see nothing:
 # `prefetch` puts the last few days' archived snapshots back first, so a different dump with
-# an already-archived date is refused BEFORE it can publish. `upload` then compares bytes:
-# M2 writes byte-identical files for the same dump, so any difference is a conflict.
+# an already-archived date is refused BEFORE it can publish. `upload` then compares with the
+# archived file: same bytes, or the same snapshot by content (source sha256, columns, rows),
+# since another DuckDB version writes the same rows in other bytes. Anything else is a conflict.
 # Needs `gh` with GH_TOKEN (contents: write).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -35,7 +36,6 @@ upload() {
     # grep reads everything (no -q): an early exit would SIGPIPE gh under pipefail
     if gh release view "$tag" --json assets -q '.assets[].name' | grep -xF "$name" >/dev/null; then
       same_as_archived "$tag" "$name" "$f"
-      echo "already archived: $tag/$name (identical)"
     else
       gh release upload "$tag" "$f"
       echo "archived: $tag/$name"
@@ -43,13 +43,17 @@ upload() {
   done
 }
 
-same_as_archived() {  # tag name local-file: fail loudly unless the archived bytes match
+same_as_archived() {  # tag name local-file: fail loudly unless the archive holds this snapshot
   local tmp
   tmp="$(mktemp -d)"
   gh release download "$1" --pattern "$2" --dir "$tmp"
-  if ! cmp -s "$tmp/$2" "$3"; then
+  if cmp -s "$tmp/$2" "$3"; then
+    echo "already archived: $1/$2 (identical)"
+  elif uv run --project "$ROOT" python "$ROOT/scripts/same_bronze.py" "$tmp/$2" "$3"; then
+    echo "already archived: $1/$2 (same source and rows, other file bytes; archived copy kept)"
+  else
     rm -rf "$tmp"
-    echo "::error::$1/$2 is archived with DIFFERENT bytes (a different dump, or a broken" \
+    echo "::error::$1/$2 is archived with DIFFERENT contents (a different dump, or a broken" \
       "upload). The Release copy is what backfills replay. Inspect both; delete the asset to" \
       "re-archive." >&2
     return 1

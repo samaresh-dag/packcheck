@@ -14,6 +14,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
+from pipeline import extract as extract_module
 from pipeline.config import Settings
 from pipeline.extract import (
     BRONZE_COLUMNS,
@@ -197,7 +198,7 @@ def test_gzip_source_gives_the_same_rows_as_plain(settings: Settings, tmp_path: 
 
 
 def test_truncated_gzip_fails_and_writes_nothing(settings: Settings, tmp_path: Path) -> None:
-    """F2: DuckDB reads a cut-off gzip without error; the extract must not."""
+    """F2: DuckDB 1 reads a cut-off gzip without error; the extract must not."""
     body = FIXTURE.read_bytes()
     data = gzip.compress(body + b"".join([body.split(b"\n", 1)[1]] * 20))
     gz = tmp_path / "cut.tsv.gz"
@@ -205,6 +206,26 @@ def test_truncated_gzip_fails_and_writes_nothing(settings: Settings, tmp_path: P
     with pytest.raises(SourceIntegrityError, match="truncated or corrupt"):
         extract(settings, gz)
     assert not settings.bronze_dir.exists() or not any(settings.bronze_dir.iterdir())
+
+
+@pytest.mark.parametrize(
+    ("cut", "expected"), [(True, SourceIntegrityError), (False, duckdb.IOException)]
+)
+def test_a_duckdb_error_is_blamed_on_the_file_only_when_the_file_is_broken(
+    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cut: bool, expected: type
+) -> None:
+    """DuckDB 2 raises on a cut-off gzip before our own check has finished reading the file."""
+    data = gzip.compress(FIXTURE.read_bytes())
+    gz = tmp_path / "source.tsv.gz"
+    gz.write_bytes(data[: len(data) // 2] if cut else data)
+
+    def failing_scan(*_: object) -> None:
+        raise duckdb.IOException("Unexpected end of GZIP stream")
+
+    monkeypatch.setattr(extract_module, "scan_source", failing_scan)
+    with pytest.raises(expected):
+        extract(settings, gz)
+    assert not settings.bronze_dir.exists()
 
 
 def test_bad_value_in_a_kept_column_is_counted_not_silently_dropped(
