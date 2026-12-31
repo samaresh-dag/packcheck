@@ -15,14 +15,14 @@
     "lhci": "lhci autorun"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.0",
-    "barcode-detector": "^3.2.5"
+    "@supabase/supabase-js": "^2.121.0",
+    "barcode-detector": "^3.2.6"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@lhci/cli": "^0.16.1",
-    "@playwright/test": "^1.65.2",
-    "vite": "^8.4.1",
+    "@lhci/cli": "^0.18.0",
+    "@playwright/test": "^1.66.1",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }
